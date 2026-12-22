@@ -82,13 +82,13 @@ Prebuilt installers and `SHA256SUMS.txt` are published automatically on [GitHub 
 | Platform | Package | Notes |
 | --- | --- | --- |
 | **macOS** | `VoPort-macOS.dmg` | Menu-bar companion app (`VoPort.app`, `LSUIElement=true`), ~30–50 MB slim build |
-| **Windows x64** | `VoPort-Windows-x64-Setup.exe` | One-click installer (`VoPort.exe` tray app, auto-configures Firewall & shortcuts) |
+| **Windows x64** | `VoPort-Windows-x64-Setup.exe` / `VoPort-Windows-x64.zip` | User-scope installer (no UAC required, installs to `%LOCALAPPDATA%\Programs\VoPort`, supports silent upgrade) & portable ZIP |
 | **Android** | `VoPort-Android.apk` | Native Android app (`com.voport.app`, Android 8.0 / API 26+, built-in QR scanner) |
 | **iOS** | `ios/VoPort.xcodeproj` | Native Swift + `WKWebView` app (`com.voport.app`, iOS 15.0+, see [`ios/README.md`](ios/README.md)) |
 
 ### Quick Start
 1. **macOS**: Open `VoPort-macOS.dmg`, drag `VoPort.app` into **Applications**, launch it, and click **Open Pairing QR** from the menu bar (grant **Accessibility** permission in System Settings for desktop chat injection).
-2. **Windows**: Run `VoPort-Windows-x64-Setup.exe` (automatically opens inbound TCP `8768` & UDP `8769`), right-click the tray icon, and click **Open Pairing QR**.
+2. **Windows**: Run `VoPort-Windows-x64-Setup.exe` (no Administrator/UAC prompt needed — installs to `%LOCALAPPDATA%\Programs\VoPort`; for unattended/AI-driven silent upgrades run `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART`, or use `VoPort-Windows-x64.zip` portable build), right-click the tray icon, and click **Open Pairing QR**.
 3. **Android / iOS**: Open VoPort → **Settings → Computers → Scan QR Code** to pair instantly.
 4. *(Optional)* Click **Check / Download Offline Voice Model** from the tray menu to download SenseVoiceSmall + Silero VAD (~230 MB) on demand.
 

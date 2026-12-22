@@ -5,11 +5,14 @@
     Packages host/tray_app.py with PyInstaller (excluding heavy offline models/),
     generates a multi-resolution Windows .ico brand icon, and compiles a single
     self-contained Inno Setup installer .exe that:
-      - Hides internal runtime files inside Program Files
-      - Automatically configures Windows Defender Firewall (TCP 8768 / UDP 8769) silently
+      - Defaults to user-scope installation (%LOCALAPPDATA%\Programs\VoPort) with
+        ZERO UAC elevation required (so normal users and AI agents can run
+        `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART` unattended)
+      - Optionally supports machine-wide admin install (/ALLUSERS), automatically
+        configuring Windows Defender Firewall (TCP 8768 / UDP 8769) silently
       - Creates Desktop / Start Menu shortcuts and optional Start-with-Windows auto-launch
-      - Opens the QR pairing page automatically after installation finishes
-      - Removes firewall rules cleanly on uninstall
+      - Cleanly stops any running VoPort.exe before upgrading and launches the new build
+      - Removes firewall rules cleanly on admin uninstall
 #>
 [CmdletBinding()]
 param(
@@ -158,7 +161,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=$OutDir
 OutputBaseFilename=$SetupBaseName
 LicenseFile=$LicensePath
-PrivilegesRequired=admin
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
 CloseApplications=force
 RestartApplications=no
 WizardStyle=modern
@@ -179,26 +183,38 @@ Name: "{group}\Uninstall VoPort"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\VoPort"; Filename: "{app}\VoPort.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VoPort"; ValueData: """{app}\VoPort.exe"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "VoPort"; ValueData: """{app}\VoPort.exe"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-; Silently configure Windows Defender Firewall for LAN & Tailscale access (no CMD/PS1 files needed!)
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (App)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (App)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (App)"" dir=in action=allow program=""{app}\VoPort.exe"" enable=yes profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (HTTP 8768)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (HTTP 8768)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (HTTP 8768)"" dir=in action=allow protocol=TCP localport=8768 profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (UDP Discovery 8769)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (UDP Discovery 8769)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (UDP Discovery 8769)"" dir=in action=allow protocol=UDP localport=8769 profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."
-; Automatically launch standalone companion desktop window when setup finishes
+; Configure Windows Defender Firewall silently when running in admin/all-users mode (skipped in non-admin user mode so UAC is never required)
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (App)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (App)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (App)"" dir=in action=allow program=""{app}\VoPort.exe"" enable=yes profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (HTTP 8768)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (HTTP 8768)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (HTTP 8768)"" dir=in action=allow protocol=TCP localport=8768 profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (UDP Discovery 8769)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""AI Passport Companion (UDP Discovery 8769)"""; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""VoPort (UDP Discovery 8769)"" dir=in action=allow protocol=UDP localport=8769 profile=private,domain"; Flags: runhidden; StatusMsg: "Configuring Windows Firewall..."; Check: IsAdminInstallMode
+; Automatically launch standalone companion desktop window when setup finishes (also runs in silent upgrade mode with --minimized)
+Filename: "{app}\VoPort.exe"; Parameters: "--minimized"; Flags: nowait runasoriginaluser; Check: WizardSilent
 Filename: "{app}\VoPort.exe"; Description: "Launch VoPort"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (App)"""; Flags: runhidden; RunOnceId: "DelFwApp"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (HTTP 8768)"""; Flags: runhidden; RunOnceId: "DelFwHttp"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (UDP Discovery 8769)"""; Flags: runhidden; RunOnceId: "DelFwUdp"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (App)"""; Flags: runhidden; RunOnceId: "DelFwApp"; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (HTTP 8768)"""; Flags: runhidden; RunOnceId: "DelFwHttp"; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""VoPort (UDP Discovery 8769)"""; Flags: runhidden; RunOnceId: "DelFwUdp"; Check: IsAdminInstallMode
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  // Gracefully stop any running VoPort.exe (including legacy Program Files installs)
+  // so the single-instance tray lock (~/.voport/tray.lock) is released before upgrade.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM VoPort.exe /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;
 "@
 
 Set-Content -Path $IssPath -Value $IssContent -Encoding UTF8

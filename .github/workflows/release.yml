@@ -77,19 +77,26 @@ jobs:
             $tag = "${{ inputs.tag }}"
           }
           $ver = $tag.TrimStart("v")
-          powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows.ps1 -Version $ver -OutDir dist\windows
+          powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows.ps1 -Version $ver -OutDir dist\windows -CreateZip
           $setupSrc = "dist\windows\VoPort-Setup-$ver.exe"
           Copy-Item -Force $setupSrc dist\windows\VoPort-Windows-x64-Setup.exe
           if (-not (Test-Path dist\windows\VoPort-Windows-x64-Setup.exe)) {
             throw "VoPort-Windows-x64-Setup.exe was not generated."
           }
-          Get-Item dist\windows\VoPort-Windows-x64-Setup.exe
+          $zipSrc = "dist\windows\VoPort-win64.zip"
+          Copy-Item -Force $zipSrc dist\windows\VoPort-Windows-x64.zip
+          if (-not (Test-Path dist\windows\VoPort-Windows-x64.zip)) {
+            throw "VoPort-Windows-x64.zip was not generated."
+          }
+          Get-Item dist\windows\VoPort-Windows-x64-Setup.exe, dist\windows\VoPort-Windows-x64.zip
 
-      - name: Upload Windows Setup EXE artifact
+      - name: Upload Windows Setup EXE & Portable ZIP artifacts
         uses: actions/upload-artifact@v4
         with:
           name: VoPort-Windows-x64
-          path: dist/windows/VoPort-Windows-x64-Setup.exe
+          path: |
+            dist/windows/VoPort-Windows-x64-Setup.exe
+            dist/windows/VoPort-Windows-x64.zip
           if-no-files-found: error
 
   build-android:
@@ -151,7 +158,7 @@ jobs:
         run: |
           cd release-assets
           ls -lh
-          sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Android.apk > SHA256SUMS.txt
+          sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Create GitHub Release
@@ -164,7 +171,8 @@ jobs:
 
             ### Downloads
             - **macOS (Menu-Bar Companion)**: `VoPort-macOS.dmg` — Drag `VoPort.app` into `Applications`.
-            - **Windows x64 (One-Click Installer)**: `VoPort-Windows-x64-Setup.exe` — Double-click to install (automatically configures Windows Firewall, desktop shortcut, optional auto-start, and opens QR pairing).
+            - **Windows x64 (One-Click User Installer, No UAC)**: `VoPort-Windows-x64-Setup.exe` — Installs to `%LOCALAPPDATA%\Programs\VoPort` without requiring Administrator privileges (supports unattended / AI-driven silent upgrade via `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART`, or `/ALLUSERS` for machine-wide install + automatic Firewall setup).
+            - **Windows x64 (Portable ZIP)**: `VoPort-Windows-x64.zip` — Extract anywhere and run `VoPort.exe` directly with zero installer.
             - **Android Companion App**: `VoPort-Android.apk` — Install on Android 8.0+ (API 26+).
             - **Checksums**: `SHA256SUMS.txt`
 
@@ -175,5 +183,6 @@ jobs:
           files: |
             release-assets/VoPort-macOS.dmg
             release-assets/VoPort-Windows-x64-Setup.exe
+            release-assets/VoPort-Windows-x64.zip
             release-assets/VoPort-Android.apk
             release-assets/SHA256SUMS.txt
