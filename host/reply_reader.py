@@ -1,0 +1,534 @@
+"""On-demand full multi-turn reply reader for all supported Agents."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from adapters import get_adapter as _get_agent_adapter
+from session_monitor import (
+    _conversation_request_id,
+    _default_agent_roots,
+    _extract_text_blocks,
+    _extract_user_query,
+    _is_codex_internal_prompt,
+    _is_generated_user_event,
+    _is_internal_context_message,
+    _parse_iso_epoch,
+)
+
+
+def _read_tail_lines(path: Path, max_bytes: int = 512 * 1024) -> list[str]:
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            if size > max_bytes:
+                f.seek(size - max_bytes)
+                raw = f.read()
+                nl = raw.find(b"\n")
+                if nl >= 0:
+                    raw = raw[nl + 1:]
+            else:
+                raw = f.read()
+        return raw.decode("utf-8", errors="ignore").splitlines()
+    except OSError:
+        return []
+
+
+FULL_TURNS_MIN_WINDOW_BYTES = 512 * 1024
+FULL_TURNS_MAX_WINDOW_BYTES = 48 * 1024 * 1024
+
+
+def _read_turns_with_growing_window(
+    path: Path,
+    parse_lines,
+    want_messages: int,
+    first_window: int = FULL_TURNS_MIN_WINDOW_BYTES,
+) -> tuple[list[dict[str, str]], bool]:
+    """Parse a session log from the tail, growing the window until enough messages exist.
+
+    Session logs are append-only and a single turn can span hundreds of KB (WorkBuddy
+    injects ~15k chars of context into every user message, plus tool results). A fixed
+    tail window therefore only ever sees the last few turns, which made the phone
+    report ``has_more=False`` and silently refuse to load earlier rounds.
+
+    Returns ``(turns, has_earlier)`` where ``has_earlier`` means the file still has
+    unread content before the current window.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return [], False
+    window = max(first_window, FULL_TURNS_MIN_WINDOW_BYTES)
+    turns: list[dict[str, str]] = []
+    while True:
+        turns = parse_lines(_read_tail_lines(path, window))
+        if window >= size:
+            return turns, False
+        if want_messages > 0 and len(turns) >= want_messages:
+            return turns, True
+        if want_messages <= 0:
+            return turns, True
+        window = min(window * 4, FULL_TURNS_MAX_WINDOW_BYTES)
+        if window >= FULL_TURNS_MAX_WINDOW_BYTES:
+            return parse_lines(_read_tail_lines(path, window)), size > window
+
+
+
+def _extract_obj_epoch(obj: dict[str, Any], extra: dict[str, Any] | None = None) -> float | None:
+    for src in (obj, extra):
+        if not isinstance(src, dict):
+            continue
+        for key in ("timestamp", "created_at", "createdAt", "ts", "time"):
+            val = src.get(key)
+            if val is None or val == "":
+                continue
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                num = float(val)
+                if num > 1e12:
+                    num /= 1000.0
+                if num > 1e9:
+                    return num
+                continue
+            ep = _parse_iso_epoch(val)
+            if ep is not None:
+                return ep
+    return None
+
+
+def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int = 48000) -> tuple[list[dict[str, Any]], str, bool, bool]:
+    if not turns:
+        return [], "", False, False
+    # Compute per-assistant-turn duration from the preceding user message timestamp (before slicing)
+    last_user_ts: float | None = None
+    enriched: list[dict[str, Any]] = []
+    for t in turns:
+        item = dict(t)
+        role = item.get("role", "assistant")
+        ts = item.get("ts")
+        if role == "user":
+            if isinstance(ts, (int, float)):
+                last_user_ts = float(ts)
+        else:
+            dur: float | None = None
+            if isinstance(ts, (int, float)) and last_user_ts is not None and ts > last_user_ts:
+                dur = float(ts) - last_user_ts
+            elif isinstance(ts, (int, float)) and isinstance(item.get("start_ts"), (int, float)) and ts > float(item["start_ts"]):
+                dur = float(ts) - float(item["start_ts"])
+            if dur is not None and 0.5 <= dur < 86400.0:
+                item["duration_sec"] = max(1, int(round(dur)))
+        enriched.append(item)
+
+    take = max(1, max_turns) * 2
+    has_more = len(enriched) > take
+    sliced = enriched[-take:]
+    truncated = False
+    out: list[dict[str, Any]] = []
+    for t in sliced:
+        txt = (t.get("text") or "").strip()
+        if not txt:
+            continue
+        if len(txt) > max_chars:
+            txt = txt[:max_chars].rstrip() + "\n\n…（内容过长已截断）"
+            truncated = True
+        row: dict[str, Any] = {"role": t.get("role", "assistant"), "text": txt}
+        if isinstance(t.get("duration_sec"), int) and t["duration_sec"] > 0:
+            row["duration_sec"] = t["duration_sec"]
+        out.append(row)
+    full_reply = ""
+    for item in reversed(out):
+        if item["role"] == "assistant":
+            full_reply = item["text"]
+            break
+    return out, full_reply, truncated, has_more
+
+
+def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
+    """Fallback reader for Codex threads whose .jsonl rollout was pruned, using thread_history_1.sqlite."""
+    db_path = home / ".codex" / "thread_history_1.sqlite"
+    if not db_path.is_file() or not raw_sid:
+        return []
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.5)
+        rows = conn.execute(
+            """
+            SELECT item_type, item_json
+            FROM thread_items
+            WHERE thread_id = ? AND item_type IN ('userMessage', 'agentMessage')
+            ORDER BY rollout_ordinal ASC
+            """,
+            (raw_sid,),
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    turns: list[dict[str, str]] = []
+    for itype, raw_json in rows:
+        try:
+            obj = json.loads(raw_json) if isinstance(raw_json, str) else {}
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if itype == "userMessage":
+            txt = _extract_text_blocks(obj.get("content"))
+            if not txt or _is_codex_internal_prompt(txt):
+                continue
+            role = "user"
+        elif itype == "agentMessage":
+            txt = str(obj.get("text") or "").strip()
+            if not txt:
+                continue
+            role = "assistant"
+        else:
+            continue
+        if turns and turns[-1]["role"] == role:
+            turns[-1]["text"] += "\n\n" + txt
+        else:
+            turns.append({"role": role, "text": txt})
+    return turns
+
+
+def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
+    root = home / ".codex" / "sessions"
+    target_file: Path | None = None
+    if root.is_dir():
+        try:
+            for p in root.rglob(f"*{raw_sid}*.jsonl"):
+                if p.is_file():
+                    target_file = p
+                    break
+        except OSError:
+            target_file = None
+    if not target_file:
+        return _read_codex_history_db_turns(raw_sid, home), False
+
+    def _parse(lines: list[str]) -> list[dict[str, Any]]:
+        parsed: list[dict[str, Any]] = []
+        last_task_complete_msg = ""
+        last_task_complete_ts: float | None = None
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            otype = obj.get("type")
+            payload = obj.get("payload") or {}
+            if not isinstance(payload, dict):
+                continue
+            ts = _extract_obj_epoch(obj, payload)
+            if otype == "response_item" and payload.get("type") == "message":
+                role = str(payload.get("role") or "").lower()
+                if role not in ("user", "assistant"):
+                    continue
+                txt = _extract_text_blocks(payload.get("content"))
+                if not txt:
+                    continue
+                if role == "user":
+                    cleaned = _get_agent_adapter("codex").clean_user_text(txt)
+                    if not cleaned:
+                        continue
+                    txt = cleaned
+                    last_task_complete_msg = ""
+                    last_task_complete_ts = None
+                else:
+                    txt = _get_agent_adapter("codex").clean_assistant_text(txt)
+                    if not txt:
+                        continue
+                if parsed and parsed[-1]["role"] == role:
+                    parsed[-1]["text"] += "\n\n" + txt
+                    if ts is not None:
+                        parsed[-1]["ts"] = ts
+                else:
+                    entry: dict[str, Any] = {"role": role, "text": txt}
+                    if ts is not None:
+                        entry["ts"] = ts
+                        entry["start_ts"] = ts
+                    parsed.append(entry)
+            elif otype == "event_msg" and payload.get("type") == "task_complete":
+                msg = _get_agent_adapter("codex").clean_assistant_text(str(payload.get("last_agent_message") or ""))
+                if msg:
+                    last_task_complete_msg = msg
+                    last_task_complete_ts = ts
+            elif otype == "event_msg" and payload.get("type") == "user_message":
+                msg = _get_agent_adapter("codex").clean_user_text(str(payload.get("message") or "")) or ""
+                if msg:
+                    last_task_complete_msg = ""
+                    last_task_complete_ts = None
+                if msg and (not parsed or parsed[-1]["role"] != "user" or parsed[-1]["text"] != msg):
+                    entry = {"role": "user", "text": msg}
+                    if ts is not None:
+                        entry["ts"] = ts
+                    parsed.append(entry)
+
+        if last_task_complete_msg:
+            if not parsed or parsed[-1]["role"] != "assistant":
+                entry = {"role": "assistant", "text": last_task_complete_msg}
+                if last_task_complete_ts is not None:
+                    entry["ts"] = last_task_complete_ts
+                parsed.append(entry)
+            elif len(last_task_complete_msg) > len(parsed[-1]["text"]):
+                parsed[-1]["text"] = last_task_complete_msg
+                if last_task_complete_ts is not None:
+                    parsed[-1]["ts"] = last_task_complete_ts
+        return parsed
+
+    turns, has_earlier = _read_turns_with_growing_window(target_file, _parse, want_messages, 768 * 1024)
+    if not turns:
+        return _read_codex_history_db_turns(raw_sid, home), False
+    return turns, has_earlier
+
+
+def _read_antigravity_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
+    brain_dir = home / ".gemini" / "antigravity" / "brain" / raw_sid / ".system_generated" / "logs"
+    candidates = [brain_dir / "transcript_full.jsonl", brain_dir / "transcript.jsonl"]
+    target_file = next((p for p in candidates if p.is_file()), None)
+    if not target_file:
+        return [], False
+
+    def _parse(lines: list[str]) -> list[dict[str, str]]:
+        turns: list[dict[str, str]] = []
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            role_raw = str(obj.get("role") or obj.get("author") or obj.get("type") or "").lower()
+            if role_raw in ("user", "human", "user_input"):
+                role = "user"
+            elif role_raw in ("model", "assistant", "agent", "bot", "planner_response"):
+                role = "assistant"
+            else:
+                continue
+
+            txt = ""
+            for k in ("text", "content", "message", "response", "parts"):
+                if k in obj and obj[k]:
+                    txt = _extract_text_blocks(obj[k])
+                    if txt:
+                        break
+            if not txt:
+                continue
+            # Delegate Antigravity-specific user wrapper unwrapping to its adapter
+            if role == "user":
+                cleaned = _get_agent_adapter("antigravity").clean_user_text(txt)
+                if not cleaned:
+                    continue
+                txt = cleaned
+            ts = _extract_obj_epoch(obj)
+            if turns and turns[-1]["role"] == role:
+                turns[-1]["text"] += "\n\n" + txt
+                if ts is not None:
+                    turns[-1]["ts"] = ts
+            else:
+                entry: dict[str, Any] = {"role": role, "text": txt}
+                if ts is not None:
+                    entry["ts"] = ts
+                    entry["start_ts"] = ts
+                turns.append(entry)
+        return turns
+
+    return _read_turns_with_growing_window(target_file, _parse, want_messages, 1024 * 1024)
+
+
+def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
+    # Resolve roots from the single source of truth. The old implementation read a
+    # non-existent spec["roots"] key, so every generic_jsonl agent (workbuddy,
+    # claude-desktop, kimi, copilot, codebuddy, zcode, ...) returned zero turns and
+    # the phone only ever showed a single fallback reply.
+    root_map = _default_agent_roots(home)
+    roots = root_map.get(agent_id) or []
+    target_file: Path | None = None
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            for p in root.rglob(f"*{raw_sid}*.jsonl"):
+                if p.is_file():
+                    target_file = p
+                    break
+        except OSError:
+            continue
+        if target_file:
+            break
+    if not target_file:
+        # Last resort: search common session roots directly (covers custom layouts).
+        for base in (home / ".workbuddy" / "projects", home / f".{agent_id}"):
+            if not base.is_dir():
+                continue
+            try:
+                target_file = next(
+                    (p for p in base.rglob(f"*{raw_sid}*.jsonl") if p.is_file()), None
+                )
+            except OSError:
+                target_file = None
+            if target_file:
+                break
+    if not target_file:
+        return [], False
+
+    def _parse(lines: list[str]) -> list[dict[str, str]]:
+        turns: list[dict[str, str]] = []
+        # A system notification makes the agent answer "this is not a new
+        # instruction". That reply belongs to the notification, not to any
+        # real question, so drop the whole request (same conversationRequestId).
+        ignored_requests: set[str] = set()
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            raw_msg = obj.get("message")
+            msg = raw_msg if isinstance(raw_msg, dict) and ("role" in raw_msg or "content" in raw_msg or "text" in raw_msg) else obj
+            role_raw = str(
+                msg.get("role") or obj.get("role") or obj.get("author") or obj.get("type") or ""
+            ).lower()
+            if role_raw in ("user", "human", "user_message", "user_input"):
+                role = "user"
+            elif role_raw in ("assistant", "model", "agent", "bot"):
+                role = "assistant"
+            else:
+                continue
+            if role == "assistant" and _conversation_request_id(obj) in ignored_requests:
+                continue
+            content_val = msg.get("content") or msg.get("text") or obj.get("content")
+            txt = _extract_text_blocks(content_val)
+            if role == "user":
+                # Compaction replays / background-task notifications / continuation
+                # prompts are role=user but are written by the agent. Drop them
+                # structurally as well as by content, so they never surface as
+                # "你发送" and never get glued to a real message.
+                if _is_generated_user_event(obj, msg) or _is_internal_context_message(txt):
+                    rid = _conversation_request_id(obj)
+                    if rid:
+                        ignored_requests.add(rid)
+                    continue
+                # Prefer explicit <user_query>/<USER_REQUEST> wrappers over
+                # reminder-stripped text; WorkBuddy buries the real query after
+                # ~15k chars of injected context.
+                txt = _extract_user_query(txt)
+            if not txt:
+                continue
+            # Only fold successive assistant text blocks (one turn is streamed as
+            # several messages with tool calls in between). Two consecutive user
+            # messages mean the user sent twice before the first reply landed:
+            # merging them made the phone claim both were sent together and
+            # attached the second turn's reply to the first question.
+            ts = _extract_obj_epoch(obj, msg if isinstance(msg, dict) else None)
+            if role == "assistant" and turns and turns[-1]["role"] == role:
+                turns[-1]["text"] += "\n\n" + txt
+                if ts is not None:
+                    turns[-1]["ts"] = ts
+            else:
+                entry = {"role": role, "text": txt}
+                if ts is not None:
+                    entry["ts"] = ts
+                    entry["start_ts"] = ts
+                turns.append(entry)
+        return turns
+
+    return _read_turns_with_growing_window(target_file, _parse, want_messages, FULL_TURNS_MIN_WINDOW_BYTES)
+
+
+def _read_hermes_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
+    """Read full conversation turns for Hermes sessions stored in ~/.hermes/state.db."""
+    db_path = home / ".hermes" / "state.db"
+    if not db_path.is_file() or not raw_sid:
+        return []
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.5)
+        rows = conn.execute(
+            """
+            SELECT role, content
+            FROM messages
+            WHERE session_id = ?
+              AND role IN ('user', 'assistant')
+              AND content IS NOT NULL
+              AND trim(content) != ''
+            ORDER BY id ASC
+            """,
+            (raw_sid,),
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    turns: list[dict[str, str]] = []
+    for role_raw, content in rows:
+        role = "user" if str(role_raw).lower() == "user" else "assistant"
+        txt = str(content or "").strip()
+        if not txt:
+            continue
+        if turns and turns[-1]["role"] == role:
+            turns[-1]["text"] += "\n\n" + txt
+        else:
+            turns.append({"role": role, "text": txt})
+    return turns
+
+
+def get_session_full_reply(
+    session_id: str,
+    max_turns: int = 3,
+    home: Path | None = None,
+) -> dict[str, Any]:
+    """Load full recent conversation turns for a specific session on demand."""
+    sid = (session_id or "").strip()
+    if not sid:
+        return {"ok": False, "error": "缺少会话 ID"}
+    if ":" in sid:
+        agent_id, raw_sid = sid.split(":", 1)
+    else:
+        agent_id, raw_sid = "codex", sid
+    agent_id = agent_id.strip().lower()
+    raw_sid = raw_sid.strip()
+    h = home or Path.home()
+
+    # Ask the reader for one message beyond the display window so has_more stays
+    # accurate even when earlier rounds live outside the initial tail window.
+    want = max(1, int(max_turns)) * 2 + 1
+    turns: list[dict[str, str]] = []
+    has_earlier = False
+    if agent_id == "codex":
+        turns, has_earlier = _read_codex_full_turns(raw_sid, h, want_messages=want)
+    elif agent_id == "antigravity":
+        turns, has_earlier = _read_antigravity_full_turns(raw_sid, h, want_messages=want)
+    elif agent_id == "hermes":
+        turns = _read_hermes_full_turns(raw_sid, h)
+        if not turns:
+            turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
+    else:
+        turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
+
+    trimmed, full_reply, truncated, has_more = _trim_turns(turns, max_turns=max_turns)
+    return {
+        "ok": True,
+        "id": sid,
+        "agent": agent_id,
+        "raw_session_id": raw_sid,
+        "turns": trimmed,
+        "full_reply": full_reply,
+        "truncated": truncated,
+        "has_more": has_more or has_earlier,
+        "requested_turns": max(1, int(max_turns)),
+        "available_turns": len(turns),
+    }

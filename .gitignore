@@ -1,0 +1,51 @@
+# macOS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local toolchains & heavy offline models (download separately)
+toolchain/
+models/
+
+# Private hardware backups & local conversation history
+backups/
+conversation/mobile_history.json
+
+# Optional local agent overrides (copy from host/agents.example.json)
+host/agents.json
+
+# Android build artifacts & local debug signing key
+android/build/
+android/debug.keystore
+android/*.apk
+
+# iOS synced web bundle (generated automatically by ios/sync_www.sh)
+ios/VoPort/www/
+
+# Desktop packaging artifacts & compiled native helpers
+build/
+dist/
+host/bin/
+
+# Design review / internal workspace tooling & scratch outputs
+.impeccable/
+.taste-skill/
+.workbuddy/
+validation.json
+host/AI Passport Bridge.app/
+firmware/
+*.command
+
+# Internal product specs, roadmap & local QA docs (kept locally only)
+AGENTS.md
+PRODUCT.md
+docs/CLOUD_RELAY_PLAN.md
+docs/E2E_TEST_CASES.md

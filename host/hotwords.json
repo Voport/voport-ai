@@ -1,0 +1,55 @@
+{
+  "replacements": {
+    "codeex": "Codex",
+    "code x": "Codex",
+    "co dex": "Codex",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "anti gravity": "Antigravity",
+    "voport ai": "VoPort AI",
+    "vo port ai": "VoPort AI",
+    "voport": "VoPort",
+    "vo port": "VoPort",
+    "ai passport": "AI Passport",
+    "chatgpt": "ChatGPT",
+    "chat gpt": "ChatGPT",
+    "openai": "OpenAI",
+    "open ai": "OpenAI",
+    "github": "GitHub",
+    "git hub": "GitHub",
+    "macos": "macOS",
+    "mac os": "macOS",
+    "claude": "Claude",
+    "gemini": "Gemini",
+    "whisper": "Whisper",
+    "sensevoice": "SenseVoice",
+    "sense voice": "SenseVoice",
+    "funasr": "FunASR",
+    "python": "Python",
+    "swift": "Swift",
+    "docker": "Docker",
+    "cursor": "Cursor",
+    "mcp": "MCP",
+    "api": "API",
+    "cli": "CLI",
+    "vad": "VAD",
+    "wifi": "Wi-Fi",
+    "wi-fi": "Wi-Fi",
+    "okk": "OK",
+    "ok": "OK"
+  },
+  "regex_rules": [
+    {
+      "pattern": "(?i)(?<![A-Za-z0-9_])anti[\\s\\-]*gravit[a-z]*(?![A-Za-z0-9_])",
+      "replacement": "Antigravity"
+    },
+    {
+      "pattern": "(?i)(?<![A-Za-z0-9_])ant+ic[\\s\\-]*gravit[a-z]*(?![A-Za-z0-9_])",
+      "replacement": "Antigravity"
+    },
+    {
+      "pattern": "(?i)(?<![A-Za-z0-9_])code+x(?![A-Za-z0-9_])",
+      "replacement": "Codex"
+    }
+  ]
+}

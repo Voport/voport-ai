@@ -1,0 +1,22 @@
+[
+  {
+    "id": "claude",
+    "name": "Claude Code",
+    "vendor": "Anthropic",
+    "icon": "claude",
+    "bundle_id": "com.anthropic.claudefordesktop",
+    "cli": "claude",
+    "app_paths": ["/Applications/Claude.app"],
+    "default_enabled": true
+  },
+  {
+    "id": "windsurf",
+    "name": "Windsurf",
+    "vendor": "Codeium",
+    "icon": "terminal",
+    "bundle_id": "com.exafunction.windsurf",
+    "cli": "windsurf",
+    "app_paths": ["/Applications/Windsurf.app"],
+    "default_enabled": true
+  }
+]

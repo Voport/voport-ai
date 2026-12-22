@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a crash, quota issue, pairing failure, or UI glitch
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - macOS Desktop Companion
+        - Windows Desktop Companion
+        - Linux Host Server
+        - Android App
+        - iOS App
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: VoPort Version
+      placeholder: "e.g. v1.3.92 (Build 222)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and expected behavior clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Launch VoPort on ...
+        2. Open ...
+        3. Observe ...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Screenshots
+      description: Please remove any private tokens, IPs, or personal paths before pasting.

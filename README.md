@@ -1,0 +1,114 @@
+# VoPort AI
+
+**Local-first, multi-device AI coding agent companion for macOS, Windows, Android, and iOS.**
+
+[![Latest Release](https://img.shields.io/github/v/release/Voport/voport-ai?style=flat-square&color=0284c7)](https://github.com/Voport/voport-ai/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Voport/voport-ai/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Voport/voport-ai/actions)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commercial-blue.svg?style=flat-square)](LICENSE)
+[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-0f766e?style=flat-square)](#installation--downloads)
+
+VoPort turns your phone into a real-time mission control & offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
+
+---
+
+## Key Features
+
+### 1. Live Quota Telemetry & Multi-Agent Monitoring
+- **Real-time Quota Tracking**:
+  - **Codex**: Plan tier, Weekly & 5-hour remaining windows, reset countdowns, and Credit balance.
+  - **Antigravity**: Dual-group live telemetry for **Gemini** and **Claude/GPT** model groups (Weekly & 5-hour windows).
+  - **WorkBuddy**: Local IPC quota telemetry.
+- **Unified Activity Feed & Full Reader**: Monitor running, waiting, and completed tasks across multiple computers with accurate per-turn durations and a full multi-turn response reader.
+- **Remote Interactive Choice & Approval Cards**: Read and answer multi-question prompts (such as Antigravity `ask_question` dialogs) and desktop approval prompts directly from your phone.
+
+### 2. Zero-Config QR Pairing & Multi-Host Failover
+- **Scan Once, Connect Anywhere**: Launch the desktop companion and scan the local pairing QR code (`http://127.0.0.1:8768/pair`, strictly loopback-only) to import host metadata, LAN + Tailscale endpoints, and a persistent auth token.
+- **Automatic Multi-Transport Failover**: Seamlessly prefers **USB Direct (`adb reverse`)** → **Wi-Fi LAN** → **Tailscale / Custom Host**, with instant link indicators and silent screen-wake reconnection.
+- **Token Management**: Auto-generates persistent auth tokens (`--auto-token`) with one-click rotation or disablement on the local pairing page.
+
+### 3. 18 AI Agent Shortcuts & Per-Agent Isolation
+- Built-in support for 18 coding agents with official icons: **Codex**, **Antigravity**, **Claude Code**, **Claude Desktop**, **Gemini CLI**, **Grok Build**, **OpenCode**, **OpenClaw**, **Hermes**, **Pi**, **MiniMax Code**, **Kimi Code**, **DeepSeek Harness**, **Oh My Pi**, **Copilot CLI**, **WorkBuddy**, **CodeBuddy**, and **ZCode**.
+- **Per-Agent Capabilities**: Dynamically exposes each agent's native slash modes, skills (`$` / `/`), MCP servers, model switcher, stop-generation control, message queue, ghost prompts, and project-scoped new sessions.
+- **Cross-Platform Desktop Injection**:
+  - **macOS**: Native Accessibility helper (`host/macos_injector.swift`) with multi-window targeting and clipboard preservation.
+  - **Windows**: Native Win32 + UIA injector (`host/win_injector.py`) distinguishing terminal (`Ctrl+Shift+V`) vs GUI (`Ctrl+V`) targets.
+
+### 4. Local Offline Speech Recognition (Zero Cloud Upload)
+- **Lightweight Mode (`--no-asr`)**: Starts immediately without downloading speech models (~30–50 MB slim desktop installer) — ideal for quota telemetry and mobile text input.
+- **Full Offline Voice Mode**: Powered by **SenseVoiceSmall int8 (`sherpa-onnx`) + Silero VAD** (optional `whisper.cpp` fallback). 100% local processing, temporary audio deleted immediately after transcription, up to 180s hold-to-talk with slide-up cancel and custom hotwords (`host/hotwords.json`).
+
+### 5. Immersive Desk Mode, 4 Skins & 6 Languages
+- **Immersive Fullscreen Desk Mode**: Landscape golden-ratio dashboard (clock + live quotas on the left, KPI & active tasks on the right) and portrait task wall, with wake-lock, battery telemetry, and sound packs.
+- **4 Structural Skins × Light / Dark / System**:
+  1. **Taste** — 270° circular SVG gauge dials & floating pill bar.
+  2. **AgentPager** — Crisp zero-radius pixel terminal matrix.
+  3. **Impeccable** — Frameless editorial hairline list.
+  4. **Racing Telemetry** — Precision linear gauge instrument panel.
+- **6 Built-in Languages**: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, and Spanish.
+
+---
+
+## Installation & Downloads
+
+Prebuilt installers and `SHA256SUMS.txt` are published automatically on [GitHub Releases](https://github.com/Voport/voport-ai/releases):
+
+| Platform | Package | Notes |
+| --- | --- | --- |
+| **macOS** | `VoPort-macOS.dmg` | Menu-bar companion app (`VoPort.app`, `LSUIElement=true`), ~30–50 MB slim build |
+| **Windows x64** | `VoPort-Windows-x64-Setup.exe` | One-click installer (`VoPort.exe` tray app, auto-configures Firewall & shortcuts) |
+| **Android** | `VoPort-Android.apk` | Native Android app (`com.voport.app`, Android 8.0 / API 26+, built-in QR scanner) |
+| **iOS** | `ios/VoPort.xcodeproj` | Native Swift + `WKWebView` app (`com.voport.app`, iOS 15.0+, see [`ios/README.md`](ios/README.md)) |
+
+### Quick Start
+1. **macOS**: Open `VoPort-macOS.dmg`, drag `VoPort.app` into **Applications**, launch it, and click **Open Pairing QR** from the menu bar (grant **Accessibility** permission in System Settings for desktop chat injection).
+2. **Windows**: Run `VoPort-Windows-x64-Setup.exe` (automatically opens inbound TCP `8768` & UDP `8769`), right-click the tray icon, and click **Open Pairing QR**.
+3. **Android / iOS**: Open VoPort → **Settings → Computers → Scan QR Code** to pair instantly.
+4. *(Optional)* Click **Check / Download Offline Voice Model** from the tray menu to download SenseVoiceSmall + Silero VAD (~230 MB) on demand.
+
+---
+
+## Running & Building from Source
+
+### 1. Desktop Companion (`host/`)
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r packaging/requirements-desktop.txt
+
+# Optional: download offline ASR models (~230 MB)
+python host/model_downloader.py --download --mirror auto
+
+# Start tray companion with automatic pairing token
+python host/tray_app.py --open-pair
+
+# Or run headless server in lightweight mode (no ASR)
+python host/mobile_server.py --auto-token --no-asr
+```
+
+### 2. Build Installers & Mobile Apps
+- **macOS `.dmg`**: `INSTALL_DEPS=1 ./packaging/macos/build_macos.sh`
+- **Windows `.exe`**: `powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows.ps1 -InstallDeps`
+- **Android `.apk`** (no Gradle required; needs JDK 17 + Android SDK 34 / Build-Tools 34.0.0): `./android/build.sh`
+- **iOS**: Run `./ios/sync_www.sh` and open `ios/VoPort.xcodeproj` in Xcode (see [`ios/README.md`](ios/README.md)).
+
+---
+
+## Repository Structure
+
+- `android/` — Native Android app (`com.voport.app`), Camera2/ZXing QR scanner, offline web bundle & 4 skins, `build.sh`.
+- `ios/` — Native iOS Swift shell (`com.voport.app`) sharing the unified offline web UI.
+- `host/` — Cross-platform companion server (`mobile_server.py`), per-agent adapters (`host/adapters/`), session monitor, QR pairing, tray app, offline ASR, macOS/Windows injectors, and unit tests.
+- `locales/` — Unified 6-language dictionary (`voport_i18n.json`).
+- `packaging/` — PyInstaller spec and macOS/Windows installer build scripts.
+- `.github/workflows/` — Cross-platform CI (`ci.yml`) and multi-platform Release automation (`release.yml`).
+- `LICENSE` / `COMMERCIAL_LICENSE.md` / `CLA.md` / `SECURITY.md` / `THIRD_PARTY_NOTICES.md` — Legal, licensing, security, and attribution notices.
+
+---
+
+## Licensing, Open Core & Security
+
+- **Open Source License (GNU AGPL-3.0)**: VoPort is licensed under **[GNU AGPL-3.0](LICENSE)**. Personal use and AGPL-3.0 compliant open-source projects are free to use, modify, and redistribute. Any modified version, integrated product, or network service built on VoPort must disclose its full corresponding source code under AGPL-3.0.
+- **Commercial Dual License, Open Core & Trademarks**: For closed-source integration, OEM/white-label redistribution, or commercial SaaS without AGPL-3.0 obligations — and for Open Core boundaries & `VoPort` trademark rules — see **[COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)**.
+- **Contributor License Agreement (CLA)**: Submitting a Pull Request constitutes agreement to **[CLA.md](CLA.md)**.
+- **Security Policy**: Please report vulnerabilities privately via GitHub Security Advisories as described in **[SECURITY.md](SECURITY.md)**.
+- **Third-Party Notices**: Full attribution for `sherpa-onnx`, `Silero VAD`, `SenseVoiceSmall`, `whisper.cpp`, `ZXing`, `Lobe Icons`, fonts, and Python dependencies is listed in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.

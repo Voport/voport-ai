@@ -1,0 +1,23 @@
+name: Commercial Licensing & OEM Inquiry
+description: Request a Commercial License, OEM/white-label agreement, or enterprise deployment
+title: "[Commercial]: "
+labels: ["commercial"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        VoPort AI is dual-licensed under **GNU AGPL-3.0** and a **Commercial License** (see `COMMERCIAL_LICENSE.md`).
+  - type: textarea
+    id: details
+    attributes:
+      label: Project / Organization Overview
+      description: Briefly describe your use case (closed-source integration, OEM, hosted service, team size, etc.).
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Preferred Contact Method
+      placeholder: "Work email or GitHub handle"
+    validations:
+      required: true

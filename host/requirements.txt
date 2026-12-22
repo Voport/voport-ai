@@ -1,0 +1,6 @@
+esptool==4.14.0
+pyserial==3.5
+Pillow==11.3.0
+fonttools==4.60.2
+sherpa-onnx>=1.12.0
+numpy>=1.24.0

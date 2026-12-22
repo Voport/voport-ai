@@ -1,0 +1,359 @@
+"""Codex Desktop & CLI communication adapter."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+from adapters.base import AgentAdapter, AgentCapabilities
+
+
+def _format_question_reply_xml(text: str) -> str:
+    """Convert Codex `<send_user_message_question_reply>[...]</send_user_message_question_reply>` into clean readable text."""
+    if "<send_user_message_question_reply>" not in text:
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        raw_json = (match.group(1) or "").strip()
+        try:
+            items = json.loads(raw_json)
+            if isinstance(items, dict):
+                items = [items]
+            if isinstance(items, list) and items:
+                lines: list[str] = []
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    ans = it.get("answer")
+                    if isinstance(ans, list):
+                        ans_str = "、".join(str(x).strip() for x in ans if str(x).strip())
+                    else:
+                        ans_str = str(ans or "").strip()
+                    if not ans_str:
+                        ans_list = it.get("answers")
+                        if isinstance(ans_list, list):
+                            ans_str = "、".join(str(x).strip() for x in ans_list if str(x).strip())
+                    q = str(it.get("question") or "").strip()
+                    if len(items) == 1 and ans_str:
+                        lines.append(f"已选择：{ans_str}")
+                    elif ans_str:
+                        lines.append(f"{q} → {ans_str}" if q else f"已选择：{ans_str}")
+                if lines:
+                    return "\n".join(lines)
+        except Exception:
+            pass
+        return match.group(0)
+
+    return re.sub(
+        r"<send_user_message_question_reply>\s*([\s\S]*?)\s*</send_user_message_question_reply>",
+        _repl,
+        text,
+    )
+
+
+def _strip_commonmark_hardbreaks(text: str) -> str:
+    """Strip CommonMark backslash hard line breaks (trailing `\\` before newline) while keeping fenced code blocks intact."""
+    if not text or "\\" not in text:
+        return text
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        parts[i] = re.sub(r"[ \t]*\\[ \t]*(\r?\n)", r"\1", parts[i])
+        parts[i] = re.sub(r"(?:^|\n)[ \t]*\\[ \t]*$", "", parts[i])
+    return "".join(parts)
+
+
+_CODEX_LEAF_DIRECTIVE_RE = re.compile(
+    r"^[ \t]*:{2,3}([a-z][a-z0-9_-]*)\{([^\n}]*)\}[ \t]*$",
+    re.MULTILINE,
+)
+_DIRECTIVE_ATTR_RE = re.compile(
+    r"""(?:title|label|summary)\s*=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')""",
+    re.IGNORECASE,
+)
+
+
+_CODEX_CLOSING_FENCE_RE = re.compile(r"^[ \t]*:{2,3}[ \t]*$", re.MULTILINE)
+_CODEX_QUESTION_BLOCK_RE = re.compile(
+    r":::question_for_user(?:\{([^}\n]*)\})?[ \t]*\r?\n([\s\S]*?)(?:\r?\n[ \t]*:::[ \t]*(?:\r?\n|$)|$)",
+    re.IGNORECASE,
+)
+
+
+def _extract_codex_questions(text: str) -> list[dict[str, Any]]:
+    """Parse Codex `:::question_for_user{recommend=1} ... :::` blocks into structured choice prompts."""
+    if not text or ":::question_for_user" not in text:
+        return []
+    questions: list[dict[str, Any]] = []
+    for m in _CODEX_QUESTION_BLOCK_RE.finditer(text):
+        attrs = (m.group(1) or "").strip()
+        body = (m.group(2) or "").strip()
+        if not body:
+            continue
+        rec_match = re.search(r"\brecommend\s*=\s*(\d+)", attrs, re.IGNORECASE)
+        rec_idx = int(rec_match.group(1)) - 1 if rec_match else -1
+        is_multi = bool(re.search(r"\bmulti(?:ple|_select)?\s*=\s*(?:true|1|yes)", attrs, re.IGNORECASE))
+
+        q_title = ""
+        opts: list[dict[str, Any]] = []
+        for raw_ln in body.splitlines():
+            ln = raw_ln.strip()
+            if not ln:
+                continue
+            # Heading line -> question title
+            hm = re.match(r"^#{1,6}\s+(.+)$", ln)
+            if hm and not q_title:
+                q_title = hm.group(1).strip()
+                continue
+            # Numbered or bulleted option line (e.g. `1. **直接接口优先**` or `- 选项`)
+            om = re.match(r"^(?:\d+[.)]|[-*+])\s+(.+)$", ln)
+            if om:
+                opt_raw = om.group(1).strip()
+                # Strip bold/italic wrappers around option label
+                opt_clean = re.sub(r"^\*\*(.+?)\*\*$", r"\1", opt_raw).strip()
+                opt_clean = re.sub(r"^\*(.+?)\*$", r"\1", opt_clean).strip()
+                if opt_clean:
+                    oi = len(opts)
+                    if oi == rec_idx and not re.match(r"^\(\s*Recommended\s*\)", opt_clean, re.IGNORECASE):
+                        opt_clean = f"(Recommended) {opt_clean}"
+                    opts.append({"index": oi, "label": opt_clean, "selected": False})
+                continue
+            # Italicized description line under an option -> skip
+            if opts and (ln.startswith("*") and ln.endswith("*")):
+                continue
+            if not q_title and not opts:
+                q_title = ln
+
+        if opts:
+            questions.append({
+                "index": len(questions),
+                "question": q_title or "请选择一个选项",
+                "is_multi_select": is_multi,
+                "options": opts,
+            })
+    return questions
+
+
+def _read_codex_tail_objs(path: Path) -> list[dict[str, Any]]:
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return []
+    if size <= 0:
+        return []
+    with path.open("rb") as fp:
+        raw_lines: list[str] = []
+        for win in (128 * 1024, 512 * 1024, 2 * 1024 * 1024):
+            seek_pos = max(0, size - win)
+            fp.seek(seek_pos)
+            chunk = fp.read(size - seek_pos).decode("utf-8", errors="ignore")
+            lines = [ln for ln in chunk.splitlines() if ln.strip()]
+            if seek_pos > 0:
+                lines = lines[1:] if len(lines) > 1 else []
+            raw_lines = lines
+            if len(raw_lines) >= 6 or seek_pos == 0:
+                break
+    out: list[dict[str, Any]] = []
+    for ln in raw_lines[-60:]:
+        try:
+            obj = json.loads(ln)
+            if isinstance(obj, dict):
+                out.append(obj)
+        except Exception:
+            continue
+    return out
+
+
+def _clean_codex_directives(text: str) -> str:
+    """Convert Codex custom Markdown directives like `::browser-complete{title="..."}` into clean readable lines."""
+    if not text or "::" not in text:
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        name = (match.group(1) or "").strip().lower()
+        attrs = (match.group(2) or "").strip()
+        # Ignore CSS pseudo-element selectors that happen to look similar
+        if name in ("after", "before", "placeholder", "selection", "marker", "backdrop", "first-line", "first-letter"):
+            return match.group(0)
+        am = _DIRECTIVE_ATTR_RE.search(attrs)
+        if am:
+            val = (am.group(1) if am.group(1) is not None else am.group(2) or "")
+            val = val.replace('\\"', '"').replace("\\'", "'").strip()
+            if val:
+                prefix = "✓ " if any(k in name for k in ("complete", "done", "success")) else "· "
+                return f"{prefix}{val}"
+        return ""
+
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        if "::" in parts[i]:
+            parts[i] = _CODEX_LEAF_DIRECTIVE_RE.sub(_repl, parts[i])
+            parts[i] = _CODEX_CLOSING_FENCE_RE.sub("", parts[i])
+            parts[i] = re.sub(r"\n{3,}", "\n\n", parts[i])
+    return "".join(parts).strip()
+
+
+_CODEX_HARNESS_TAGS = (
+    "codex_internal_context",
+    "skill",
+    "INSTRUCTIONS",
+    "environment_context",
+    "external_codex_apps_open_page",
+    "response-annotations",
+    "goal_objective",
+    "goal_context",
+    "collaboration_mode",
+)
+_CODEX_HARNESS_BLOCK_RE = re.compile(
+    r"\n*<(" + "|".join(_CODEX_HARNESS_TAGS) + r")(?:\s+[^>\n]*)?>[\s\S]*?</\1>\s*",
+    re.IGNORECASE,
+)
+_CODEX_HARNESS_TAIL_RE = re.compile(
+    r"\n*<(?:codex_internal_context(?:\s+[^>\n]*)?>|skill>\s*\n\s*<name>|INSTRUCTIONS>|environment_context>|goal_objective>|collaboration_mode>)[\s\S]*$",
+    re.IGNORECASE,
+)
+_CODEX_SKILL_LINK_RE = re.compile(r"\[(\$[a-zA-Z0-9_:\-]+)\]\([^)\n]*SKILL\.md[^)\n]*\)", re.IGNORECASE)
+
+
+def _strip_codex_harness_injections(text: str) -> str:
+    """Remove Codex harness-injected mode/skill/context blocks (Goal, Plan, Skills, Instructions, etc.)."""
+    if not text:
+        return text
+    out = _CODEX_HARNESS_BLOCK_RE.sub("\n", text)
+    out = _CODEX_HARNESS_TAIL_RE.sub("", out)
+    out = _CODEX_SKILL_LINK_RE.sub(r"\1", out)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+
+class CodexAdapter(AgentAdapter):
+    agent_id = "codex"
+    default_composer_placeholders = (
+        "和 codex 一起工作",
+        "ask codex",
+        "work with codex",
+        "ask for follow-up changes",
+    )
+    capabilities = AgentCapabilities(
+        native_modes=("goal", "plan", "compact"),
+        sidebar_switchable=True,
+        # Only fall back to `codex queue --thread ... --resume` when Codex Desktop is NOT running;
+        # while Codex Desktop is running, CLI resume steals the thread lock ("已在另一个应用中打开").
+        allow_cli_fallback_when_desktop_stopped=True,
+        forbid_cli_fallback_when_desktop_running=True,
+        queue_idle_grace_sec=12.0,
+        has_desktop_queue_feedback=False,
+        skill_trigger="$",
+        supports_project_new_session=True,
+        has_quota=True,
+        quota_protocol="jsonrpc_app_server",
+    )
+
+    def clean_user_text(self, text: str) -> str | None:
+        raw = (text or "").strip()
+        if not raw:
+            return None
+        if raw.startswith("<environment_context>") or raw.startswith("# AGENTS.md"):
+            return None
+        cleaned = _strip_codex_harness_injections(_strip_commonmark_hardbreaks(_format_question_reply_xml(raw))).strip()
+        return cleaned or None
+
+    def session_deeplink_url(self, raw_session_id: str) -> str:
+        sid = (raw_session_id or "").strip()
+        if sid and re.fullmatch(r"[0-9a-fA-F-]{8,64}", sid):
+            return f"codex://threads/{sid}"
+        return ""
+
+    @staticmethod
+    def extract_question_for_user(text: str) -> list[dict[str, Any]]:
+        return _extract_codex_questions(text)
+
+    def parse_pending_question_file(self, rollout_path: Path) -> dict[str, Any] | None:
+        objs = _read_codex_tail_objs(rollout_path)
+        if not objs:
+            return None
+        for obj in reversed(objs):
+            otype = str(obj.get("type") or "")
+            pl = obj.get("payload")
+            if not isinstance(pl, dict):
+                continue
+            ptype = str(pl.get("type") or "")
+            # If user has already replied or turn was aborted after the question, no longer pending
+            if (otype == "event_msg" and ptype in ("user_message", "turn_aborted", "task_started")) or (
+                otype == "response_item" and ptype == "message" and str(pl.get("role") or "") == "user"
+            ):
+                return None
+            if otype == "event_msg" and ptype == "task_complete":
+                qs = self.extract_question_for_user(str(pl.get("last_agent_message") or ""))
+                if not qs:
+                    return None
+                q0 = qs[0]
+                return {
+                    "found": True,
+                    "source": "transcript",
+                    "kind": "choice",
+                    "created_at": str(obj.get("timestamp") or ""),
+                    "title": q0["question"],
+                    "is_multi_select": bool(q0["is_multi_select"]),
+                    "options": list(q0["options"]),
+                    "questions": qs,
+                    "actions": [{"id": "submit", "label": "Submit"}],
+                }
+        return None
+
+    def find_pending_prompt(
+        self,
+        session_id: str | None = None,
+        sessions_root: Path | None = None,
+        max_age_sec: float = 12 * 3600,
+    ) -> dict[str, Any] | None:
+        root = sessions_root
+        if root is None:
+            codex_home = os.environ.get("CODEX_HOME", "").strip()
+            base = Path(codex_home).expanduser() if codex_home else (Path.home() / ".codex")
+            root = base / "sessions"
+        if not root.is_dir():
+            return None
+
+        sid = (session_id or "").strip()
+        if ":" in sid:
+            sid = sid.split(":", 1)[1].strip()
+
+        if sid and "/" not in sid and "\\" not in sid and ".." not in sid:
+            for p in root.rglob(f"*{sid}*.jsonl"):
+                if p.is_file():
+                    res = self.parse_pending_question_file(p)
+                    if res:
+                        res["session_id"] = f"codex:{sid}"
+                        return res
+            return None
+
+        now = time.time()
+        candidates: list[tuple[float, Path]] = []
+        try:
+            for p in root.rglob("rollout-*.jsonl"):
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                if (now - st.st_mtime) <= max_age_sec:
+                    candidates.append((st.st_mtime, p))
+        except OSError:
+            return None
+
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        for _mtime, p in candidates[:8]:
+            res = self.parse_pending_question_file(p)
+            if res:
+                m_uuid = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", p.stem, re.I)
+                if m_uuid:
+                    res["session_id"] = f"codex:{m_uuid.group(1)}"
+                return res
+        return None
+
+    def clean_assistant_text(self, text: str) -> str:
+        raw = (text or "").strip()
+        if not raw:
+            return ""
+        return _clean_codex_directives(_strip_commonmark_hardbreaks(raw))
