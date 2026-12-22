@@ -1433,6 +1433,21 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertIsNotNone(rec_run)
             self.assertEqual(rec_run["lifecycle"], "running")
 
+            # Mid-turn PLANNER_RESPONSE while background task is still running in DB
+            # must STAY running so hosted queues never dispatch prematurely!
+            ev_progress = json.dumps({
+                "step_index": 203,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "status": "DONE",
+                "created_at": "2026-12-22T06:13:00Z",
+                "content": "正在后台执行打包任务，请稍候…",
+            })
+            tr_path.write_text("\n".join([ev_reply, ev_user, ev_progress]) + "\n", encoding="utf-8")
+            rec_bg = sm._parse_antigravity_transcript(cid, tr_path, now_epoch=now + 600, db_meta=db_meta)
+            self.assertIsNotNone(rec_bg)
+            self.assertEqual(rec_bg["lifecycle"], "running")
+
 
 if __name__ == "__main__":
     unittest.main()

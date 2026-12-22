@@ -3418,12 +3418,18 @@ class MobileCompanionState:
         except Exception:
             snap = self._sessions_cache
         sessions = (snap or {}).get("sessions", []) if isinstance(snap, dict) else []
+        if not sessions:
+            return []
         busy_by_sid: dict[str, bool] = {}
         for s in sessions:
             if isinstance(s, dict) and s.get("id"):
-                busy_by_sid[str(s["id"])] = str(s.get("lifecycle") or s.get("state") or "").lower() in (
+                is_busy = str(s.get("lifecycle") or s.get("state") or "").lower() in (
                     "running", "waiting_approval", "waiting_answer"
                 )
+                busy_by_sid[str(s["id"])] = is_busy
+                raw_id = str(s.get("raw_session_id") or "").strip()
+                if raw_id:
+                    busy_by_sid[raw_id] = is_busy
 
         due: list[dict[str, Any]] = []
         now_epoch = time.time()
@@ -3439,7 +3445,8 @@ class MobileCompanionState:
                     arr.pop(0)
                     continue
                 sid = str(head.get("session_id") or "")
-                if sid and busy_by_sid.get(sid, False):
+                raw_sid = sid.split(":", 1)[1] if ":" in sid else sid
+                if sid and (busy_by_sid.get(sid, False) or (raw_sid and busy_by_sid.get(raw_sid, False))):
                     continue
                 due.append(arr.pop(0))
 

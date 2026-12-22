@@ -1562,34 +1562,45 @@ def _parse_antigravity_transcript(
                 elif not latest_step or latest_step.strip().lower() == "ok":
                     latest_step = "正在执行工具步骤…"
 
-    if lifecycle == "running" and meta is not None:
+    db_is_actively_running = False
+    if meta is not None:
         db_status = str(meta.get("status") or "").upper()
         db_not_idle = bool(meta.get("not_fully_idle"))
-        db_steps = int(meta.get("step_count") or 0)
-        db_has_newer_steps = last_step_index >= 0 and db_steps > (last_step_index + 1)
-        if db_status == "CASCADE_RUN_STATUS_IDLE" and not db_not_idle and (
-            db_has_newer_steps or (now_epoch - mtime) > 5.0
-        ):
-            ag_base = (
-                transcript.parents[4]
-                if len(transcript.parents) >= 5 and transcript.parents[3].name == "brain"
-                else None
-            )
-            has_err, err_msg = _read_ag_conversation_tail_error(conv_id, ag_base=ag_base)
-            if has_err:
-                lifecycle = "failed"
-                activity = "idle"
-                latest_step = f"报错：{err_msg}" if err_msg else "任务执行出错"
-                reply_preview = ""
-                reply_raw = ""
-            else:
-                lifecycle = "interrupted"
-                activity = "idle"
-                latest_step = "任务已中断"
-                reply_preview = ""
-                reply_raw = ""
+        db_is_actively_running = (db_status == "CASCADE_RUN_STATUS_RUNNING") or db_not_idle
+        if lifecycle == "running":
+            db_steps = int(meta.get("step_count") or 0)
+            db_has_newer_steps = last_step_index >= 0 and db_steps > (last_step_index + 1)
+            if db_status == "CASCADE_RUN_STATUS_IDLE" and not db_not_idle and (
+                db_has_newer_steps or (now_epoch - mtime) > 5.0
+            ):
+                ag_base = (
+                    transcript.parents[4]
+                    if len(transcript.parents) >= 5 and transcript.parents[3].name == "brain"
+                    else None
+                )
+                has_err, err_msg = _read_ag_conversation_tail_error(conv_id, ag_base=ag_base)
+                if has_err:
+                    lifecycle = "failed"
+                    activity = "idle"
+                    latest_step = f"报错：{err_msg}" if err_msg else "任务执行出错"
+                    reply_preview = ""
+                    reply_raw = ""
+                else:
+                    lifecycle = "interrupted"
+                    activity = "idle"
+                    latest_step = "任务已中断"
+                    reply_preview = ""
+                    reply_raw = ""
+        elif lifecycle in ("succeeded", "idle") and db_is_actively_running:
+            # Antigravity emits mid-turn PLANNER_RESPONSE progress messages while a
+            # background command or subagent is still running; trust the DB's live
+            # RUNNING / not_fully_idle flag so hosted queues never dispatch prematurely.
+            lifecycle = "running"
+            activity = "executing"
+            if not latest_step:
+                latest_step = "正在执行后台任务…"
 
-    if lifecycle == "running" and (now_epoch - mtime) > RUNNING_STALE_AG_SEC:
+    if lifecycle == "running" and not db_is_actively_running and (now_epoch - mtime) > RUNNING_STALE_AG_SEC:
         lifecycle = "succeeded" if reply_preview else "idle"
         activity = "idle"
 
