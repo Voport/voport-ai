@@ -74,6 +74,7 @@ hidden_imports = [
     "ghost_prompt",
     "i18n",
     "reply_reader",
+    "updater",
     "pystray",
     "PIL",
     "PIL.Image",

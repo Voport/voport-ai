@@ -7896,6 +7896,188 @@
         showSnack(state.refreshSec ? `已设为每 ${state.refreshSec} 秒自动刷新` : "已切换为手动刷新");
       });
     });
+
+    bindAppUpdateUi();
+  }
+
+  /* ==================== GITHUB RELEASE UPDATE CHECK & ONE-CLICK UPGRADE ==================== */
+  const APP_CURRENT_VERSION = (() => {
+    try {
+      if (native && typeof native.getAppVersion === "function") {
+        const info = JSON.parse(native.getAppVersion() || "{}");
+        if (info.versionName) return String(info.versionName).replace(/^v/i, "");
+      }
+    } catch (_) {}
+    return "1.4.0";
+  })();
+
+  let latestUpdateInfo = null;
+
+  function parseSemverTuple(v) {
+    const m = String(v || "").match(/(\d+)\.(\d+)(?:\.(\d+))?/);
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3] || 0)] : [0, 0, 0];
+  }
+
+  function isSemverNewer(latest, current) {
+    const a = parseSemverTuple(latest);
+    const b = parseSemverTuple(current);
+    for (let i = 0; i < 3; i++) {
+      if (a[i] !== b[i]) return a[i] > b[i];
+    }
+    return false;
+  }
+
+  window.onAppUpdateProgress = function (status, pct, detail) {
+    const subEl = $("#appUpdateSub");
+    const wrapEl = $("#appUpdateProgressWrap");
+    const barEl = $("#appUpdateProgressBar");
+    const applyBtn = $("#btnApplyUpdate");
+    const checkBtn = $("#btnCheckUpdate");
+    const safePct = Math.max(0, Math.min(100, Number(pct || 0)));
+    if (status === "downloading") {
+      if (wrapEl) wrapEl.hidden = false;
+      if (barEl) barEl.style.width = `${safePct}%`;
+      if (subEl) subEl.textContent = t("update.downloading", { pct: safePct });
+      if (applyBtn) applyBtn.disabled = true;
+      if (checkBtn) checkBtn.disabled = true;
+    } else if (status === "verifying") {
+      if (wrapEl) wrapEl.hidden = false;
+      if (barEl) barEl.style.width = "100%";
+      if (subEl) subEl.textContent = t("update.verifying");
+    } else if (status === "installing") {
+      if (wrapEl) wrapEl.hidden = true;
+      if (subEl) subEl.textContent = t("update.installing");
+      if (applyBtn) applyBtn.disabled = false;
+      if (checkBtn) checkBtn.disabled = false;
+    } else if (status === "error") {
+      if (wrapEl) wrapEl.hidden = true;
+      if (subEl) subEl.textContent = t("update.failed", { err: detail || "Network error" });
+      if (applyBtn) applyBtn.disabled = false;
+      if (checkBtn) checkBtn.disabled = false;
+      showSnack(t("update.failed", { err: detail || "Network error" }), 3200);
+    }
+  };
+
+  async function checkForAppUpdate(force) {
+    const subEl = $("#appUpdateSub");
+    const applyBtn = $("#btnApplyUpdate");
+    const checkBtn = $("#btnCheckUpdate");
+    if (checkBtn) checkBtn.disabled = true;
+    if (subEl) subEl.textContent = t("update.checking");
+    try {
+      let info = null;
+      const dev = getActiveDevice();
+      const baseUrl = dev ? getDeviceBaseUrl(dev) : "";
+      if (baseUrl) {
+        try {
+          const res = await nativeRequest(
+            "GET",
+            `${baseUrl}/api/update/check${force ? "?force=1" : ""}`,
+            "",
+            12000,
+            dev.token || "",
+          );
+          if (res.ok && res.body) {
+            const parsed = JSON.parse(res.body);
+            if (parsed && parsed.ok && parsed.latest_tag) {
+              info = parsed;
+              info._proxyBase = baseUrl;
+              info._proxyToken = dev.token || "";
+            }
+          }
+        } catch (_) {}
+      }
+      if (!info) {
+        const ghRes = await nativeRequest(
+          "GET",
+          "https://api.github.com/repos/Voport/voport-ai/releases/latest",
+          "",
+          12000,
+          "",
+        );
+        if (!ghRes.ok || !ghRes.body) {
+          throw new Error(`HTTP ${ghRes.status || 0}`);
+        }
+        const gh = JSON.parse(ghRes.body);
+        const tag = String(gh.tag_name || "").trim();
+        if (!tag) throw new Error("Empty release tag");
+        const ver = tag.replace(/^v/i, "");
+        const apkAsset = (gh.assets || []).find((a) => a && a.name === "VoPort-Android.apk");
+        info = {
+          ok: true,
+          latest_tag: tag,
+          latest_version: ver,
+          release_url: gh.html_url || `https://github.com/Voport/voport-ai/releases/tag/${tag}`,
+          assets: {
+            "VoPort-Android.apk": {
+              name: "VoPort-Android.apk",
+              url: (apkAsset && apkAsset.browser_download_url) || `https://github.com/Voport/voport-ai/releases/download/${tag}/VoPort-Android.apk`,
+              sha256: "",
+            },
+          },
+        };
+      }
+      latestUpdateInfo = info;
+      const hasNewer = isSemverNewer(info.latest_version || info.latest_tag, APP_CURRENT_VERSION);
+      if (hasNewer) {
+        if (subEl) subEl.textContent = t("update.available", { tag: info.latest_tag, ver: APP_CURRENT_VERSION });
+        if (applyBtn) {
+          applyBtn.hidden = false;
+          applyBtn.textContent = t("update.install_btn", { tag: info.latest_tag });
+        }
+      } else {
+        if (subEl) subEl.textContent = t("update.up_to_date", { ver: APP_CURRENT_VERSION });
+        if (applyBtn) applyBtn.hidden = true;
+      }
+    } catch (err) {
+      const msg = (err && err.message) ? err.message : String(err || "Network error");
+      if (subEl) subEl.textContent = t("update.failed", { err: msg });
+    } finally {
+      if (checkBtn) checkBtn.disabled = false;
+    }
+  }
+
+  function bindAppUpdateUi() {
+    const checkBtn = $("#btnCheckUpdate");
+    const applyBtn = $("#btnApplyUpdate");
+    const openBtn = $("#btnOpenRelease");
+    if (checkBtn) {
+      checkBtn.addEventListener("click", () => {
+        haptic("click");
+        checkForAppUpdate(true);
+      });
+    }
+    if (applyBtn) {
+      applyBtn.addEventListener("click", () => {
+        haptic("click");
+        if (!latestUpdateInfo) return;
+        const tag = String(latestUpdateInfo.latest_tag || "");
+        const apk = (latestUpdateInfo.assets || {})["VoPort-Android.apk"] || {};
+        const primaryUrl = apk.url || `https://github.com/Voport/voport-ai/releases/download/${tag}/VoPort-Android.apk`;
+        const sha = String(apk.sha256 || "");
+        const proxyUrl = latestUpdateInfo._proxyBase
+          ? `${latestUpdateInfo._proxyBase}/api/update/download?asset=VoPort-Android.apk&tag=${encodeURIComponent(tag)}${sha ? `&sha256=${encodeURIComponent(sha)}` : ""}`
+          : "";
+        if (native && typeof native.downloadAndInstallApk === "function") {
+          native.downloadAndInstallApk(primaryUrl, proxyUrl, latestUpdateInfo._proxyToken || "", sha, tag);
+        } else if (native && typeof native.openExternalUrl === "function") {
+          native.openExternalUrl(latestUpdateInfo.release_url || primaryUrl);
+        } else {
+          window.open(latestUpdateInfo.release_url || primaryUrl, "_blank", "noopener");
+        }
+      });
+    }
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        haptic("click");
+        const url = (latestUpdateInfo && latestUpdateInfo.release_url) || "https://github.com/Voport/voport-ai/releases/latest";
+        if (native && typeof native.openExternalUrl === "function") {
+          native.openExternalUrl(url);
+        } else {
+          window.open(url, "_blank", "noopener");
+        }
+      });
+    }
   }
 
   function boot() {

@@ -3633,6 +3633,102 @@
       "ja": "土",
       "ko": "토",
       "es": "Sáb"
+    },
+    "update.title": {
+      "en": "Version & Updates",
+      "zh-CN": "软件版本与更新",
+      "zh-TW": "軟體版本與更新",
+      "ja": "バージョンと更新",
+      "ko": "버전 및 업데이트",
+      "es": "Versión y actualizaciones"
+    },
+    "update.sub": {
+      "en": "Pull signed releases from GitHub (Voport/voport-ai) with SHA-256 verification",
+      "zh-CN": "从 GitHub Releases（Voport/voport-ai）拉取新版并校验 SHA-256",
+      "zh-TW": "從 GitHub Releases（Voport/voport-ai）拉取新版並校驗 SHA-256",
+      "ja": "GitHub Releases（Voport/voport-ai）から最新版を取得し SHA-256 検証します",
+      "ko": "GitHub Releases(Voport/voport-ai)에서 최신 버전을 받아 SHA-256 검증합니다",
+      "es": "Descarga versiones desde GitHub Releases (Voport/voport-ai) con verificación SHA-256"
+    },
+    "update.check_btn": {
+      "en": "Check for Updates",
+      "zh-CN": "检查更新",
+      "zh-TW": "檢查更新",
+      "ja": "更新を確認",
+      "ko": "업데이트 확인",
+      "es": "Buscar actualizaciones"
+    },
+    "update.checking": {
+      "en": "Checking GitHub Releases…",
+      "zh-CN": "正在检查 GitHub 最新版本…",
+      "zh-TW": "正在檢查 GitHub 最新版本…",
+      "ja": "GitHub の最新版を確認中…",
+      "ko": "GitHub 최신 버전 확인 중…",
+      "es": "Buscando en GitHub Releases…"
+    },
+    "update.up_to_date": {
+      "en": "Up to date (v{ver})",
+      "zh-CN": "当前已是最新版本（v{ver}）",
+      "zh-TW": "目前已是最新版本（v{ver}）",
+      "ja": "最新バージョンです（v{ver}）",
+      "ko": "최신 버전입니다 (v{ver})",
+      "es": "Actualizado (v{ver})"
+    },
+    "update.available": {
+      "en": "New version {tag} available (current v{ver})",
+      "zh-CN": "发现新版本 {tag}（当前 v{ver}）",
+      "zh-TW": "發現新版本 {tag}（目前 v{ver}）",
+      "ja": "新バージョン {tag} が利用可能（現在 v{ver}）",
+      "ko": "새 버전 {tag} 사용 가능 (현재 v{ver})",
+      "es": "Nueva versión {tag} disponible (actual v{ver})"
+    },
+    "update.install_btn": {
+      "en": "Update to {tag}",
+      "zh-CN": "升级到 {tag}",
+      "zh-TW": "升級到 {tag}",
+      "ja": "{tag} に更新",
+      "ko": "{tag}로 업데이트",
+      "es": "Actualizar a {tag}"
+    },
+    "update.downloading": {
+      "en": "Downloading APK ({pct}%)…",
+      "zh-CN": "正在下载安装包（{pct}%）…",
+      "zh-TW": "正在下載安裝包（{pct}%）…",
+      "ja": "APK をダウンロード中（{pct}%）…",
+      "ko": "APK 다운로드 중 ({pct}%)…",
+      "es": "Descargando APK ({pct}%)…"
+    },
+    "update.verifying": {
+      "en": "Verifying SHA-256 checksum…",
+      "zh-CN": "正在校验 SHA-256 完整性…",
+      "zh-TW": "正在校驗 SHA-256 完整性…",
+      "ja": "SHA-256 を検証中…",
+      "ko": "SHA-256 무결성 검증 중…",
+      "es": "Verificando SHA-256…"
+    },
+    "update.installing": {
+      "en": "Opening system installer…",
+      "zh-CN": "校验通过，正在拉起系统安装…",
+      "zh-TW": "校驗通過，正在開啟系統安裝…",
+      "ja": "インストーラーを起動中…",
+      "ko": "시스템 설치 화면을 여는 중…",
+      "es": "Abriendo el instalador…"
+    },
+    "update.failed": {
+      "en": "Update check failed: {err}",
+      "zh-CN": "更新失败：{err}",
+      "zh-TW": "更新失敗：{err}",
+      "ja": "更新に失敗しました：{err}",
+      "ko": "업데이트 실패: {err}",
+      "es": "Error al actualizar: {err}"
+    },
+    "update.open_release": {
+      "en": "GitHub Releases ↗",
+      "zh-CN": "打开发布页 ↗",
+      "zh-TW": "開啟發佈頁 ↗",
+      "ja": "リリースページ ↗",
+      "ko": "릴리스 페이지 ↗",
+      "es": "GitHub Releases ↗"
     }
   }
 }

@@ -3731,6 +3731,39 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .mini-sess-qtag[data-kind="step"] { color: var(--warn); }
 .mini-sess-qtag[data-kind="err"] { color: var(--err, #dc2626); }
 
+.update-progress-wrap {
+  margin-top: 8px;
+}
+.update-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.update-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--accent, #2563eb);
+  transition: width 220ms ease;
+}
+.update-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+.update-actions-row .btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .mini-sess-qtext {
   font-size: 0.74rem;
   line-height: 1.44;

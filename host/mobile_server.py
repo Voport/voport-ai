@@ -1518,6 +1518,24 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
             <span style="font-size:12px;color:#64748b;">暂无手机连接记录</span>
           </div>
         </section>
+
+        <section class="panel card-block" id="update-card" aria-label="软件版本与更新">
+          <div class="card-head">
+            <h2 class="card-title">软件版本与更新</h2>
+            <span id="update-ver-badge" class="badge">v{html.escape(APP_VERSION)}</span>
+          </div>
+          <p class="card-desc" id="update-status-desc">当前运行 VoPort AI v{html.escape(APP_VERSION)}，更新包直接从 GitHub Releases（Voport/voport-ai）拉取并校验 SHA-256。</p>
+          <div id="update-progress-wrap" style="display:none;margin:6px 0 8px;">
+            <div style="height:6px;border-radius:99px;background:#e2e8f0;overflow:hidden;">
+              <div id="update-progress-bar" style="height:100%;width:0%;background:#2563eb;transition:width .25s ease;"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button type="button" class="btn-secondary" id="check-update-btn">检查更新</button>
+            <button type="button" class="btn-primary" id="apply-update-btn" style="display:none;">升级到最新版本</button>
+            <a id="release-page-link" href="https://github.com/Voport/voport-ai/releases/latest" target="_blank" rel="noopener" class="link-btn" style="align-self:center;font-size:12px;text-decoration:none;">GitHub Releases ↗</a>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -1982,6 +2000,90 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   }}
   fetchLocalClients();
   setInterval(fetchLocalClients, 3000);
+
+  const updateVerBadge = document.getElementById('update-ver-badge');
+  const updateStatusDesc = document.getElementById('update-status-desc');
+  const updateProgressWrap = document.getElementById('update-progress-wrap');
+  const updateProgressBar = document.getElementById('update-progress-bar');
+  const checkUpdateBtn = document.getElementById('check-update-btn');
+  const applyUpdateBtn = document.getElementById('apply-update-btn');
+  const releasePageLink = document.getElementById('release-page-link');
+  let updatePollTimer = null;
+
+  function renderUpdateState(data) {{
+    if (!data) return;
+    if (data.release_url && releasePageLink) releasePageLink.href = data.release_url;
+    const st = data.apply_state || {{}};
+    if (st.status && st.status !== 'idle') {{
+      const pct = Math.max(0, Math.min(100, Number(st.progress || 0)));
+      if (updateProgressWrap) updateProgressWrap.style.display = (st.status === 'downloading' || st.status === 'verifying' || st.status === 'installing') ? 'block' : 'none';
+      if (updateProgressBar) updateProgressBar.style.width = pct + '%';
+      if (updateStatusDesc && st.message) updateStatusDesc.textContent = st.message;
+      if (st.status === 'ready' || st.status === 'error') {{
+        if (updatePollTimer) {{ clearInterval(updatePollTimer); updatePollTimer = null; }}
+        if (applyUpdateBtn) applyUpdateBtn.disabled = false;
+      }}
+      return;
+    }}
+    if (!data.ok) {{
+      if (updateStatusDesc) updateStatusDesc.textContent = '检查更新失败：' + (data.error || '网络不可用');
+      return;
+    }}
+    if (data.has_update) {{
+      if (updateVerBadge) {{
+        updateVerBadge.textContent = 'v' + data.current_version + ' → ' + data.latest_tag;
+        updateVerBadge.style.background = '#dbeafe';
+        updateVerBadge.style.color = '#1d4ed8';
+      }}
+      if (updateStatusDesc) updateStatusDesc.textContent = '发现新版本 ' + data.latest_tag + '（当前 v' + data.current_version + '），点击下方按钮直接从 GitHub 拉取并校验升级。';
+      if (applyUpdateBtn) {{
+        applyUpdateBtn.style.display = 'inline-flex';
+        applyUpdateBtn.textContent = '立即升级到 ' + data.latest_tag;
+      }}
+    }} else {{
+      if (updateVerBadge) updateVerBadge.textContent = 'v' + data.current_version + ' · 最新';
+      if (updateStatusDesc) updateStatusDesc.textContent = '当前已是最新版本（' + (data.latest_tag || ('v' + data.current_version)) + '）。';
+      if (applyUpdateBtn) applyUpdateBtn.style.display = 'none';
+    }}
+  }}
+
+  async function checkUpdates(force) {{
+    if (checkUpdateBtn) checkUpdateBtn.disabled = true;
+    try {{
+      const res = await fetch('/api/update/check' + (force ? '?force=1' : ''));
+      const data = await res.json();
+      renderUpdateState(data);
+    }} catch (err) {{
+      if (updateStatusDesc) updateStatusDesc.textContent = '检查更新失败，请检查网络连接。';
+    }} finally {{
+      if (checkUpdateBtn) checkUpdateBtn.disabled = false;
+    }}
+  }}
+
+  if (checkUpdateBtn) {{
+    checkUpdateBtn.addEventListener('click', function() {{ checkUpdates(true); }});
+  }}
+  if (applyUpdateBtn) {{
+    applyUpdateBtn.addEventListener('click', async function() {{
+      applyUpdateBtn.disabled = true;
+      try {{
+        const res = await fetch('/api/local-update/apply', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: '{{}}',
+        }});
+        const data = await res.json();
+        renderUpdateState({{ ok: true, apply_state: data.apply_state }});
+        if (!updatePollTimer) {{
+          updatePollTimer = setInterval(function() {{ checkUpdates(false); }}, 900);
+        }}
+      }} catch (err) {{
+        applyUpdateBtn.disabled = false;
+        showToast('启动升级失败：' + err, true);
+      }}
+    }});
+  }}
+  checkUpdates(false);
 
   rotateBtn.addEventListener('click', function() {{
     callApi('/api/pair-rotate', 'POST', '已生成并启用新访问令牌，请重新扫码更新手机端配置。');
@@ -4873,9 +4975,12 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     state.record_connected_client(cid, cname, ip)
             return True
 
-        def _require_localhost(self) -> bool:
+        def _is_localhost(self) -> bool:
             client_ip = self.client_address[0] if self.client_address else ""
-            if is_localhost_request(client_ip, self.headers):
+            return is_localhost_request(client_ip, self.headers)
+
+        def _require_localhost(self) -> bool:
+            if self._is_localhost():
                 return True
             self._send_json(
                 {"ok": False, "error": "配对接口仅限本机访问（localhost only）"},
@@ -4966,6 +5071,53 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 if not self._require_localhost():
                     return
                 self._send_json(state.get_local_clients_summary(), allow_cors=False)
+                return
+            if parsed.path == "/api/update/check":
+                if not self._is_localhost() and not self._check_auth():
+                    return
+                qs = parse_qs(parsed.query)
+                force = str((qs.get("force") or ["0"])[0]).strip().lower() in ("1", "true", "yes")
+                import updater as _updater
+                res = _updater.check_for_updates(force=force)
+                self._send_json(res)
+                return
+            if parsed.path == "/api/update/download":
+                if not self._is_localhost() and not self._check_auth():
+                    return
+                qs = parse_qs(parsed.query)
+                asset = str((qs.get("asset") or [_updater.ASSET_ANDROID if "_updater" in locals() else "VoPort-Android.apk"])[0]).strip()
+                tag = str((qs.get("tag") or [""])[0]).strip()
+                expected_sha = str((qs.get("sha256") or [""])[0]).strip()
+                import updater as _updater
+                try:
+                    if not tag:
+                        chk = _updater.check_for_updates(force=False)
+                        if not chk.get("ok"):
+                            raise RuntimeError(chk.get("error") or "update check failed")
+                        tag = str(chk["latest_tag"])
+                        if not expected_sha:
+                            expected_sha = str(((chk.get("assets") or {}).get(asset) or {}).get("sha256") or "")
+                    fpath = _updater.download_verified_asset(tag, asset, expected_sha256=expected_sha)
+                    ctype = (
+                        "application/vnd.android.package-archive"
+                        if asset.endswith(".apk")
+                        else "application/octet-stream"
+                    )
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(fpath.stat().st_size))
+                    self.send_header("Content-Disposition", f'attachment; filename="{asset}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    with fpath.open("rb") as fh:
+                        while True:
+                            chunk = fh.read(256 * 1024)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=502)
                 return
             if parsed.path.startswith("/api/agent-icon/"):
                 if not self._require_localhost():
@@ -5189,6 +5341,18 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     except Exception:
                         body_obj = {}
                 res = state.revoke_client(str(body_obj.get("client_id") or ""))
+                self._send_json(res, allow_cors=False)
+                return
+            if parsed.path == "/api/local-update/apply":
+                if not self._require_localhost():
+                    return
+                if length > 0 and length <= 16384:
+                    try:
+                        self.rfile.read(length)
+                    except Exception:
+                        pass
+                import updater as _updater
+                res = _updater.start_desktop_update_async(force_check=True)
                 self._send_json(res, allow_cors=False)
                 return
             if parsed.path == "/api/pair-ack":

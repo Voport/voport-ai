@@ -181,4 +181,6 @@ test("3-level blue unread indicator covers Agent rail, Project header, Session c
   assert.match(appJs, /const fullOnLive = !fullOnAi && showLiveStep;/, "running liveStep block must expose expand_full when aiSummary is empty");
   assert.match(appJs, /data-kind="\$\{isFailed \? "err" : "step"\}"[^>]*>[^<]*<\/span>\$\{fullOnLive \? fullLinkHtml : ""\}/, "liveStep/error header must render fullLinkHtml");
   assert.match(appJs, /if \(lc === "failed"\) return t\("act\.status\.failed"\);/, "sessionStatusText must render failed status");
+  assert.match(appJs, /function checkForAppUpdate\(/, "app.js must expose GitHub Release update checker");
+  assert.match(appJs, /downloadAndInstallApk\(/, "app.js must wire Android in-app APK updater");
 });

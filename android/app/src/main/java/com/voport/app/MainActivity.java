@@ -1405,6 +1405,141 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                JSONObject obj = new JSONObject();
+                obj.put("versionName", pi.versionName != null ? pi.versionName : "1.4.0");
+                long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+                obj.put("versionCode", code);
+                return obj.toString();
+            } catch (Exception e) {
+                return "{\"versionName\":\"1.4.0\",\"versionCode\":223}";
+            }
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String targetUrl) {
+            if (targetUrl == null || targetUrl.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl.trim()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadAndInstallApk(
+            String primaryUrl,
+            String fallbackUrl,
+            String fallbackToken,
+            String expectedSha256,
+            String versionTag
+        ) {
+            executor.execute(() -> {
+                java.io.File updatesDir = new java.io.File(getCacheDir(), "updates");
+                if (!updatesDir.exists()) updatesDir.mkdirs();
+                java.io.File outFile = new java.io.File(updatesDir, "VoPort-Android.apk");
+                java.io.File tmpFile = new java.io.File(updatesDir, "VoPort-Android.apk.part");
+
+                String exp = expectedSha256 != null ? expectedSha256.trim().toLowerCase() : "";
+                String[][] attempts = (fallbackUrl != null && !fallbackUrl.trim().isEmpty())
+                    ? new String[][] { { primaryUrl, "" }, { fallbackUrl, fallbackToken != null ? fallbackToken : "" } }
+                    : new String[][] { { primaryUrl, "" } };
+
+                Exception lastErr = null;
+                boolean downloaded = false;
+                for (int idx = 0; idx < attempts.length; idx++) {
+                    String tryUrl = attempts[idx][0];
+                    String tryToken = attempts[idx][1];
+                    if (tryUrl == null || tryUrl.trim().isEmpty()) continue;
+                    HttpURLConnection conn = null;
+                    try {
+                        evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress("
+                            + jsQuote("downloading") + ",2," + jsQuote(idx > 0 ? "proxy" : "direct") + ");");
+                        URL u = new URL(tryUrl.trim());
+                        conn = (HttpURLConnection) u.openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(12000);
+                        conn.setReadTimeout(45000);
+                        conn.setRequestProperty("User-Agent", "VoPort-Android");
+                        if (!tryToken.isEmpty()) {
+                            conn.setRequestProperty("X-VoPort-Token", tryToken);
+                        }
+                        int code = conn.getResponseCode();
+                        if (code < 200 || code >= 300) {
+                            throw new java.io.IOException("HTTP " + code);
+                        }
+                        long total = conn.getContentLengthLong();
+                        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                        long readBytes = 0;
+                        int lastPct = 2;
+                        try (InputStream is = conn.getInputStream();
+                             java.io.FileOutputStream fos = new java.io.FileOutputStream(tmpFile)) {
+                            byte[] buf = new byte[65536];
+                            int n;
+                            while ((n = is.read(buf)) > 0) {
+                                fos.write(buf, 0, n);
+                                md.update(buf, 0, n);
+                                readBytes += n;
+                                if (total > 0) {
+                                    int pct = (int) Math.min(99, (readBytes * 100L) / total);
+                                    if (pct >= lastPct + 3 || pct == 99) {
+                                        lastPct = pct;
+                                        evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress("
+                                            + jsQuote("downloading") + "," + pct + ",\"\");");
+                                    }
+                                }
+                            }
+                        }
+                        if (!exp.isEmpty()) {
+                            evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress(\"verifying\",100,\"\");");
+                            byte[] dig = md.digest();
+                            StringBuilder sb = new StringBuilder();
+                            for (byte b : dig) sb.append(String.format("%02x", b & 0xff));
+                            if (!exp.equals(sb.toString())) {
+                                throw new java.io.IOException("SHA-256 mismatch");
+                            }
+                        }
+                        if (outFile.exists()) outFile.delete();
+                        if (!tmpFile.renameTo(outFile)) {
+                            throw new java.io.IOException("Failed to finalize APK file");
+                        }
+                        downloaded = true;
+                        break;
+                    } catch (Exception e) {
+                        lastErr = e;
+                        try { if (tmpFile.exists()) tmpFile.delete(); } catch (Exception ignored) {}
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
+                }
+
+                if (!downloaded) {
+                    String errMsg = lastErr != null && lastErr.getMessage() != null ? lastErr.getMessage() : "Download failed";
+                    evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress(\"error\",0," + jsQuote(errMsg) + ");");
+                    return;
+                }
+
+                evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress(\"installing\",100,\"\");");
+                runOnUiThread(() -> {
+                    try {
+                        Uri contentUri = Uri.parse("content://" + ApkFileProvider.AUTHORITY + "/updates/VoPort-Android.apk");
+                        Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                        installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                        installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(installIntent);
+                    } catch (Exception e) {
+                        String em = e.getMessage() != null ? e.getMessage() : "Install launch failed";
+                        evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress(\"error\",0," + jsQuote(em) + ");");
+                    }
+                });
+            });
+        }
+
+        @JavascriptInterface
         public void stopAudioAndUpload(String uploadUrl) {
             stopAudioAndUploadWithToken(uploadUrl, "");
         }

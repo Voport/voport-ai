@@ -755,8 +755,22 @@
             </div>
           </div>
         </article>
+        <article class="settings-card" id="appUpdateCard">
+          <div class="settings-card-head">
+            <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
+            <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）拉取新版并校验 SHA-256</span>
+          </div>
+          <div class="update-progress-wrap" id="appUpdateProgressWrap" hidden>
+            <div class="update-progress-track"><div class="update-progress-bar" id="appUpdateProgressBar"></div></div>
+          </div>
+          <div class="update-actions-row">
+            <button type="button" class="btn-secondary" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
+            <button type="button" class="btn-primary" id="btnApplyUpdate" hidden>升级到最新版本</button>
+            <button type="button" class="btn-ghost" id="btnOpenRelease" data-i18n="update.open_release">打开发布页 ↗</button>
+          </div>
+        </article>
         </div>
-        <div class="app-version-foot">VoPort AI · v1.3.92 <span class="mono">(Build 222)</span></div>
+        <div class="app-version-foot">VoPort AI · v1.4.0 <span class="mono">(Build 223)</span></div>
       </section>
     </main>
 

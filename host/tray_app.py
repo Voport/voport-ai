@@ -839,12 +839,39 @@ def run_tray(
         except Exception:
             pass
 
+    def _on_check_updates(_icon: Any, _item: Any) -> None:
+        def _run() -> None:
+            try:
+                import updater as _updater
+                res = _updater.check_for_updates(force=True)
+                if not res.get("ok"):
+                    _safe_notify(icon, "VoPort 检查更新", f"检查失败：{res.get('error') or '请检查网络'}")
+                elif res.get("has_update"):
+                    _safe_notify(
+                        icon,
+                        "发现新版本",
+                        f"VoPort {res.get('latest_tag')} 已发布（当前 v{res.get('current_version')}），已打开升级页。",
+                    )
+                    _on_open_pair(_icon, _item)
+                else:
+                    _safe_notify(
+                        icon,
+                        "VoPort 已是最新版本",
+                        f"当前版本 v{res.get('current_version')} 已是最新。",
+                    )
+            except Exception as exc:
+                _safe_notify(icon, "VoPort 检查更新", f"检查失败：{exc}")
+
+        threading.Thread(target=_run, name="tray-update-check", daemon=True).start()
+
     from i18n import t as _t
+    from version import APP_VERSION as _APP_VERSION
 
     menu_items: list[Any] = [
         pystray.MenuItem(lambda _item: controller.status_line(), None, enabled=False),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(_t("host.tray.open_pair"), _on_open_pair, default=True),
+        pystray.MenuItem(f"检查更新 (v{_APP_VERSION})", _on_check_updates),
         pystray.MenuItem("检查/下载离线语音模型", _on_download_models),
     ]
     if sys.platform == "darwin":
