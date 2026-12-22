@@ -1,0 +1,8 @@
+# Minimal runtime dependencies for VoPort Desktop Companion (macOS / Windows)
+# PyInstaller is installed separately at packaging time by the build scripts / CI.
+sherpa-onnx>=1.12.0
+numpy>=1.24.0
+pystray>=0.19.5
+Pillow>=10.0.0
+pywebview>=5.1
+tzdata>=2024.1; sys_platform == "win32"

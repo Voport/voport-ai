@@ -1,0 +1,178 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional version tag override (e.g. v1.0.0) for dry-run builds"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS Companion (.dmg)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install desktop & packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-desktop.txt "pyinstaller>=6.0.0"
+
+      - name: Build macOS .app and .dmg
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          chmod +x packaging/macos/build_macos.sh
+          VERSION="${TAG#v}" PYTHON_BIN="$(command -v python)" ./packaging/macos/build_macos.sh
+          test -f dist/macos/VoPort-macOS.dmg
+          ls -lh dist/macos/VoPort-macOS.dmg
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoPort-macOS
+          path: dist/macos/VoPort-macOS.dmg
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows Companion Installer (.exe)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install desktop & packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r packaging/requirements-desktop.txt "pyinstaller>=6.0.0"
+
+      - name: Build single-file Windows x64 Setup EXE
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and -not [string]::IsNullOrWhiteSpace("${{ inputs.tag }}")) {
+            $tag = "${{ inputs.tag }}"
+          }
+          $ver = $tag.TrimStart("v")
+          powershell -ExecutionPolicy Bypass -File packaging/windows/build_windows.ps1 -Version $ver -OutDir dist\windows
+          $setupSrc = "dist\windows\VoPort-Setup-$ver.exe"
+          Copy-Item -Force $setupSrc dist\windows\VoPort-Windows-x64-Setup.exe
+          if (-not (Test-Path dist\windows\VoPort-Windows-x64-Setup.exe)) {
+            throw "VoPort-Windows-x64-Setup.exe was not generated."
+          }
+          Get-Item dist\windows\VoPort-Windows-x64-Setup.exe
+
+      - name: Upload Windows Setup EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoPort-Windows-x64
+          path: dist/windows/VoPort-Windows-x64-Setup.exe
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android App (.apk)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34 & Build-Tools 34.0.0
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          mkdir -p toolchain/android/jdk/Contents
+          ln -sfn "$JAVA_HOME" toolchain/android/jdk/Contents/Home
+          ln -sfn "$SDK_DIR" toolchain/android/sdk
+
+      - name: Build Android APK
+        run: |
+          chmod +x android/build.sh
+          ./android/build.sh
+          mkdir -p dist/android
+          cp android/build/voport.apk dist/android/VoPort-Android.apk
+          ls -lh dist/android/VoPort-Android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoPort-Android
+          path: dist/android/VoPort-Android.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows, build-android]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          ls -lh
+          sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Android.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "VoPort ${{ github.ref_name }}"
+          generate_release_notes: true
+          body: |
+            ## VoPort ${{ github.ref_name }}
+
+            ### Downloads / 安装包下载
+            - **macOS (Menu-Bar Companion)**: `VoPort-macOS.dmg` — Drag `VoPort.app` into `Applications`.
+            - **Windows x64 (One-Click Installer)**: `VoPort-Windows-x64-Setup.exe` — Double-click to install (automatically configures Windows Firewall, desktop shortcut, optional auto-start, and opens QR pairing).
+            - **Android Companion App**: `VoPort-Android.apk` — Install on Android 8.0+ (API 26+).
+            - **Checksums**: `SHA256SUMS.txt`
+
+            ### Quick Start / 快速上手
+            1. Launch VoPort on macOS or Windows and click **打开主界面 / 配对二维码** from the menu bar / system tray (or open `http://127.0.0.1:8768/pair`).
+            2. Open the Android app -> **设置 → 电脑设备管理 → 扫码配对** and scan the QR code to automatically save LAN + Tailscale IPs and auth token.
+            3. **Lightweight vs Full Offline ASR Mode**: Slim desktop installers (~30–50 MB) run immediately in lightweight mode (quota telemetry, remote text input, QR pairing). Click **检查/下载离线语音模型** in the tray menu anytime to download SenseVoiceSmall + Silero VAD (~240 MB) on demand.
+          files: |
+            release-assets/VoPort-macOS.dmg
+            release-assets/VoPort-Windows-x64-Setup.exe
+            release-assets/VoPort-Android.apk
+            release-assets/SHA256SUMS.txt

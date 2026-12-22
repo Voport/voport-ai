@@ -1,0 +1,432 @@
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import tempfile
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+import mobile_server as ms
+import pairing
+
+
+def _gf_poly_eval(coeffs: list[int], x: int) -> int:
+    acc = 0
+    for c in coeffs:
+        acc = pairing._gf_mul(acc, x) ^ c
+    return acc
+
+
+def _decode_qr_matrix_byte_mode(matrix: list[list[bool]]) -> tuple[int, str, int, bytes]:
+    """Independent ISO/IEC 18004 verifier: extracts format, unmasks, checks RS syndromes, decodes Byte payload."""
+    size = len(matrix)
+    version = (size - 17) // 4
+    assert 4 * version + 17 == size
+
+    # Read Format Info Copy 1
+    tl_coords = (
+        (8, 0),
+        (8, 1),
+        (8, 2),
+        (8, 3),
+        (8, 4),
+        (8, 5),
+        (8, 7),
+        (8, 8),
+        (7, 8),
+        (5, 8),
+        (4, 8),
+        (3, 8),
+        (2, 8),
+        (1, 8),
+        (0, 8),
+    )
+    fmt1 = 0
+    for r, c in tl_coords:
+        fmt1 = (fmt1 << 1) | (1 if matrix[r][c] else 0)
+
+    # Read Format Info Copy 2
+    fmt2 = 0
+    for i in range(7):
+        fmt2 = (fmt2 << 1) | (1 if matrix[size - 1 - i][8] else 0)
+    for i in range(8):
+        fmt2 = (fmt2 << 1) | (1 if matrix[8][size - 8 + i] else 0)
+
+    assert fmt1 == fmt2, f"Format info mismatch: {fmt1:#06x} != {fmt2:#06x}"
+
+    raw_fmt = fmt1 ^ 0x5412
+    # Check BCH(15,5) remainder == 0
+    rem = raw_fmt
+    for i in range(4, -1, -1):
+        if rem & (1 << (i + 10)):
+            rem ^= 0x537 << i
+    assert rem == 0, f"Format info BCH invalid: {fmt1:#06x}"
+
+    ec_bits = (raw_fmt >> 13) & 0b11
+    mask = (raw_fmt >> 10) & 0b111
+    ecc = {0b01: "L", 0b00: "M"}[ec_bits]
+
+    # Verify version info for V >= 7
+    if version >= 7:
+        v_bl = 0
+        v_tr = 0
+        for i in range(18):
+            r_bl = size - 11 + (i % 3)
+            c_bl = i // 3
+            if matrix[r_bl][c_bl]:
+                v_bl |= 1 << i
+            if matrix[c_bl][r_bl]:
+                v_tr |= 1 << i
+        assert v_bl == v_tr == pairing.compute_version_bits(version)
+
+    # Extract unmasked bitstream in zigzag order
+    _, is_func = pairing._init_function_matrix(version)
+    bits: list[int] = []
+    upward = True
+    col = size - 1
+    while col > 0:
+        if col == 6:
+            col -= 1
+        rows = range(size - 1, -1, -1) if upward else range(size)
+        for row in rows:
+            for c in (col, col - 1):
+                if not is_func[row][c]:
+                    val = matrix[row][c]
+                    if pairing._mask_bit(mask, row, c):
+                        val = not val
+                    bits.append(1 if val else 0)
+        upward = not upward
+        col -= 2
+
+    ec_len, g1_b, g1_d, g2_b, g2_d = pairing._EC_TABLE[ecc][version]
+    total_cw = g1_b * (g1_d + ec_len) + g2_b * (g2_d + ec_len)
+    codewords = []
+    for i in range(total_cw):
+        cw = 0
+        for b in bits[i * 8 : (i + 1) * 8]:
+            cw = (cw << 1) | b
+        codewords.append(cw)
+
+    # De-interleave data and EC blocks
+    block_sizes = [g1_d] * g1_b + [g2_d] * g2_b
+    data_blocks: list[list[int]] = [[] for _ in block_sizes]
+    ec_blocks: list[list[int]] = [[] for _ in block_sizes]
+    idx = 0
+    for pos in range(max(block_sizes)):
+        for b_i, b_len in enumerate(block_sizes):
+            if pos < b_len:
+                data_blocks[b_i].append(codewords[idx])
+                idx += 1
+    for _ in range(ec_len):
+        for b_i in range(len(block_sizes)):
+            ec_blocks[b_i].append(codewords[idx])
+            idx += 1
+    assert idx == total_cw
+
+    # Verify Reed-Solomon syndrome == 0 at alpha^0 .. alpha^(ec_len - 1) for every block
+    for d_blk, e_blk in zip(data_blocks, ec_blocks):
+        full_cw = d_blk + e_blk
+        for k in range(ec_len):
+            syn = _gf_poly_eval(full_cw, pairing._GF_EXP[k])
+            assert syn == 0, f"Non-zero RS syndrome {syn} at root {k} for V{version}-{ecc}"
+
+    # Reconstruct data bitstream and decode Byte mode payload
+    data_bits: list[int] = []
+    for d_blk in data_blocks:
+        for cw in d_blk:
+            for shift in range(7, -1, -1):
+                data_bits.append((cw >> shift) & 1)
+
+    def _read_int(start: int, width: int) -> int:
+        v = 0
+        for b in data_bits[start : start + width]:
+            v = (v << 1) | b
+        return v
+
+    mode = _read_int(0, 4)
+    assert mode == 0b0100, f"Expected Byte mode 0b0100, got {mode:#06b}"
+    cc_width = 8 if version <= 9 else 16
+    payload_len = _read_int(4, cc_width)
+    offset = 4 + cc_width
+    payload = bytes(_read_int(offset + i * 8, 8) for i in range(payload_len))
+    return version, ecc, mask, payload
+
+
+class TestPurePythonQR(unittest.TestCase):
+    def test_format_and_version_bch_vectors(self):
+        # Standard ISO/IEC 18004 reference values
+        self.assertEqual(pairing.compute_format_bits("L", 0), 0x77C4)
+        self.assertEqual(pairing.compute_format_bits("M", 0), 0x5412)
+        self.assertEqual(pairing.compute_version_bits(7), 0x07C94)
+        self.assertEqual(pairing.compute_version_bits(10), 0x0A4D3)
+
+    def test_reed_solomon_zero_syndrome(self):
+        data = [0x10, 0x20, 0x0C, 0x56, 0x61, 0x80, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11]
+        ec = pairing.rs_encode_block(data, 10)
+        self.assertEqual(len(ec), 10)
+        full = data + ec
+        for k in range(10):
+            self.assertEqual(_gf_poly_eval(full, pairing._GF_EXP[k]), 0)
+
+    def test_all_versions_and_ecc_roundtrip_decode(self):
+        for ecc in ("L", "M"):
+            for version in range(1, 11):
+                cap = pairing._byte_capacity(version, ecc)
+                prefix = f"V{version}-{ecc}:"
+                text = prefix + ("0123456789abcdef" * 20)[: cap - len(prefix)]
+                mat = pairing.encode_qr_matrix(text, ecc=ecc, version=version)
+                expected_size = 4 * version + 17
+                self.assertEqual(len(mat), expected_size)
+                self.assertTrue(all(len(row) == expected_size for row in mat))
+                # Dark module check
+                self.assertTrue(mat[4 * version + 9][8])
+                # Decode & verify RS syndromes + exact payload
+                dec_v, dec_ecc, dec_mask, payload = _decode_qr_matrix_byte_mode(mat)
+                self.assertEqual(dec_v, version)
+                self.assertEqual(dec_ecc, ecc)
+                self.assertIn(dec_mask, range(8))
+                self.assertEqual(payload.decode("utf-8"), text)
+
+    def test_utf8_pairing_uri_qr_decode(self):
+        uri = pairing.build_pair_uri(
+            name="我的 MacBook Pro",
+            os_name="macOS",
+            port=8768,
+            hosts=["100.64.0.42", "192.168.1.43"],
+            token="tok-abc_1234567890",
+        )
+        mat = pairing.encode_qr_matrix(uri, ecc="M")
+        _, _, _, payload = _decode_qr_matrix_byte_mode(mat)
+        self.assertEqual(payload.decode("utf-8"), uri)
+
+    def test_svg_and_terminal_renderers(self):
+        uri = pairing.build_pair_uri("DevBox", "Linux", 8768, ["192.168.1.10"], "secret123")
+        svg = pairing.render_svg_qr(uri)
+        self.assertTrue(svg.startswith("<svg "))
+        self.assertIn('xmlns="http://www.w3.org/2000/svg"', svg)
+        self.assertIn("viewBox=", svg)
+        self.assertIn("<path d=", svg)
+        self.assertTrue(svg.endswith("</svg>"))
+
+        term = pairing.render_terminal_qr(uri, border=2, invert=True)
+        lines = term.splitlines()
+        self.assertGreater(len(lines), 10)
+        widths = {len(line) for line in lines}
+        self.assertEqual(len(widths), 1)
+        allowed = set("█▀▄ ")
+        self.assertTrue(all(set(line) <= allowed for line in lines))
+
+        term_light = pairing.render_terminal_qr(uri, border=2, invert=False)
+        self.assertNotEqual(term, term_light)
+
+
+class TestPairingUriAndTokens(unittest.TestCase):
+    def test_uri_build_and_parse_roundtrip(self):
+        uri = pairing.build_pair_uri(
+            name="Work Laptop (办公室)",
+            os_name="darwin",
+            port=8768,
+            hosts=["100.100.10.2", "192.168.8.43", "192.168.8.43", "10.0.0.5"],
+            token="abc+123/xyz=9",
+        )
+        self.assertTrue(uri.startswith("voport://pair?v=1&"))
+        self.assertIn("os=macOS", uri)
+        self.assertIn("port=8768", uri)
+        parsed = pairing.parse_pair_uri(uri)
+        self.assertEqual(parsed["v"], 1)
+        self.assertEqual(parsed["name"], "Work Laptop (办公室)")
+        self.assertEqual(parsed["os"], "macOS")
+        self.assertEqual(parsed["port"], 8768)
+        # Private LAN IPs should come before Tailscale 100.64/10 IP
+        self.assertEqual(parsed["hosts"], ["192.168.8.43", "10.0.0.5", "100.100.10.2"])
+        self.assertEqual(parsed["token"], "abc+123/xyz=9")
+
+    def test_uri_parse_empty_token_and_validation(self):
+        uri = pairing.build_pair_uri("MiniPC", "Windows", 9000, ["192.168.0.2"], "")
+        parsed = pairing.parse_pair_uri(uri)
+        self.assertEqual(parsed["token"], "")
+        self.assertEqual(parsed["os"], "Windows")
+
+        legacy = pairing.parse_pair_uri("aipassport://pair?v=1&name=OldHost&os=macOS&port=8768&hosts=192.168.1.5&token=legacy")
+        self.assertEqual(legacy["name"], "OldHost")
+        self.assertEqual(legacy["token"], "legacy")
+
+        with self.assertRaises(ValueError):
+            pairing.parse_pair_uri("http://192.168.1.2:8768")
+        with self.assertRaises(ValueError):
+            pairing.parse_pair_uri("voport://pair?v=2&name=A&os=macOS&port=8768&hosts=1.2.3.4&token=")
+        with self.assertRaises(ValueError):
+            pairing.parse_pair_uri("voport://pair?v=1&name=A&os=macOS&port=99999&hosts=1.2.3.4&token=")
+
+    def test_token_persistence_and_rotation(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.dict(os.environ, {"VOPORT_CONFIG_DIR": td}):
+                self.assertIsNone(pairing.load_or_create_token(auto_create=False))
+                self.assertEqual(ms.resolve_startup_token(cli_token="", auto_token=False), "")
+
+                t1 = pairing.load_or_create_token(auto_create=True)
+                self.assertIsNotNone(t1)
+                self.assertTrue((Path(td) / "pair_token.json").is_file())
+                self.assertEqual(pairing.load_or_create_token(auto_create=False), t1)
+                self.assertEqual(ms.resolve_startup_token(cli_token="", auto_token=False), t1)
+                self.assertEqual(ms.resolve_startup_token(cli_token="explicit-override", auto_token=False), "explicit-override")
+
+                t2 = pairing.rotate_token()
+                self.assertNotEqual(t1, t2)
+                self.assertEqual(pairing.load_or_create_token(auto_create=False), t2)
+
+                pairing.disable_token()
+                self.assertIsNone(pairing.load_or_create_token(auto_create=False))
+
+
+class TestPairingServerEndpoints(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._env_patch = mock.patch.dict(os.environ, {"VOPORT_CONFIG_DIR": self._tmp.name})
+        self._env_patch.start()
+        self.state = ms.MobileCompanionState(auth_token="", no_asr=True)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), ms.make_handler(self.state, 0))
+        self.port = self.server.server_address[1]
+        # Re-bind handler with actual ephemeral port so pair-info reflects it
+        self.server.RequestHandlerClass = ms.make_handler(self.state, self.port)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.state.close()
+        self._env_patch.stop()
+        self._tmp.cleanup()
+
+    def _req(self, method: str, path: str, headers: dict[str, str] | None = None, body: bytes = b""):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request(method, path, body=body, headers=headers or {})
+            resp = conn.getresponse()
+            raw = resp.read()
+            return resp.status, dict(resp.getheaders()), raw
+        finally:
+            conn.close()
+
+    def test_localhost_guard_helper(self):
+        self.assertTrue(ms.is_localhost_request("127.0.0.1", {}))
+        self.assertTrue(ms.is_localhost_request("::1", {}))
+        self.assertTrue(ms.is_localhost_request("::ffff:127.0.0.1", {}))
+        self.assertFalse(ms.is_localhost_request("192.168.8.43", {}))
+        self.assertFalse(ms.is_localhost_request("100.64.0.42", {}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"X-Forwarded-For": "1.2.3.4"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"X-Forwarded-For": ""}))
+
+    def test_pair_page_and_pair_info_localhost_only(self):
+        status, headers, raw = self._req("GET", "/pair")
+        self.assertEqual(status, 200)
+        html_text = raw.decode("utf-8")
+        self.assertIn("<svg ", html_text)
+        self.assertIn("voport://pair?", html_text)
+        self.assertIn("开启/轮换访问令牌", html_text)
+        self.assertIn("关闭令牌认证", html_text)
+
+        status, headers, raw = self._req("GET", "/api/pair-info")
+        self.assertEqual(status, 200)
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+        info = json.loads(raw.decode("utf-8"))
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["port"], self.port)
+        self.assertFalse(info["auth_required"])
+        self.assertEqual(info["token"], "")
+        self.assertTrue(info["svg"].startswith("<svg "))
+        parsed = pairing.parse_pair_uri(info["uri"])
+        self.assertEqual(parsed["port"], self.port)
+
+        # Reject X-Forwarded-For with 403 on all pairing endpoints
+        for method, path in (
+            ("GET", "/pair"),
+            ("GET", "/api/pair-info"),
+            ("POST", "/api/pair-rotate"),
+            ("POST", "/api/pair-disable"),
+        ):
+            st, _, body = self._req(method, path, headers={"X-Forwarded-For": "192.168.1.99"})
+            self.assertEqual(st, 403, f"Expected 403 for {method} {path} with X-Forwarded-For")
+            self.assertFalse(json.loads(body.decode("utf-8"))["ok"])
+
+        # Reject non-localhost client_address with 403
+        with mock.patch.object(ms, "LOCALHOST_ADDRS", frozenset({"::1"})):
+            st, _, _ = self._req("GET", "/pair")
+            self.assertEqual(st, 403)
+            st2, _, _ = self._req("GET", "/api/pair-info")
+            self.assertEqual(st2, 403)
+
+    def test_live_token_rotate_and_disable_enforces_auth(self):
+        # Initially open (backward-compatible)
+        st, _, raw = self._req("GET", "/api/health")
+        self.assertEqual(st, 200)
+        health = json.loads(raw.decode("utf-8"))
+        self.assertFalse(health["auth_required"])
+        self.assertTrue(health["lightweight_mode"])
+        self.assertIn("model_ready", health)
+        self.assertIsInstance(health["model_ready"], bool)
+        self.assertEqual(health["asr_engine"], "disabled")
+
+        # Rotate token live via localhost endpoint
+        st, _, raw = self._req("POST", "/api/pair-rotate")
+        self.assertEqual(st, 200)
+        rotated = json.loads(raw.decode("utf-8"))
+        self.assertTrue(rotated["ok"])
+        self.assertTrue(rotated["auth_required"])
+        new_token = rotated["token"]
+        self.assertTrue(len(new_token) >= 16)
+        self.assertEqual(pairing.load_token(), new_token)
+
+        # /api/health now requires X-VoPort-Token (also accepts legacy X-Passport-Token)
+        st, _, _ = self._req("GET", "/api/health")
+        self.assertEqual(st, 401)
+        st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": "wrong-token"})
+        self.assertEqual(st, 401)
+        st, _, raw = self._req("GET", "/api/health", headers={"X-VoPort-Token": new_token})
+        self.assertEqual(st, 200)
+        health_authed = json.loads(raw.decode("utf-8"))
+        self.assertTrue(health_authed["auth_required"])
+        self.assertEqual(health_authed["service"], "voport-mobile")
+        st_legacy, _, _ = self._req("GET", "/api/health", headers={"X-Passport-Token": new_token})
+        self.assertEqual(st_legacy, 200)
+
+        # /api/pair-info remains accessible from localhost without token
+        st, _, raw = self._req("GET", "/api/pair-info")
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw.decode("utf-8"))["token"], new_token)
+
+        # Disable token live
+        st, _, raw = self._req("POST", "/api/pair-disable")
+        self.assertEqual(st, 200)
+        disabled = json.loads(raw.decode("utf-8"))
+        self.assertFalse(disabled["auth_required"])
+        self.assertEqual(disabled["token"], "")
+        self.assertIsNone(pairing.load_token())
+
+        # /api/health accessible without token again
+        st, _, _ = self._req("GET", "/api/health")
+        self.assertEqual(st, 200)
+
+    def test_lightweight_mode_asr_disabled_response(self):
+        pcm = b"\x00\x01" * 4000
+        res = self.state.transcribe_and_inject(pcm, "codex")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["error_code"], "asr_disabled")
+
+    def test_windows_injector_wiring(self):
+        with mock.patch.object(ms.platform, "system", return_value="Windows"):
+            inj = ms._create_desktop_injector()
+            if inj is not None:
+                self.assertEqual(type(inj).__name__, "WindowsChatInjector")
+                perm = inj.check_permission()
+                val = bool(perm[0]) if isinstance(perm, tuple) else bool(perm)
+                self.assertIsInstance(val, bool)
+
+
+if __name__ == "__main__":
+    unittest.main()

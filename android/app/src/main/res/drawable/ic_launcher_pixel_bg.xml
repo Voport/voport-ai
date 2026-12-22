@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path
+        android:fillColor="#0F1724"
+        android:pathData="M0,0h22v44h-22z" />
+    <path
+        android:fillColor="#091019"
+        android:pathData="M22,0h22v44h-22z" />
+    <path
+        android:fillColor="#050910"
+        android:pathData="M0.90,0h0.10v44h-0.10z M0,0.90h44v0.10h-44z M1.90,0h0.10v44h-0.10z M0,1.90h44v0.10h-44z M2.90,0h0.10v44h-0.10z M0,2.90h44v0.10h-44z M3.90,0h0.10v44h-0.10z M0,3.90h44v0.10h-44z M4.90,0h0.10v44h-0.10z M0,4.90h44v0.10h-44z M5.90,0h0.10v44h-0.10z M0,5.90h44v0.10h-44z M6.90,0h0.10v44h-0.10z M0,6.90h44v0.10h-44z M7.90,0h0.10v44h-0.10z M0,7.90h44v0.10h-44z M8.90,0h0.10v44h-0.10z M0,8.90h44v0.10h-44z M9.90,0h0.10v44h-0.10z M0,9.90h44v0.10h-44z M10.90,0h0.10v44h-0.10z M0,10.90h44v0.10h-44z M11.90,0h0.10v44h-0.10z M0,11.90h44v0.10h-44z M12.90,0h0.10v44h-0.10z M0,12.90h44v0.10h-44z M13.90,0h0.10v44h-0.10z M0,13.90h44v0.10h-44z M14.90,0h0.10v44h-0.10z M0,14.90h44v0.10h-44z M15.90,0h0.10v44h-0.10z M0,15.90h44v0.10h-44z M16.90,0h0.10v44h-0.10z M0,16.90h44v0.10h-44z M17.90,0h0.10v44h-0.10z M0,17.90h44v0.10h-44z M18.90,0h0.10v44h-0.10z M0,18.90h44v0.10h-44z M19.90,0h0.10v44h-0.10z M0,19.90h44v0.10h-44z M20.90,0h0.10v44h-0.10z M0,20.90h44v0.10h-44z M21.90,0h0.10v44h-0.10z M0,21.90h44v0.10h-44z M22.90,0h0.10v44h-0.10z M0,22.90h44v0.10h-44z M23.90,0h0.10v44h-0.10z M0,23.90h44v0.10h-44z M24.90,0h0.10v44h-0.10z M0,24.90h44v0.10h-44z M25.90,0h0.10v44h-0.10z M0,25.90h44v0.10h-44z M26.90,0h0.10v44h-0.10z M0,26.90h44v0.10h-44z M27.90,0h0.10v44h-0.10z M0,27.90h44v0.10h-44z M28.90,0h0.10v44h-0.10z M0,28.90h44v0.10h-44z M29.90,0h0.10v44h-0.10z M0,29.90h44v0.10h-44z M30.90,0h0.10v44h-0.10z M0,30.90h44v0.10h-44z M31.90,0h0.10v44h-0.10z M0,31.90h44v0.10h-44z M32.90,0h0.10v44h-0.10z M0,32.90h44v0.10h-44z M33.90,0h0.10v44h-0.10z M0,33.90h44v0.10h-44z M34.90,0h0.10v44h-0.10z M0,34.90h44v0.10h-44z M35.90,0h0.10v44h-0.10z M0,35.90h44v0.10h-44z M36.90,0h0.10v44h-0.10z M0,36.90h44v0.10h-44z M37.90,0h0.10v44h-0.10z M0,37.90h44v0.10h-44z M38.90,0h0.10v44h-0.10z M0,38.90h44v0.10h-44z M39.90,0h0.10v44h-0.10z M0,39.90h44v0.10h-44z M40.90,0h0.10v44h-0.10z M0,40.90h44v0.10h-44z M41.90,0h0.10v44h-0.10z M0,41.90h44v0.10h-44z M42.90,0h0.10v44h-0.10z M0,42.90h44v0.10h-44z M43.90,0h0.10v44h-0.10z M0,43.90h44v0.10h-44z" />
+</vector>

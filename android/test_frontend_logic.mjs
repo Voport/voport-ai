@@ -1,0 +1,184 @@
+/**
+ * Fast (<200ms) zero-dependency regression guard for VoPort Android frontend.
+ * Run: node android/test_frontend_logic.mjs
+ */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const wwwDir = path.join(__dirname, "app", "src", "main", "assets", "www");
+const manifestPath = path.join(__dirname, "app", "src", "main", "AndroidManifest.xml");
+const appJsPath = path.join(wwwDir, "app.js");
+const indexHtmlPath = path.join(wwwDir, "index.html");
+const stylesCssPath = path.join(wwwDir, "styles.css");
+
+const appJs = fs.readFileSync(appJsPath, "utf8");
+const indexHtml = fs.readFileSync(indexHtmlPath, "utf8");
+const stylesCss = ["styles.css", "styles-compose.css", "styles-skins.css"]
+  .map((f) => fs.readFileSync(path.join(wwwDir, f), "utf8"))
+  .join("\n");
+const manifestXml = fs.readFileSync(manifestPath, "utf8");
+
+test("app.js passes node --check syntax validation", () => {
+  execFileSync(process.execPath, ["--check", appJsPath], { stdio: "pipe" });
+});
+
+test("AndroidManifest.xml versionName & versionCode stay in sync with index.html footer", () => {
+  const mVer = manifestXml.match(/android:versionName="([^"]+)"/);
+  const mCode = manifestXml.match(/android:versionCode="(\d+)"/);
+  assert.ok(mVer && mCode, "Manifest must declare versionName and versionCode");
+  const expectedFoot = `VoPort AI · v${mVer[1]} <span class="mono">(Build ${mCode[1]})</span>`;
+  assert.ok(
+    indexHtml.includes(expectedFoot),
+    `index.html footer must contain "${expectedFoot}"`,
+  );
+});
+
+test("No banned competitor names or outdated UX copy in user-facing UI", () => {
+  const banned = [
+    "像 Discord 一样",
+    "CC switch",
+    "Mac 桥接服务",
+    "电脑伴侣服务",
+    "恢复发往当前桌面窗口",
+    "开源共享网络",
+  ];
+  for (const phrase of banned) {
+    assert.ok(!indexHtml.includes(phrase), `index.html must not contain "${phrase}"`);
+    assert.ok(!appJs.includes(phrase), `app.js must not contain "${phrase}"`);
+  }
+});
+
+test("switchSettingsCat does not stack duplicate addEventListener registrations", () => {
+  const start = appJs.indexOf("function switchSettingsCat(");
+  assert.ok(start > 0, "switchSettingsCat must exist");
+  const body = appJs.slice(start, start + 1500);
+  const end = body.indexOf("\n  }");
+  const fnBody = end > 0 ? body.slice(0, end) : body;
+  assert.ok(
+    !fnBody.includes("addEventListener"),
+    "switchSettingsCat must never register event listeners on every tab switch",
+  );
+});
+
+test("All 4 Home skin renderers handle empty Antigravity quotas cleanly", () => {
+  const fns = [
+    "function renderSwissLayout(",
+    "function renderTasteLayout(",
+    "function renderClassicLayout(",
+    "function renderAgentPagerLayout(",
+  ];
+  for (const sig of fns) {
+    const idx = appJs.indexOf(sig);
+    assert.ok(idx > 0, `${sig} must exist`);
+    const nextFn = appJs.indexOf("\n  function ", idx + sig.length);
+    const slice = appJs.slice(idx, nextFn > idx ? nextFn : idx + 12000);
+    assert.ok(
+      slice.includes("renderAgQuotaEmptyHtml("),
+      `${sig} must render renderAgQuotaEmptyHtml() when Antigravity groups are empty`,
+    );
+  }
+});
+
+test("Home sparse-Agent watermark navigates to settings devices sub-tab", () => {
+  const idx = appJs.indexOf("[data-open-agent-manager]");
+  assert.ok(idx > 0, "watermark click handler must exist");
+  const slice = appJs.slice(idx, idx + 400);
+  assert.ok(slice.includes('switchSettingsCat("devices"'), "watermark must switch to devices sub-tab");
+});
+
+test("Compose box hides empty clear button and closes tray + resets album checks after send", () => {
+  assert.ok(
+    appJs.includes("clearBtn.hidden = (!showGhost && len === 0);"),
+    "Empty input without ghost prompt must hide clear button",
+  );
+  const sendOkIdx = appJs.indexOf("state.selectedAttachments = [];\n          state.directSendMode = false;");
+  assert.ok(sendOkIdx > 0, "send success block must exist");
+  const block = appJs.slice(sendOkIdx, sendOkIdx + 420);
+  assert.ok(block.includes("closeSkillPicker()"), "send success must collapse compose tray");
+  assert.ok(block.includes("renderComposeTray()"), "send success must refresh album checkmarks");
+  assert.ok(block.includes("updateComposeMeta()"), "send success must refresh compose meta");
+});
+
+test("Reconnect paths preserve installed agent roster and debounce offline status", () => {
+  const rosterCalls = (appJs.match(/applyDeviceAgentRoster\(/g) || []).length;
+  assert.ok(
+    rosterCalls >= 4,
+    `Expected applyDeviceAgentRoster in connect + apiJson + pool + visibilitychange (found ${rosterCalls})`,
+  );
+  assert.ok(appJs.includes("state.activeMissCount >= 2"), "Pool offline check must debounce transient misses");
+  assert.ok(appJs.includes('document.addEventListener("visibilitychange"'), "Wake-up visibilitychange hook must exist");
+  assert.ok(appJs.includes("since_etag="), "/api/sessions polling must send since_etag");
+});
+
+test("Impeccable dark mode preserves invert-on-dark filter on monochrome Agent icons", () => {
+  assert.ok(
+    stylesCss.includes(':root[data-skin="impeccable"] .rail-agent-btn.active .rail-avatar img.invert-on-dark'),
+    "Active rail icon in impeccable skin must preserve invert-on-dark",
+  );
+  assert.ok(
+    stylesCss.includes("filter: invert(var(--logo-invert))"),
+    "Monochrome icons must keep invert(var(--logo-invert))",
+  );
+});
+
+test("All 4 Home skins dynamically show/hide 5h windows via splitQuotaWindows", () => {
+  const calls = (appJs.match(/splitQuotaWindows\(/g) || []).length;
+  assert.ok(calls >= 8, `Expected splitQuotaWindows across all 4 skins for Codex & Antigravity (found ${calls})`);
+});
+
+test("Antigravity quota empty state translates raw OS/Python errors into friendly guidance + error codes", () => {
+  assert.ok(appJs.includes("E-AGY-CLI"), "Must map missing agy CLI to E-AGY-CLI");
+  assert.ok(appJs.includes("E-AGY-AUTH"), "Must map unauthenticated agy CLI to E-AGY-AUTH");
+  assert.ok(appJs.includes("E-AGY-TIMEOUT"), "Must map timeout to E-AGY-TIMEOUT");
+  assert.ok(appJs.includes('low.includes("errno 2")'), "Must sanitize legacy server [Errno 2] messages");
+});
+
+test("Unified 6-language pack is valid, complete, and byte-synced with Android assets", () => {
+  const rootPackPath = path.join(__dirname, "..", "locales", "voport_i18n.json");
+  const androidPackPath = path.join(wwwDir, "i18n", "voport_i18n.json");
+  const rootRaw = fs.readFileSync(rootPackPath, "utf8");
+  const androidRaw = fs.readFileSync(androidPackPath, "utf8");
+  assert.equal(androidRaw, rootRaw, "Android i18n pack must match locales/voport_i18n.json");
+
+  const pack = JSON.parse(rootRaw);
+  assert.equal(pack.default_locale, "en", "Default fallback locale must be English (en)");
+  const expectedLocales = ["en", "zh-CN", "zh-TW", "ja", "ko", "es"];
+  assert.deepEqual(pack.supported_locales, expectedLocales);
+
+  const keys = Object.keys(pack.messages || {});
+  assert.ok(keys.length >= 40, `Expected >=40 i18n keys (found ${keys.length})`);
+  for (const k of keys) {
+    for (const loc of expectedLocales) {
+      const val = pack.messages[k][loc];
+      assert.ok(
+        typeof val === "string" && val.trim().length > 0,
+        `Missing translation for key "${k}" in locale "${loc}"`,
+      );
+    }
+  }
+  execFileSync(process.execPath, ["--check", path.join(wwwDir, "i18n.js")], { stdio: "pipe" });
+});
+
+test("3-level blue unread indicator covers Agent rail, Project header, Session cards & tap-to-read", () => {
+  const styles = fs.readFileSync(path.join(wwwDir, "styles.css"), "utf8");
+  const composeStyles = fs.readFileSync(path.join(wwwDir, "styles-compose.css"), "utf8");
+  assert.match(styles, /--unread-blue:/, "styles.css must define --unread-blue token");
+  assert.match(styles, /\.rail-live-dot\[data-state="unread"\]/, "Agent rail must support blue unread dot");
+  assert.match(composeStyles, /\.proj-group-dot\[data-tone="unread"\]/, "Project header dot must support blue unread tone");
+  assert.match(appJs, /hasUnread\s*\?\s*"unread"\s*:\s*""/, "renderAgentSwitcher must surface unread state");
+  assert.match(appJs, /g\.unreadCnt\s*>\s*0\s*\?\s*"unread"\s*:\s*"idle"/, "renderAgentSessionsPanel must surface project-level unread dot");
+  assert.match(appJs, /markSessionRead\(rawSid\)/, "Tapping an Activity session card must immediately mark it read");
+  // Regression (v1.3.89): blue dot must be a flex sibling BEFORE title span, never inside ellipsis-clipped title
+  assert.doesNotMatch(appJs, /class="(?:mini-)?sess-title">[^<]*sess-unread-dot/, "sess-unread-dot must not live inside ellipsis-clipped title span");
+  // Regression (v1.3.87): frontend must filter already-dispatched queued items matching active user_prompt
+  assert.match(appJs, /filterDispatchedQueueItems\(exact,\s*sess\)/, "getQueuedMessagesForSession must prune dispatched items");
+  // Regression (v1.3.91): running session card showing only current_step must still render expand_full link
+  assert.match(appJs, /const fullOnLive = !fullOnAi && showLiveStep;/, "running liveStep block must expose expand_full when aiSummary is empty");
+  assert.match(appJs, /data-kind="\$\{isFailed \? "err" : "step"\}"[^>]*>[^<]*<\/span>\$\{fullOnLive \? fullLinkHtml : ""\}/, "liveStep/error header must render fullLinkHtml");
+  assert.match(appJs, /if \(lc === "failed"\) return t\("act\.status\.failed"\);/, "sessionStatusText must render failed status");
+});

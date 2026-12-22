@@ -1,0 +1,3638 @@
+{
+  "schema_version": 1,
+  "default_locale": "en",
+  "supported_locales": [
+    "en",
+    "zh-CN",
+    "zh-TW",
+    "ja",
+    "ko",
+    "es"
+  ],
+  "locale_names": {
+    "en": "English",
+    "zh-CN": "简体中文",
+    "zh-TW": "繁體中文",
+    "ja": "日本語",
+    "ko": "한국어",
+    "es": "Español"
+  },
+  "messages": {
+    "lang.follow_system": {
+      "en": "Follow System",
+      "zh-CN": "跟随系统",
+      "zh-TW": "跟隨系統",
+      "ja": "システムに従う",
+      "ko": "시스템 따르기",
+      "es": "Seguir al sistema"
+    },
+    "nav.quotas": {
+      "en": "Quotas",
+      "zh-CN": "额度",
+      "zh-TW": "額度",
+      "ja": "クォータ",
+      "ko": "할당량",
+      "es": "Cuotas"
+    },
+    "nav.activity": {
+      "en": "Activity",
+      "zh-CN": "动态",
+      "zh-TW": "動態",
+      "ja": "アクティビティ",
+      "ko": "활동",
+      "es": "Actividad"
+    },
+    "nav.input": {
+      "en": "Input",
+      "zh-CN": "输入",
+      "zh-TW": "輸入",
+      "ja": "入力",
+      "ko": "입력",
+      "es": "Entrada"
+    },
+    "nav.settings": {
+      "en": "Settings",
+      "zh-CN": "设置",
+      "zh-TW": "設定",
+      "ja": "設定",
+      "ko": "설정",
+      "es": "Ajustes"
+    },
+    "conn.connecting": {
+      "en": "Connecting to device server…",
+      "zh-CN": "正在连接设备服务端…",
+      "zh-TW": "正在連線裝置伺服器…",
+      "ja": "デバイスサーバーに接続中…",
+      "ko": "기기 서버에 연결 중…",
+      "es": "Conectando al servidor del dispositivo…"
+    },
+    "conn.disconnected_title": {
+      "en": "Unable to reach device server",
+      "zh-CN": "无法连接设备服务端",
+      "zh-TW": "無法連線裝置伺服器",
+      "ja": "デバイスサーバーに接続できません",
+      "ko": "기기 서버에 연결할 수 없습니다",
+      "es": "No se puede conectar al servidor"
+    },
+    "conn.disconnected_desc": {
+      "en": "Make sure USB, LAN Wi-Fi, or Tailscale is connected and VoPort is running on your computer.",
+      "zh-CN": "请确认 USB、局域网 Wi-Fi 或 Tailscale 已连通，且电脑端 VoPort 运行中。",
+      "zh-TW": "請確認 USB、區域網路 Wi-Fi 或 Tailscale 已連通，且電腦端 VoPort 執行中。",
+      "ja": "USB・LAN Wi-Fi・Tailscale が接続され、PC 側で VoPort が起動していることを確認してください。",
+      "ko": "USB, LAN Wi-Fi 또는 Tailscale이 연결되어 있고 PC에서 VoPort가 실행 중인지 확인하세요.",
+      "es": "Asegúrate de tener USB, Wi-Fi LAN o Tailscale conectado y VoPort activo en tu equipo."
+    },
+    "conn.retry": {
+      "en": "Reconnect",
+      "zh-CN": "重连",
+      "zh-TW": "重連",
+      "ja": "再接続",
+      "ko": "재연결",
+      "es": "Reconectar"
+    },
+    "conn.synced_at": {
+      "en": "Synced {time}",
+      "zh-CN": "同步于 {time}",
+      "zh-TW": "同步於 {time}",
+      "ja": "同期 {time}",
+      "ko": "동기화 {time}",
+      "es": "Sinc. {time}"
+    },
+    "home.input_btn": {
+      "en": "Input",
+      "zh-CN": "输入",
+      "zh-TW": "輸入",
+      "ja": "入力",
+      "ko": "입력",
+      "es": "Escribir"
+    },
+    "home.manage_agents_link": {
+      "en": "Manage more installed Agents ›",
+      "zh-CN": "前往管理更多已安装 Agent ›",
+      "zh-TW": "前往管理更多已安裝 Agent ›",
+      "ja": "他のインストール済み Agent を管理 ›",
+      "ko": "설치된 다른 Agent 관리 ›",
+      "es": "Gestionar más Agents instalados ›"
+    },
+    "home.extra_agents_title": {
+      "en": "Other Agent Shortcuts",
+      "zh-CN": "其他 Agent 快捷入口",
+      "zh-TW": "其他 Agent 快捷入口",
+      "ja": "その他の Agent ショートカット",
+      "ko": "기타 Agent 바로가기",
+      "es": "Accesos rápidos de otros Agents"
+    },
+    "quota.weekly_left": {
+      "en": "Weekly",
+      "zh-CN": "周余量",
+      "zh-TW": "週餘量",
+      "ja": "週間残り",
+      "ko": "주간 잔여",
+      "es": "Semanal"
+    },
+    "quota.5h_left": {
+      "en": "5h Left",
+      "zh-CN": "5h 余量",
+      "zh-TW": "5h 餘量",
+      "ja": "5時間残り",
+      "ko": "5시간 잔여",
+      "es": "5h rest."
+    },
+    "quota.5h_label": {
+      "en": "5 Hours",
+      "zh-CN": "5 小时",
+      "zh-TW": "5 小時",
+      "ja": "5 時間",
+      "ko": "5시간",
+      "es": "5 horas"
+    },
+    "quota.reset_prefix": {
+      "en": "Resets {val}",
+      "zh-CN": "重置 {val}",
+      "zh-TW": "重置 {val}",
+      "ja": "リセット {val}",
+      "ko": "초기화 {val}",
+      "es": "Reinicia {val}"
+    },
+    "quota.full_ready": {
+      "en": "Full",
+      "zh-CN": "满额就绪",
+      "zh-TW": "滿額就緒",
+      "ja": "満額利用可",
+      "ko": "가득 참",
+      "es": "Completo"
+    },
+    "quota.unsynced": {
+      "en": "Not Synced",
+      "zh-CN": "未同步",
+      "zh-TW": "未同步",
+      "ja": "未同期",
+      "ko": "미동기화",
+      "es": "Sin sincronizar"
+    },
+    "quota.refreshed": {
+      "en": "Quotas refreshed",
+      "zh-CN": "额度已刷新",
+      "zh-TW": "額度已重新整理",
+      "ja": "クォータを更新しました",
+      "ko": "할당량이 새로고침되었습니다",
+      "es": "Cuotas actualizadas"
+    },
+    "ag_err.cli_title": {
+      "en": "Antigravity CLI (agy) not installed on this computer",
+      "zh-CN": "当前电脑未安装 Antigravity 命令行工具（agy）",
+      "zh-TW": "目前電腦未安裝 Antigravity 命令列工具（agy）",
+      "ja": "この PC に Antigravity CLI（agy）が未導入です",
+      "ko": "이 PC에 Antigravity CLI(agy)가 설치되어 있지 않습니다",
+      "es": "Antigravity CLI (agy) no está instalado en este equipo"
+    },
+    "ag_err.cli_hint": {
+      "en": "Install and sign in to agy CLI in terminal to sync live quotas (sessions & input still work).",
+      "zh-CN": "请在电脑终端安装并登录 agy CLI 后刷新同步额度（会话浏览与输入不受影响）",
+      "zh-TW": "請在電腦終端安裝並登入 agy CLI 後重新整理同步額度（工作階段與輸入不受影響）",
+      "ja": "PC のターミナルで agy CLI を導入・ログイン後に更新してください（会話と入力は利用可）",
+      "ko": "PC 터미널에서 agy CLI를 설치 및 로그인한 후 새로고침하세요(대화 및 입력은 정상 동작)",
+      "es": "Instala e inicia sesión en agy CLI desde la terminal para ver cuotas (el chat sigue funcionando)."
+    },
+    "ag_err.auth_title": {
+      "en": "Antigravity CLI is not signed in",
+      "zh-CN": "Antigravity 命令行工具尚未登录",
+      "zh-TW": "Antigravity 命令列工具尚未登入",
+      "ja": "Antigravity CLI に未ログインです",
+      "ko": "Antigravity CLI에 로그인되지 않았습니다",
+      "es": "Antigravity CLI no ha iniciado sesión"
+    },
+    "ag_err.auth_hint": {
+      "en": "Run agy in your computer terminal to sign in, then tap refresh.",
+      "zh-CN": "请在电脑终端执行 agy 完成登录，然后点右上角刷新即可同步额度",
+      "zh-TW": "請在電腦終端執行 agy 完成登入，再點右上角重新整理即可同步額度",
+      "ja": "PC のターミナルで agy を実行してログインし、右上の更新をタップしてください",
+      "ko": "PC 터미널에서 agy를 실행해 로그인한 뒤 우측 상단 새로고침을 누르세요",
+      "es": "Ejecuta agy en la terminal de tu equipo para iniciar sesión y luego actualiza."
+    },
+    "ag_err.timeout_title": {
+      "en": "Antigravity quota query timed out",
+      "zh-CN": "Antigravity 额度查询超时",
+      "zh-TW": "Antigravity 額度查詢逾時",
+      "ja": "Antigravity クォータ取得がタイムアウトしました",
+      "ko": "Antigravity 할당량 조회 시간이 초과되었습니다",
+      "es": "Tiempo de espera agotado al consultar Antigravity"
+    },
+    "ag_err.timeout_hint": {
+      "en": "Check your computer network and tap refresh to retry.",
+      "zh-CN": "请检查电脑网络状态后，点右上角刷新重试",
+      "zh-TW": "請檢查電腦網路狀態後，點右上角重新整理重試",
+      "ja": "PC のネットワークを確認し、右上の更新で再試行してください",
+      "ko": "PC 네트워크를 확인한 뒤 우측 상단 새로고침으로 다시 시도하세요",
+      "es": "Comprueba la red de tu equipo y pulsa actualizar para reintentar."
+    },
+    "ag_err.sync_title": {
+      "en": "Antigravity live quota unavailable",
+      "zh-CN": "暂未同步到 Antigravity 实时额度",
+      "zh-TW": "暫未同步到 Antigravity 即時額度",
+      "ja": "Antigravity のクォータを取得できません",
+      "ko": "Antigravity 실시간 할당량을 불러올 수 없습니다",
+      "es": "Cuota de Antigravity no disponible"
+    },
+    "ag_err.sync_hint": {
+      "en": "Ensure agy CLI is installed & signed in, and VoPort device server is up to date.",
+      "zh-CN": "请确认电脑已安装并登录 agy CLI，且设备服务端已更新至最新版本",
+      "zh-TW": "請確認電腦已安裝並登入 agy CLI，且裝置伺服器已更新至最新版本",
+      "ja": "agy CLI の導入・ログインと VoPort サーバーの最新版を確認してください",
+      "ko": "agy CLI 설치·로그인 및 VoPort 기기 서버 최신 버전을 확인하세요",
+      "es": "Asegúrate de tener agy CLI conectado y el servidor VoPort actualizado."
+    },
+    "act.running": {
+      "en": "Running",
+      "zh-CN": "运行中",
+      "zh-TW": "執行中",
+      "ja": "実行中",
+      "ko": "실행 중",
+      "es": "En curso"
+    },
+    "act.waiting": {
+      "en": "Waiting",
+      "zh-CN": "待响应",
+      "zh-TW": "待回應",
+      "ja": "応答待ち",
+      "ko": "대기 중",
+      "es": "Esperando"
+    },
+    "act.recent_done": {
+      "en": "Completed",
+      "zh-CN": "近期完成",
+      "zh-TW": "近期完成",
+      "ja": "完了",
+      "ko": "최근 완료",
+      "es": "Completados"
+    },
+    "act.immersive": {
+      "en": "Desk Mode",
+      "zh-CN": "沉浸全屏",
+      "zh-TW": "沉浸全螢幕",
+      "ja": "デスク表示",
+      "ko": "전체 화면",
+      "es": "Pantalla completa"
+    },
+    "act.full_reply": {
+      "en": "Full Reply",
+      "zh-CN": "完整回复",
+      "zh-TW": "完整回覆",
+      "ja": "全文表示",
+      "ko": "전체 답변",
+      "es": "Ver todo"
+    },
+    "act.go_input": {
+      "en": "Reply",
+      "zh-CN": "前往输入",
+      "zh-TW": "前往輸入",
+      "ja": "返信する",
+      "ko": "입력 이동",
+      "es": "Responder"
+    },
+    "input.desktop_only": {
+      "en": "Desktop",
+      "zh-CN": "仅桌面",
+      "zh-TW": "僅桌面",
+      "ja": "デスクトップ",
+      "ko": "데스크톱만",
+      "es": "Escritorio"
+    },
+    "input.new_session": {
+      "en": "+ New",
+      "zh-CN": "＋ 新会话",
+      "zh-TW": "＋ 新對話",
+      "ja": "＋ 新規",
+      "ko": "＋ 새 대화",
+      "es": "+ Nuevo"
+    },
+    "input.hold_to_talk": {
+      "en": "Hold to Talk",
+      "zh-CN": "按住说话",
+      "zh-TW": "按住說話",
+      "ja": "長押しで音声入力",
+      "ko": "길게 눌러 말하기",
+      "es": "Mantén para hablar"
+    },
+    "input.unselect_toast": {
+      "en": "Session unselected",
+      "zh-CN": "已取消选定，输入框已收起",
+      "zh-TW": "已取消選定，輸入框已收合",
+      "ja": "セッション選択を解除しました",
+      "ko": "대화 선택이 해제되었습니다",
+      "es": "Sesión deseleccionada"
+    },
+    "input.select_toast": {
+      "en": "Target locked: {title}",
+      "zh-CN": "已锁定定向会话：{title}",
+      "zh-TW": "已鎖定定向對話：{title}",
+      "ja": "送信先を固定：{title}",
+      "ko": "대상 대화 고정: {title}",
+      "es": "Sesión fijada: {title}"
+    },
+    "tray.media": {
+      "en": "Photos",
+      "zh-CN": "相册",
+      "zh-TW": "相簿",
+      "ja": "写真",
+      "ko": "사진",
+      "es": "Fotos"
+    },
+    "tray.modes": {
+      "en": "Modes",
+      "zh-CN": "模式",
+      "zh-TW": "模式",
+      "ja": "モード",
+      "ko": "모드",
+      "es": "Modos"
+    },
+    "tray.album_perm_desc": {
+      "en": "Grant photo access to quickly pick recent screenshots and images here.",
+      "zh-CN": "授权读取相册后，可直接在这里快速点选最近截图和照片",
+      "zh-TW": "授權讀取相簿後，可直接在此快速點選最近截圖與照片",
+      "ja": "写真へのアクセスを許可すると、最近のスクリーンショットをここから素早く添付できます",
+      "ko": "사진 접근 권한을 허용하면 최근 스크린샷과 이미지를 바로 선택할 수 있습니다",
+      "es": "Concede acceso a fotos para seleccionar capturas recientes aquí."
+    },
+    "set.cat.devices": {
+      "en": "Devices",
+      "zh-CN": "设备与入口",
+      "zh-TW": "裝置與入口",
+      "ja": "デバイス",
+      "ko": "기기 및 입구",
+      "es": "Dispositivos"
+    },
+    "set.cat.appearance": {
+      "en": "Appearance",
+      "zh-CN": "外观与图标",
+      "zh-TW": "外觀與圖示",
+      "ja": "外観",
+      "ko": "외관 및 아이콘",
+      "es": "Apariencia"
+    },
+    "set.cat.input": {
+      "en": "Input",
+      "zh-CN": "输入与交互",
+      "zh-TW": "輸入與互動",
+      "ja": "入力・操作",
+      "ko": "입력 및 상호작용",
+      "es": "Entrada"
+    },
+    "set.cat.alerts": {
+      "en": "Alerts",
+      "zh-CN": "声音与通知",
+      "zh-TW": "聲音與通知",
+      "ja": "通知・サウンド",
+      "ko": "소리 및 알림",
+      "es": "Alertas"
+    },
+    "set.devices_title": {
+      "en": "Computers",
+      "zh-CN": "电脑设备管理",
+      "zh-TW": "電腦裝置管理",
+      "ja": "PC デバイス管理",
+      "ko": "컴퓨터 기기 관리",
+      "es": "Equipos"
+    },
+    "set.scan_qr": {
+      "en": "Scan QR",
+      "zh-CN": "扫码配对",
+      "zh-TW": "掃碼配對",
+      "ja": "QR ペアリング",
+      "ko": "QR 페어링",
+      "es": "Escanear QR"
+    },
+    "set.add_device": {
+      "en": "+ Add",
+      "zh-CN": "+ 添加电脑",
+      "zh-TW": "+ 新增電腦",
+      "ja": "+ PC を追加",
+      "ko": "+ 기기 추가",
+      "es": "+ Añadir"
+    },
+    "set.agents_title": {
+      "en": "Agent Roster",
+      "zh-CN": "Agent 入口管理",
+      "zh-TW": "Agent 入口管理",
+      "ja": "Agent 管理",
+      "ko": "Agent 입구 관리",
+      "es": "Lista de Agents"
+    },
+    "set.language_label": {
+      "en": "Language",
+      "zh-CN": "界面语言",
+      "zh-TW": "介面語言",
+      "ja": "表示言語",
+      "ko": "표시 언어",
+      "es": "Idioma"
+    },
+    "set.language_sub": {
+      "en": "Auto-detects device language on first launch; defaults to English if unsupported.",
+      "zh-CN": "首次安装自动匹配系统语言，暂不支持的语种默认使用 English",
+      "zh-TW": "首次安裝自動偵測系統語言，未支援語系預設使用 English",
+      "ja": "初回起動時に端末の言語を自動検出します（未対応言語は English）",
+      "ko": "최초 설치 시 기기 언어를 자동 감지하며, 미지원 언어는 English가 적용됩니다",
+      "es": "Detecta el idioma del sistema al iniciar; usa English si no es compatible."
+    },
+    "set.language_switched": {
+      "en": "Language set to {name}",
+      "zh-CN": "界面语言已切换为：{name}",
+      "zh-TW": "介面語言已切換為：{name}",
+      "ja": "言語を「{name}」に変更しました",
+      "ko": "언어가 {name}(으)로 변경되었습니다",
+      "es": "Idioma cambiado a {name}"
+    },
+    "set.theme_label": {
+      "en": "Theme",
+      "zh-CN": "明暗模式",
+      "zh-TW": "明暗模式",
+      "ja": "テーマ",
+      "ko": "테마",
+      "es": "Tema"
+    },
+    "set.theme_system": {
+      "en": "System",
+      "zh-CN": "跟随系统",
+      "zh-TW": "跟隨系統",
+      "ja": "システム",
+      "ko": "시스템",
+      "es": "Sistema"
+    },
+    "set.theme_light": {
+      "en": "Light",
+      "zh-CN": "浅色",
+      "zh-TW": "淺色",
+      "ja": "ライト",
+      "ko": "라이트",
+      "es": "Claro"
+    },
+    "set.theme_dark": {
+      "en": "Dark",
+      "zh-CN": "深色",
+      "zh-TW": "深色",
+      "ja": "ダーク",
+      "ko": "다크",
+      "es": "Oscuro"
+    },
+    "set.skins_title": {
+      "en": "Layout & Skins",
+      "zh-CN": "布局与皮肤方案",
+      "zh-TW": "版面與外觀主題",
+      "ja": "レイアウトとスキン",
+      "ko": "레이아웃 및 스킨",
+      "es": "Diseño y temas"
+    },
+    "set.app_icon_title": {
+      "en": "App Launcher Icon",
+      "zh-CN": "应用桌面图标",
+      "zh-TW": "應用程式桌面圖示",
+      "ja": "アプリアイコン",
+      "ko": "앱 런처 아이콘",
+      "es": "Icono de la app"
+    },
+    "set.external_badge": {
+      "en": "Launcher Unread Badge",
+      "zh-CN": "桌面图标未读红点",
+      "zh-TW": "桌面圖示未讀紅點",
+      "ja": "アプリアイコンの未読バッジ",
+      "ko": "앱 아이콘 미읽음 배지",
+      "es": "Insignia de no leídos"
+    },
+    "set.ghost_prompt": {
+      "en": "Composer Ghost Prompt",
+      "zh-CN": "输入框幽灵提示词",
+      "zh-TW": "輸入框幽靈提示詞",
+      "ja": "入力欄ゴースト提案",
+      "ko": "입력창 고스트 프롬프트",
+      "es": "Sugerencia fantasma"
+    },
+    "set.auto_send": {
+      "en": "Auto-send after voice recognition",
+      "zh-CN": "语音识别后自动发送",
+      "zh-TW": "語音辨識後自動傳送",
+      "ja": "音声認識後に自動送信",
+      "ko": "음성 인식 후 자동 전송",
+      "es": "Enviar automáticamente tras dictar"
+    },
+    "set.group_by_project": {
+      "en": "Group active sessions by project",
+      "zh-CN": "按项目分组展示活跃会话",
+      "zh-TW": "依專案分組顯示活躍對話",
+      "ja": "プロジェクト別にセッションを整理",
+      "ko": "프로젝트별 활성 대화 그룹화",
+      "es": "Agrupar sesiones por proyecto"
+    },
+    "set.haptic": {
+      "en": "Haptic Feedback",
+      "zh-CN": "点击震动反馈",
+      "zh-TW": "點擊震動回饋",
+      "ja": "触覚フィードバック",
+      "ko": "진동 피드백",
+      "es": "Respuesta háptica"
+    },
+    "set.sound_toggle": {
+      "en": "Status Sound Effects",
+      "zh-CN": "开启状态提示音",
+      "zh-TW": "開啟狀態提示音",
+      "ja": "ステータス効果音",
+      "ko": "상태 알림음",
+      "es": "Sonidos de estado"
+    },
+    "host.tray.open_pair": {
+      "en": "Open VoPort Pairing & Status",
+      "zh-CN": "打开 VoPort 配对与状态页",
+      "zh-TW": "開啟 VoPort 配對與狀態頁",
+      "ja": "VoPort ペアリング・状態画面を開く",
+      "ko": "VoPort 페어링 및 상태 열기",
+      "es": "Abrir emparejamiento y estado"
+    },
+    "host.tray.copy_url": {
+      "en": "Copy Pairing URL",
+      "zh-CN": "复制配对地址",
+      "zh-TW": "複製配對網址",
+      "ja": "ペアリング URL をコピー",
+      "ko": "페어링 주소 복사",
+      "es": "Copiar URL de emparejamiento"
+    },
+    "host.tray.status_running": {
+      "en": "Service Running (:{port})",
+      "zh-CN": "设备服务端运行中 (:{port})",
+      "zh-TW": "裝置伺服器執行中 (:{port})",
+      "ja": "サーバー稼働中 (:{port})",
+      "ko": "기기 서버 실행 중 (:{port})",
+      "es": "Servidor activo (:{port})"
+    },
+    "host.tray.status_starting": {
+      "en": "Starting Device Server…",
+      "zh-CN": "正在启动设备服务端…",
+      "zh-TW": "正在啟動裝置伺服器…",
+      "ja": "デバイスサーバー起動中…",
+      "ko": "기기 서버 시작 중…",
+      "es": "Iniciando servidor…"
+    },
+    "host.tray.autostart": {
+      "en": "Launch at Login",
+      "zh-CN": "开机自动启动",
+      "zh-TW": "開機自動啟動",
+      "ja": "ログイン時に自動起動",
+      "ko": "로그인 시 자동 시작",
+      "es": "Iniciar al arrancar"
+    },
+    "host.tray.restart": {
+      "en": "Restart Device Server",
+      "zh-CN": "重启设备服务端",
+      "zh-TW": "重啟裝置伺服器",
+      "ja": "サーバーを再起動",
+      "ko": "기기 서버 재시작",
+      "es": "Reiniciar servidor"
+    },
+    "host.tray.quit": {
+      "en": "Quit VoPort",
+      "zh-CN": "退出 VoPort",
+      "zh-TW": "結束 VoPort",
+      "ja": "VoPort を終了",
+      "ko": "VoPort 종료",
+      "es": "Salir de VoPort"
+    },
+    "home.loading_title": {
+      "en": "Connecting to computer and fetching live quotas…",
+      "zh-CN": "正在连接主机并读取实时额度…",
+      "zh-TW": "正在連線主機並讀取即時額度…",
+      "ja": "PC に接続してクォータを取得中…",
+      "ko": "컴퓨터에 연결하여 실시간 할당량을 불러오는 중…",
+      "es": "Conectando al equipo y obteniendo cuotas…"
+    },
+    "home.loading_sub": {
+      "en": "Auto-probing USB, LAN Wi-Fi, and Tailscale routes",
+      "zh-CN": "自动探测 USB、局域网与 Tailscale 链路",
+      "zh-TW": "自動偵測 USB、區域網路與 Tailscale 連線",
+      "ja": "USB・LAN Wi-Fi・Tailscale 経路を自動検出中",
+      "ko": "USB, LAN Wi-Fi 및 Tailscale 경로 자동 탐색 중",
+      "es": "Detectando rutas USB, Wi-Fi LAN y Tailscale"
+    },
+    "quota.credits_extra": {
+      "en": "Extra Credits Balance",
+      "zh-CN": "额外 Credits 余额",
+      "zh-TW": "額外 Credits 餘額",
+      "ja": "追加 Credits 残高",
+      "ko": "추가 Credits 잔액",
+      "es": "Saldo extra de Credits"
+    },
+    "quota.model_groups": {
+      "en": "{n} Groups",
+      "zh-CN": "{n} 模型组",
+      "zh-TW": "{n} 模型組",
+      "ja": "{n} グループ",
+      "ko": "{n} 모델 그룹",
+      "es": "{n} grupos"
+    },
+    "act.scanning": {
+      "en": "Scanning active sessions…",
+      "zh-CN": "正在扫描本机活跃会话…",
+      "zh-TW": "正在掃描本機活躍對話…",
+      "ja": "アクティブなセッションをスキャン中…",
+      "ko": "활성 대화를 스캔하는 중…",
+      "es": "Escaneando sesiones activas…"
+    },
+    "act.all": {
+      "en": "All",
+      "zh-CN": "全部",
+      "zh-TW": "全部",
+      "ja": "すべて",
+      "ko": "전체",
+      "es": "Todo"
+    },
+    "act.loading_all": {
+      "en": "Loading active sessions across all Agents…",
+      "zh-CN": "正在读取本机全部 Agent 的活跃会话…",
+      "zh-TW": "正在讀取本機全部 Agent 的活躍對話…",
+      "ja": "すべての Agent のセッションを読み込み中…",
+      "ko": "모든 Agent의 활성 대화를 불러오는 중…",
+      "es": "Cargando sesiones activas de todos los Agents…"
+    },
+    "act.status.thinking": {
+      "en": "Thinking",
+      "zh-CN": "思考中",
+      "zh-TW": "思考中",
+      "ja": "思考中",
+      "ko": "생각 중",
+      "es": "Pensando"
+    },
+    "act.status.executing": {
+      "en": "Running",
+      "zh-CN": "执行中",
+      "zh-TW": "執行中",
+      "ja": "実行中",
+      "ko": "실행 중",
+      "es": "Ejecutando"
+    },
+    "act.status.editing": {
+      "en": "Editing",
+      "zh-CN": "编辑中",
+      "zh-TW": "編輯中",
+      "ja": "編集中",
+      "ko": "편집 중",
+      "es": "Editando"
+    },
+    "act.status.waiting": {
+      "en": "Needs Input",
+      "zh-CN": "待响应",
+      "zh-TW": "待回應",
+      "ja": "確認待ち",
+      "ko": "응답 대기",
+      "es": "Requiere acción"
+    },
+    "act.status.done": {
+      "en": "Done",
+      "zh-CN": "已完成",
+      "zh-TW": "已完成",
+      "ja": "完了",
+      "ko": "완료",
+      "es": "Completado"
+    },
+    "act.status.interrupted": {
+      "en": "Stopped",
+      "zh-CN": "已中断",
+      "zh-TW": "已中斷",
+      "ja": "中断",
+      "ko": "중단됨",
+      "es": "Detenido"
+    },
+    "act.status.failed": {
+      "en": "Failed",
+      "zh-CN": "执行出错",
+      "zh-TW": "執行出錯",
+      "ja": "エラー",
+      "ko": "오류 발생",
+      "es": "Error"
+    },
+    "act.status.idle": {
+      "en": "Idle",
+      "zh-CN": "空闲",
+      "zh-TW": "閒置",
+      "ja": "待機中",
+      "ko": "대기",
+      "es": "Inactivo"
+    },
+    "input.voice_ready": {
+      "en": "Voice Ready",
+      "zh-CN": "语音就绪",
+      "zh-TW": "語音就緒",
+      "ja": "音声準備完了",
+      "ko": "음성 준비됨",
+      "es": "Voz lista"
+    },
+    "input.loading_agent": {
+      "en": "Loading Agent sessions…",
+      "zh-CN": "正在读取当前 Agent 的活跃状态…",
+      "zh-TW": "正在讀取目前 Agent 的活躍狀態…",
+      "ja": "Agent の状態を読み込み中…",
+      "ko": "현재 Agent 상태를 불러오는 중…",
+      "es": "Cargando estado del Agent…"
+    },
+    "input.slide_cancel": {
+      "en": "← Slide left to cancel",
+      "zh-CN": "← 左滑取消",
+      "zh-TW": "← 左滑取消",
+      "ja": "← 左スワイプで取消",
+      "ko": "← 왼쪽 밀어 취소",
+      "es": "← Desliza para cancelar"
+    },
+    "input.slide_lock": {
+      "en": "↑ Slide up to lock",
+      "zh-CN": "↑ 上滑锁定",
+      "zh-TW": "↑ 上滑鎖定",
+      "ja": "↑ 上スワイプでロック",
+      "ko": "↑ 위로 밀어 잠금",
+      "es": "↑ Desliza para fijar"
+    },
+    "input.cancel": {
+      "en": "Cancel",
+      "zh-CN": "取消",
+      "zh-TW": "取消",
+      "ja": "キャンセル",
+      "ko": "취소",
+      "es": "Cancelar"
+    },
+    "input.finish_transcribe": {
+      "en": "Done & Transcribe",
+      "zh-CN": "完成并转写",
+      "zh-TW": "完成並轉寫",
+      "ja": "完了して文字起こし",
+      "ko": "완료 및 변환",
+      "es": "Finalizar y transcribir"
+    },
+    "input.search_skill_mcp": {
+      "en": "Filter local Skills or MCP…",
+      "zh-CN": "筛选本机 Skill 或 MCP…",
+      "zh-TW": "篩選本機 Skill 或 MCP…",
+      "ja": "Skill・MCP を検索…",
+      "ko": "로컬 Skill 또는 MCP 검색…",
+      "es": "Filtrar Skills o MCP…"
+    },
+    "input.expand_full": {
+      "en": "Expand",
+      "zh-CN": "展开全文",
+      "zh-TW": "展開全文",
+      "ja": "全文を開く",
+      "ko": "전체 보기",
+      "es": "Expandir"
+    },
+    "input.selected_badge": {
+      "en": "✓ Selected ×",
+      "zh-CN": "✓ 已选 ×",
+      "zh-TW": "✓ 已選 ×",
+      "ja": "✓ 選択中 ×",
+      "ko": "✓ 선택됨 ×",
+      "es": "✓ Activo ×"
+    },
+    "input.running_queue_hint": {
+      "en": "Running · new messages will queue",
+      "zh-CN": "执行中 · 新消息将自动排队",
+      "zh-TW": "執行中 · 新訊息將自動排隊",
+      "ja": "実行中・新しい送信はキューに追加",
+      "ko": "실행 중 · 새 메시지는 자동 대기열 추가",
+      "es": "En curso · los mensajes se pondrán en cola"
+    },
+    "modal.switch_host": {
+      "en": "Switch Computer",
+      "zh-CN": "切换控制电脑",
+      "zh-TW": "切換控制電腦",
+      "ja": "接続先 PC を切替",
+      "ko": "제어 컴퓨터 전환",
+      "es": "Cambiar equipo"
+    },
+    "modal.manage_devices": {
+      "en": "Manage Devices",
+      "zh-CN": "管理设备",
+      "zh-TW": "管理裝置",
+      "ja": "デバイス管理",
+      "ko": "기기 관리",
+      "es": "Gestionar"
+    },
+    "modal.pair_ok_title": {
+      "en": "Computer Paired",
+      "zh-CN": "电脑配对成功",
+      "zh-TW": "電腦配對成功",
+      "ja": "PC をペアリングしました",
+      "ko": "컴퓨터 페어링 완료",
+      "es": "Equipo emparejado"
+    },
+    "modal.pair_ok_sub": {
+      "en": "Connected and switched to this computer. You can now view quotas and send instructions.",
+      "zh-CN": "已成功添加并切换到该电脑，现在可以查看额度与发送指令。",
+      "zh-TW": "已成功新增並切換至該電腦，現在可查看額度與傳送指令。",
+      "ja": "この PC に接続しました。クォータ確認と指示送信が利用できます。",
+      "ko": "이 컴퓨터에 연결되었습니다. 이제 할당량 확인 및 명령 전송이 가능합니다.",
+      "es": "Conectado a este equipo. Ya puedes ver cuotas y enviar instrucciones."
+    },
+    "modal.ok": {
+      "en": "OK",
+      "zh-CN": "确定",
+      "zh-TW": "確定",
+      "ja": "OK",
+      "ko": "확인",
+      "es": "Aceptar"
+    },
+    "modal.stop_title": {
+      "en": "Stop Current Task?",
+      "zh-CN": "停止当前任务？",
+      "zh-TW": "停止目前任務？",
+      "ja": "現在のタスクを停止しますか？",
+      "ko": "현재 작업을 중지할까요?",
+      "es": "¿Detener tarea actual?"
+    },
+    "modal.stop_sub": {
+      "en": "This will immediately interrupt the current turn.",
+      "zh-CN": "将立即中断本轮思考与执行操作",
+      "zh-TW": "將立即中斷本輪思考與執行操作",
+      "ja": "現在の思考・実行を直ちに中断します",
+      "ko": "현재 진행 중인 생각과 실행을 즉시 중단합니다",
+      "es": "Se interrumpirá inmediatamente el turno actual."
+    },
+    "modal.stop_confirm": {
+      "en": "Stop Task",
+      "zh-CN": "确认停止",
+      "zh-TW": "確認停止",
+      "ja": "停止する",
+      "ko": "중지 확인",
+      "es": "Detener"
+    },
+    "modal.rename_title": {
+      "en": "Rename Computer",
+      "zh-CN": "重命名电脑",
+      "zh-TW": "重新命名電腦",
+      "ja": "PC 名を変更",
+      "ko": "컴퓨터 이름 변경",
+      "es": "Renombrar equipo"
+    },
+    "modal.rename_reset": {
+      "en": "Reset",
+      "zh-CN": "恢复默认",
+      "zh-TW": "恢復預設",
+      "ja": "初期値に戻す",
+      "ko": "기본값 복원",
+      "es": "Restablecer"
+    },
+    "modal.save": {
+      "en": "Save",
+      "zh-CN": "保存",
+      "zh-TW": "儲存",
+      "ja": "保存",
+      "ko": "저장",
+      "es": "Guardar"
+    },
+    "modal.rename_placeholder": {
+      "en": "Enter new name (leave blank for default)",
+      "zh-CN": "输入新名称（留空则恢复默认名称）",
+      "zh-TW": "輸入新名稱（留空則恢復預設名稱）",
+      "ja": "新しい名前を入力（空欄で初期値）",
+      "ko": "새 이름 입력(비워두면 기본 이름 복원)",
+      "es": "Nuevo nombre (vacío para predeterminado)"
+    },
+    "modal.reply_title": {
+      "en": "Full Reply",
+      "zh-CN": "完整回复",
+      "zh-TW": "完整回覆",
+      "ja": "完全な返信",
+      "ko": "전체 답변",
+      "es": "Respuesta completa"
+    },
+    "modal.reply_loading": {
+      "en": "Loading full reply…",
+      "zh-CN": "正在读取完整回复…",
+      "zh-TW": "正在讀取完整回覆…",
+      "ja": "返信を読み込み中…",
+      "ko": "전체 답변을 불러오는 중…",
+      "es": "Cargando respuesta completa…"
+    },
+    "modal.reply_continue": {
+      "en": "Back to Composer",
+      "zh-CN": "返回输入框继续回复",
+      "zh-TW": "返回輸入框繼續回覆",
+      "ja": "入力欄に戻って返信",
+      "ko": "입력창으로 돌아가 계속 답장",
+      "es": "Volver al editor para responder"
+    },
+    "modal.reply_you_sent": {
+      "en": "You sent",
+      "zh-CN": "你发送",
+      "zh-TW": "你傳送",
+      "ja": "送信内容",
+      "ko": "보낸 내용",
+      "es": "Enviaste"
+    },
+    "modal.reply_ai_full": {
+      "en": "AI Full Reply",
+      "zh-CN": "AI 完整回复",
+      "zh-TW": "AI 完整回覆",
+      "ja": "AI の返信",
+      "ko": "AI 전체 답변",
+      "es": "Respuesta de IA"
+    },
+    "modal.new_sess_title": {
+      "en": "New Session · Pick Project",
+      "zh-CN": "新开会话 · 选择项目",
+      "zh-TW": "新開對話 · 選擇專案",
+      "ja": "新規セッション・プロジェクト選択",
+      "ko": "새 대화 · 프로젝트 선택",
+      "es": "Nueva sesión · Elegir proyecto"
+    },
+    "modal.new_sess_sub": {
+      "en": "Choose a project for the new session, or start an ungrouped chat.",
+      "zh-CN": "选择新会话归属的项目，或直接创建未归类对话",
+      "zh-TW": "選擇新對話歸屬的專案，或直接建立未歸類對話",
+      "ja": "プロジェクトを選択するか、未分類のチャットを作成します",
+      "ko": "새 대화를 시작할 프로젝트를 선택하거나 미분류 대화를 여세요",
+      "es": "Elige un proyecto para la nueva sesión o inicia un chat general."
+    },
+    "modal.model_title": {
+      "en": "Switch Model",
+      "zh-CN": "切换模型",
+      "zh-TW": "切換模型",
+      "ja": "モデル切替",
+      "ko": "모델 전환",
+      "es": "Cambiar modelo"
+    },
+    "modal.model_sub": {
+      "en": "Reading available desktop models…",
+      "zh-CN": "读取桌面端可用模型…",
+      "zh-TW": "讀取桌面端可用模型…",
+      "ja": "デスクトップの利用可能モデルを取得中…",
+      "ko": "데스크톱 사용 가능 모델 읽는 중…",
+      "es": "Leyendo modelos disponibles…"
+    },
+    "modal.model_loading": {
+      "en": "Loading desktop model list…",
+      "zh-CN": "正在读取桌面端模型列表…",
+      "zh-TW": "正在讀取桌面端模型清單…",
+      "ja": "モデル一覧を読み込み中…",
+      "ko": "모델 목록을 불러오는 중…",
+      "es": "Cargando lista de modelos…"
+    },
+    "modal.refresh": {
+      "en": "Refresh",
+      "zh-CN": "刷新",
+      "zh-TW": "重新整理",
+      "ja": "更新",
+      "ko": "새로고침",
+      "es": "Actualizar"
+    },
+    "modal.history_clear": {
+      "en": "Clear",
+      "zh-CN": "清空",
+      "zh-TW": "清空",
+      "ja": "クリア",
+      "ko": "비우기",
+      "es": "Limpiar"
+    },
+    "modal.history_empty": {
+      "en": "Type or hold to talk to send; up to 50 recent messages are saved here.",
+      "zh-CN": "直接用输入法打字、或按住说话识别后编辑发送；最多保留最近 50 条记录，点击任意历史可回填。",
+      "zh-TW": "直接打字或按住說話辨識後傳送；最多保留最近 50 筆紀錄，點擊即可回填。",
+      "ja": "入力または音声認識で送信した最新 50 件を保存します。タップで再入力できます。",
+      "ko": "키보드 입력 또는 음성으로 보낸 최근 50건을 저장하며, 탭하여 다시 불러올 수 있습니다.",
+      "es": "Escribe o dicta para enviar; se guardan hasta 50 mensajes recientes aquí."
+    },
+    "set.devices_sub": {
+      "en": "Scan QR or add Mac / Windows / Linux computers and switch with one tap",
+      "zh-CN": "扫码或手动添加并一键切换 Mac / Windows / Linux 电脑",
+      "zh-TW": "掃碼或手動新增並一鍵切換 Mac / Windows / Linux 電腦",
+      "ja": "QR または手動で Mac / Windows / Linux を追加しワンタップ切替",
+      "ko": "QR 스캔 또는 수동 추가로 Mac / Windows / Linux를 원탭 전환",
+      "es": "Escanea QR o añade equipos Mac / Windows / Linux y cambia con un toque"
+    },
+    "set.kv_host": {
+      "en": "Current Host",
+      "zh-CN": "当前主机",
+      "zh-TW": "目前主機",
+      "ja": "接続ホスト",
+      "ko": "현재 호스트",
+      "es": "Equipo actual"
+    },
+    "set.kv_link": {
+      "en": "Connection",
+      "zh-CN": "连接链路",
+      "zh-TW": "連線通道",
+      "ja": "接続経路",
+      "ko": "연결 경로",
+      "es": "Conexión"
+    },
+    "set.kv_asr": {
+      "en": "Offline Voice",
+      "zh-CN": "离线语音引擎",
+      "zh-TW": "離線語音引擎",
+      "ja": "オフライン音声",
+      "ko": "오프라인 음성",
+      "es": "Voz sin conexión"
+    },
+    "set.kv_perm": {
+      "en": "Desktop Control",
+      "zh-CN": "系统控制权限",
+      "zh-TW": "系統控制權限",
+      "ja": "アクセシビリティ",
+      "ko": "시스템 제어 권한",
+      "es": "Control del sistema"
+    },
+    "set.discover_btn": {
+      "en": "Scan LAN for Computers",
+      "zh-CN": "扫描局域网发现电脑",
+      "zh-TW": "掃描區域網路尋找電腦",
+      "ja": "LAN 内の PC をスキャン",
+      "ko": "LAN에서 컴퓨터 검색",
+      "es": "Buscar equipos en LAN"
+    },
+    "set.agents_sub": {
+      "en": "Automatically detects installed Agents per computer; toggle to customize",
+      "zh-CN": "按当前连接的电脑自动区分本机已安装的 Agent，也可单独勾选调整",
+      "zh-TW": "依目前連線的電腦自動辨識已安裝的 Agent，亦可手動勾選調整",
+      "ja": "接続先 PC のインストール済み Agent を自動検出し、個別に切替できます",
+      "ko": "연결된 PC에 설치된 Agent를 자동 감지하며 개별 설정할 수 있습니다",
+      "es": "Detecta automáticamente los Agents instalados en cada equipo"
+    },
+    "set.desk_limit_label": {
+      "en": "Desk Mode Card Count",
+      "zh-CN": "沉浸看板显示条数",
+      "zh-TW": "沉浸看板顯示筆數",
+      "ja": "デスク表示のカード数",
+      "ko": "전체 화면 표시 개수",
+      "es": "Tarjetas en modo escritorio"
+    },
+    "set.desk_limit_sub": {
+      "en": "Auto-fits your screen without scrolling, or pick a fixed count",
+      "zh-CN": "默认按当前屏幕分辨率自动算满且不出滚动条，也可固定条数或显示全部",
+      "zh-TW": "預設依螢幕解析度自動填滿不捲動，也可固定筆數或顯示全部",
+      "ja": "画面サイズに合わせて自動調整、または固定件数を選択できます",
+      "ko": "화면 해상도에 맞춰 자동 채우거나 고정 개수를 선택할 수 있습니다",
+      "es": "Se ajusta automáticamente a la pantalla o elige un número fijo"
+    },
+    "set.desk_auto": {
+      "en": "Auto",
+      "zh-CN": "自动满屏",
+      "zh-TW": "自動滿版",
+      "ja": "自動",
+      "ko": "자동",
+      "es": "Auto"
+    },
+    "set.skins_sub": {
+      "en": "Bind a dedicated skin per computer; switches automatically when changing hosts",
+      "zh-CN": "为当前电脑专属绑定界面风格，切换电脑时自动变装",
+      "zh-TW": "為目前電腦專屬綁定介面風格，切換電腦時自動切換",
+      "ja": "PC ごとに専用スキンを割り当て、切替時に自動変更します",
+      "ko": "컴퓨터별로 스킨을 지정해 기기 전환 시 자동으로 바뀝니다",
+      "es": "Asigna un estilo único a cada equipo al cambiar de conexión"
+    },
+    "set.app_icon_sub": {
+      "en": "Change VoPort launcher icon on your home screen (takes 1–2s)",
+      "zh-CN": "自由更换手机桌面上的 VoPort 图标（切换后返回桌面约 1~2 秒生效）",
+      "zh-TW": "自由更換手機桌面上的 VoPort 圖示（返回桌面約 1~2 秒生效）",
+      "ja": "ホーム画面の VoPort アイコンを変更します（反映に 1〜2 秒）",
+      "ko": "홈 화면의 VoPort 아이콘을 자유롭게 변경합니다(1~2초 소요)",
+      "es": "Cambia el icono de VoPort en tu pantalla de inicio (tarda 1-2s)"
+    },
+    "set.voice_pref_title": {
+      "en": "Voice & Input Preferences",
+      "zh-CN": "语音与输入偏好",
+      "zh-TW": "語音與輸入偏好",
+      "ja": "音声・入力設定",
+      "ko": "음성 및 입력 설정",
+      "es": "Preferencias de voz y entrada"
+    },
+    "set.voice_pref_sub": {
+      "en": "Hold mic to talk: slide left to cancel · slide up to lock hands-free",
+      "zh-CN": "按住麦克风说话：左滑取消 · 上滑锁定免提录音",
+      "zh-TW": "按住麥克風說話：左滑取消 · 上滑鎖定免持錄音",
+      "ja": "長押し録音：左スワイプで取消・上スワイプでハンズフリー固定",
+      "ko": "마이크 길게 누르기: 왼쪽 밀어 취소 · 위로 밀어 핸즈프리 잠금",
+      "es": "Mantén para hablar: desliza izq. para cancelar · arriba para fijar"
+    },
+    "set.screen_timeout_label": {
+      "en": "Screen Keep-Awake Policy",
+      "zh-CN": "使用期间息屏策略",
+      "zh-TW": "使用期間休眠策略",
+      "ja": "画面スリープ設定",
+      "ko": "사용 중 화면 꺼짐 정책",
+      "es": "Política de pantalla activa"
+    },
+    "set.timeout_system": {
+      "en": "System",
+      "zh-CN": "跟随系统",
+      "zh-TW": "跟隨系統",
+      "ja": "システム",
+      "ko": "시스템",
+      "es": "Sistema"
+    },
+    "set.timeout_custom": {
+      "en": "Custom",
+      "zh-CN": "自定义时间",
+      "zh-TW": "自訂時間",
+      "ja": "カスタム",
+      "ko": "사용자 지정",
+      "es": "Personalizado"
+    },
+    "set.timeout_never": {
+      "en": "Never Sleep",
+      "zh-CN": "永不息屏",
+      "zh-TW": "永不休眠",
+      "ja": "常時点灯",
+      "ko": "꺼지지 않음",
+      "es": "Siempre activa"
+    },
+    "set.reply_turns_label": {
+      "en": "Default Full-Reply Turns",
+      "zh-CN": "完整回复默认加载轮数",
+      "zh-TW": "完整回覆預設載入輪數",
+      "ja": "全文表示の初期読込ターン数",
+      "ko": "전체 답변 기본 불러오기 턴 수",
+      "es": "Turnos iniciales en respuesta completa"
+    },
+    "set.haptic_title": {
+      "en": "Haptics & Feedback",
+      "zh-CN": "交互与触感反馈",
+      "zh-TW": "互動與觸覺回饋",
+      "ja": "触覚フィードバック",
+      "ko": "상호작용 및 진동 피드백",
+      "es": "Vibración y respuesta"
+    },
+    "set.notify_title": {
+      "en": "Task Push Notifications",
+      "zh-CN": "任务推送通知",
+      "zh-TW": "任務推播通知",
+      "ja": "タスク通知",
+      "ko": "작업 푸시 알림",
+      "es": "Notificaciones de tareas"
+    },
+    "set.notify_when": {
+      "en": "Notify When",
+      "zh-CN": "何时推送通知",
+      "zh-TW": "何時推播通知",
+      "ja": "通知タイミング",
+      "ko": "알림 시점",
+      "es": "Notificar cuando"
+    },
+    "set.notify_all": {
+      "en": "All",
+      "zh-CN": "都通知",
+      "zh-TW": "都通知",
+      "ja": "すべて",
+      "ko": "모두",
+      "es": "Todo"
+    },
+    "set.notify_start": {
+      "en": "Start Only",
+      "zh-CN": "仅开始",
+      "zh-TW": "僅開始",
+      "ja": "開始のみ",
+      "ko": "시작만",
+      "es": "Solo inicio"
+    },
+    "set.notify_finish": {
+      "en": "Finish Only",
+      "zh-CN": "仅结束",
+      "zh-TW": "僅結束",
+      "ja": "完了のみ",
+      "ko": "완료만",
+      "es": "Solo fin"
+    },
+    "set.notify_off": {
+      "en": "Off",
+      "zh-CN": "都关闭",
+      "zh-TW": "都關閉",
+      "ja": "オフ",
+      "ko": "끄기",
+      "es": "Desactivado"
+    },
+    "set.notify_perm_btn": {
+      "en": "Enable",
+      "zh-CN": "开启权限",
+      "zh-TW": "開啟權限",
+      "ja": "許可する",
+      "ko": "권한 켜기",
+      "es": "Activar"
+    },
+    "set.notify_test_btn": {
+      "en": "Send Test",
+      "zh-CN": "发送测试通知",
+      "zh-TW": "傳送測試通知",
+      "ja": "テスト通知",
+      "ko": "테스트 알림",
+      "es": "Probar aviso"
+    },
+    "set.notify_sys_btn": {
+      "en": "System Settings",
+      "zh-CN": "系统通知设置",
+      "zh-TW": "系統通知設定",
+      "ja": "システム設定",
+      "ko": "시스템 알림 설정",
+      "es": "Ajustes del sistema"
+    },
+    "set.sound_title": {
+      "en": "Status Sound Effects",
+      "zh-CN": "任务状态提示音",
+      "zh-TW": "任務狀態提示音",
+      "ja": "ステータス効果音",
+      "ko": "작업 상태 알림음",
+      "es": "Sonidos de estado"
+    },
+    "set.sync_title": {
+      "en": "Sync & Polling",
+      "zh-CN": "数据同步与刷新",
+      "zh-TW": "資料同步與重新整理",
+      "ja": "同期と自動更新",
+      "ko": "데이터 동기화 및 새로고침",
+      "es": "Sincronización"
+    },
+    "set.refresh_label": {
+      "en": "Auto-Refresh Interval",
+      "zh-CN": "额度自动刷新频率",
+      "zh-TW": "額度自動更新頻率",
+      "ja": "自動更新間隔",
+      "ko": "할당량 자동 새로고침 주기",
+      "es": "Intervalo de actualización"
+    },
+    "set.refresh_manual": {
+      "en": "Manual",
+      "zh-CN": "仅手动",
+      "zh-TW": "僅手動",
+      "ja": "手動のみ",
+      "ko": "수동만",
+      "es": "Manual"
+    },
+    "common.connecting": {
+      "en": "Connecting",
+      "zh-CN": "连接中",
+      "zh-TW": "連線中",
+      "ja": "接続中",
+      "ko": "연결 중",
+      "es": "Conectando"
+    },
+    "common.connected": {
+      "en": "Connected",
+      "zh-CN": "已连接",
+      "zh-TW": "已連線",
+      "ja": "接続済み",
+      "ko": "연결됨",
+      "es": "Conectado"
+    },
+    "common.online": {
+      "en": "Online",
+      "zh-CN": "在线",
+      "zh-TW": "線上",
+      "ja": "オンライン",
+      "ko": "온라인",
+      "es": "En línea"
+    },
+    "common.offline": {
+      "en": "Offline",
+      "zh-CN": "离线",
+      "zh-TW": "離線",
+      "ja": "オフライン",
+      "ko": "오프라인",
+      "es": "Sin conexión"
+    },
+    "common.disconnected": {
+      "en": "Not connected",
+      "zh-CN": "未连接",
+      "zh-TW": "未連線",
+      "ja": "未接続",
+      "ko": "연결 안 됨",
+      "es": "No conectado"
+    },
+    "common.loading": {
+      "en": "Loading",
+      "zh-CN": "读取中",
+      "zh-TW": "讀取中",
+      "ja": "読み込み中",
+      "ko": "불러오는 중",
+      "es": "Cargando"
+    },
+    "common.idle": {
+      "en": "Idle",
+      "zh-CN": "空闲",
+      "zh-TW": "閒置",
+      "ja": "待機中",
+      "ko": "대기",
+      "es": "Inactivo"
+    },
+    "common.all": {
+      "en": "All",
+      "zh-CN": "全部",
+      "zh-TW": "全部",
+      "ja": "すべて",
+      "ko": "전체",
+      "es": "Todo"
+    },
+    "common.desktop_only": {
+      "en": "Desktop",
+      "zh-CN": "仅桌面",
+      "zh-TW": "僅桌面",
+      "ja": "デスクトップ",
+      "ko": "데스크톱",
+      "es": "Escritorio"
+    },
+    "common.refresh": {
+      "en": "Refresh",
+      "zh-CN": "刷新",
+      "zh-TW": "重新整理",
+      "ja": "更新",
+      "ko": "새로고침",
+      "es": "Actualizar"
+    },
+    "common.model": {
+      "en": "Model",
+      "zh-CN": "模型",
+      "zh-TW": "模型",
+      "ja": "モデル",
+      "ko": "모델",
+      "es": "Modelo"
+    },
+    "common.switch_model": {
+      "en": "Switch model",
+      "zh-CN": "切换模型",
+      "zh-TW": "切換模型",
+      "ja": "モデル切替",
+      "ko": "모델 전환",
+      "es": "Cambiar modelo"
+    },
+    "common.encrypted": {
+      "en": "Encrypted",
+      "zh-CN": "已加密",
+      "zh-TW": "已加密",
+      "ja": "暗号化済み",
+      "ko": "암호화됨",
+      "es": "Cifrado"
+    },
+    "common.active_host": {
+      "en": "Active",
+      "zh-CN": "当前控制",
+      "zh-TW": "目前控制",
+      "ja": "接続中",
+      "ko": "제어 중",
+      "es": "Activo"
+    },
+    "common.selected": {
+      "en": "Selected",
+      "zh-CN": "已选",
+      "zh-TW": "已選",
+      "ja": "選択中",
+      "ko": "선택됨",
+      "es": "Seleccionado"
+    },
+    "common.authorized": {
+      "en": "Granted",
+      "zh-CN": "已授权",
+      "zh-TW": "已授權",
+      "ja": "許可済み",
+      "ko": "허용됨",
+      "es": "Concedido"
+    },
+    "common.unauthorized": {
+      "en": "Not granted",
+      "zh-CN": "未授权",
+      "zh-TW": "未授權",
+      "ja": "未許可",
+      "ko": "미허용",
+      "es": "No concedido"
+    },
+    "common.input_short": {
+      "en": "Input",
+      "zh-CN": "输入",
+      "zh-TW": "輸入",
+      "ja": "入力",
+      "ko": "입력",
+      "es": "Entrada"
+    },
+    "common.sent": {
+      "en": "Sent",
+      "zh-CN": "已发送",
+      "zh-TW": "已傳送",
+      "ja": "送信済み",
+      "ko": "전송됨",
+      "es": "Enviado"
+    },
+    "common.pending": {
+      "en": "Pending",
+      "zh-CN": "待发送",
+      "zh-TW": "待傳送",
+      "ja": "送信待ち",
+      "ko": "대기 중",
+      "es": "Pendiente"
+    },
+    "common.unnamed_session": {
+      "en": "Untitled session",
+      "zh-CN": "未命名会话",
+      "zh-TW": "未命名工作階段",
+      "ja": "無題のセッション",
+      "ko": "제목 없는 세션",
+      "es": "Sesión sin título"
+    },
+    "common.ungrouped": {
+      "en": "General",
+      "zh-CN": "未归类对话",
+      "zh-TW": "未分類對話",
+      "ja": "未分類",
+      "ko": "미분류",
+      "es": "General"
+    },
+    "time.just_now": {
+      "en": "Just now",
+      "zh-CN": "刚刚",
+      "zh-TW": "剛剛",
+      "ja": "たった今",
+      "ko": "방금",
+      "es": "Ahora"
+    },
+    "time.sec_ago": {
+      "en": "{n}s ago",
+      "zh-CN": "{n}秒前",
+      "zh-TW": "{n}秒前",
+      "ja": "{n}秒前",
+      "ko": "{n}초 전",
+      "es": "hace {n}s"
+    },
+    "time.min_ago": {
+      "en": "{n}m ago",
+      "zh-CN": "{n}分前",
+      "zh-TW": "{n}分前",
+      "ja": "{n}分前",
+      "ko": "{n}분 전",
+      "es": "hace {n}m"
+    },
+    "time.hour_ago": {
+      "en": "{n}h ago",
+      "zh-CN": "{n}时前",
+      "zh-TW": "{n}小時前",
+      "ja": "{n}時間前",
+      "ko": "{n}시간 전",
+      "es": "hace {n}h"
+    },
+    "time.day_ago": {
+      "en": "{n}d ago",
+      "zh-CN": "{n}天前",
+      "zh-TW": "{n}天前",
+      "ja": "{n}日前",
+      "ko": "{n}일 전",
+      "es": "hace {n}d"
+    },
+    "time.resetting_soon": {
+      "en": "Resetting soon",
+      "zh-CN": "即将重置",
+      "zh-TW": "即將重設",
+      "ja": "まもなくリセット",
+      "ko": "곧 초기화",
+      "es": "Reiniciando pronto"
+    },
+    "time.cd_dh": {
+      "en": "{d}d {h}h",
+      "zh-CN": "{d}天{h}时",
+      "zh-TW": "{d}天{h}時",
+      "ja": "{d}日{h}時間",
+      "ko": "{d}일 {h}시간",
+      "es": "{d}d {h}h"
+    },
+    "time.cd_hm": {
+      "en": "{h}h {m}m",
+      "zh-CN": "{h}时{m}分",
+      "zh-TW": "{h}時{m}分",
+      "ja": "{h}時間{m}分",
+      "ko": "{h}시간 {m}분",
+      "es": "{h}h {m}m"
+    },
+    "time.cd_m": {
+      "en": "{m}m",
+      "zh-CN": "{m}分",
+      "zh-TW": "{m}分",
+      "ja": "{m}分",
+      "ko": "{m}분",
+      "es": "{m}m"
+    },
+    "time.min_unit": {
+      "en": "{n} min",
+      "zh-CN": "{n} 分钟",
+      "zh-TW": "{n} 分鐘",
+      "ja": "{n} 分",
+      "ko": "{n}분",
+      "es": "{n} min"
+    },
+    "time.turns_unit": {
+      "en": "{n} turns",
+      "zh-CN": "{n} 轮",
+      "zh-TW": "{n} 輪",
+      "ja": "{n} 往復",
+      "ko": "{n}턴",
+      "es": "{n} turnos"
+    },
+    "time.min_1": {
+      "en": "1 min",
+      "zh-CN": "1 分钟",
+      "zh-TW": "1 分鐘",
+      "ja": "1 分",
+      "ko": "1분",
+      "es": "1 min"
+    },
+    "time.min_3": {
+      "en": "3 min",
+      "zh-CN": "3 分钟",
+      "zh-TW": "3 分鐘",
+      "ja": "3 分",
+      "ko": "3분",
+      "es": "3 min"
+    },
+    "time.min_5": {
+      "en": "5 min",
+      "zh-CN": "5 分钟",
+      "zh-TW": "5 分鐘",
+      "ja": "5 分",
+      "ko": "5분",
+      "es": "5 min"
+    },
+    "time.min_10": {
+      "en": "10 min",
+      "zh-CN": "10 分钟",
+      "zh-TW": "10 分鐘",
+      "ja": "10 分",
+      "ko": "10분",
+      "es": "10 min"
+    },
+    "time.min_15": {
+      "en": "15 min",
+      "zh-CN": "15 分钟",
+      "zh-TW": "15 分鐘",
+      "ja": "15 分",
+      "ko": "15분",
+      "es": "15 min"
+    },
+    "time.min_30": {
+      "en": "30 min",
+      "zh-CN": "30 分钟",
+      "zh-TW": "30 分鐘",
+      "ja": "30 分",
+      "ko": "30분",
+      "es": "30 min"
+    },
+    "time.turns_3": {
+      "en": "3 turns",
+      "zh-CN": "3 轮",
+      "zh-TW": "3 輪",
+      "ja": "3 往復",
+      "ko": "3턴",
+      "es": "3 turnos"
+    },
+    "time.turns_5": {
+      "en": "5 turns",
+      "zh-CN": "5 轮",
+      "zh-TW": "5 輪",
+      "ja": "5 往復",
+      "ko": "5턴",
+      "es": "5 turnos"
+    },
+    "time.turns_8": {
+      "en": "8 turns",
+      "zh-CN": "8 轮",
+      "zh-TW": "8 輪",
+      "ja": "8 往復",
+      "ko": "8턴",
+      "es": "8 turnos"
+    },
+    "time.turns_12": {
+      "en": "12 turns",
+      "zh-CN": "12 轮",
+      "zh-TW": "12 輪",
+      "ja": "12 往復",
+      "ko": "12턴",
+      "es": "12 turnos"
+    },
+    "hud.voice_ready": {
+      "en": "Voice Ready",
+      "zh-CN": "语音就绪",
+      "zh-TW": "語音就緒",
+      "ja": "音声準備完了",
+      "ko": "음성 준비됨",
+      "es": "Voz lista"
+    },
+    "hud.recording": {
+      "en": "Recording",
+      "zh-CN": "录音中",
+      "zh-TW": "錄音中",
+      "ja": "録音中",
+      "ko": "녹음 중",
+      "es": "Grabando"
+    },
+    "hud.processing": {
+      "en": "Processing",
+      "zh-CN": "处理中",
+      "zh-TW": "處理中",
+      "ja": "処理中",
+      "ko": "처리 중",
+      "es": "Procesando"
+    },
+    "hud.text_mode": {
+      "en": "Text Mode",
+      "zh-CN": "文字模式",
+      "zh-TW": "文字模式",
+      "ja": "テキストモード",
+      "ko": "텍스트 모드",
+      "es": "Modo texto"
+    },
+    "hud.warming_up": {
+      "en": "Warming up",
+      "zh-CN": "预热中",
+      "zh-TW": "預熱中",
+      "ja": "準備中",
+      "ko": "준비 중",
+      "es": "Preparando"
+    },
+    "hud.weekly_quota": {
+      "en": "Weekly {pct}% · Reset {reset}",
+      "zh-CN": "周余量 {pct}% · 重置 {reset}",
+      "zh-TW": "週餘量 {pct}% · 重設 {reset}",
+      "ja": "週間残り {pct}% · リセット {reset}",
+      "ko": "주간 잔여 {pct}% · 초기화 {reset}",
+      "es": "Semanal {pct}% · Reinicio {reset}"
+    },
+    "hud.vendor_installed": {
+      "en": "{vendor} · Installed",
+      "zh-CN": "{vendor} · 本机已安装",
+      "zh-TW": "{vendor} · 本機已安裝",
+      "ja": "{vendor} · インストール済",
+      "ko": "{vendor} · 설치됨",
+      "es": "{vendor} · Instalado"
+    },
+    "hud.vendor_quick": {
+      "en": "{vendor} · Quick Input",
+      "zh-CN": "{vendor} · 快捷输入",
+      "zh-TW": "{vendor} · 快捷輸入",
+      "ja": "{vendor} · クイック入力",
+      "ko": "{vendor} · 빠른 입력",
+      "es": "{vendor} · Entrada rápida"
+    },
+    "sessions.heading": {
+      "en": "{agent} Sessions",
+      "zh-CN": "{agent} 活跃会话",
+      "zh-TW": "{agent} 活躍工作階段",
+      "ja": "{agent} セッション",
+      "ko": "{agent} 활성 세션",
+      "es": "Sesiones de {agent}"
+    },
+    "sessions.count": {
+      "en": "{n}",
+      "zh-CN": "{n} 条",
+      "zh-TW": "{n} 則",
+      "ja": "{n} 件",
+      "ko": "{n}개",
+      "es": "{n}"
+    },
+    "sessions.waiting_n": {
+      "en": "{n} waiting",
+      "zh-CN": "{n} 待响应",
+      "zh-TW": "{n} 待回應",
+      "ja": "{n} 件応答待ち",
+      "ko": "{n} 응답 대기",
+      "es": "{n} en espera"
+    },
+    "sessions.running_n": {
+      "en": "{n} running",
+      "zh-CN": "{n} 运行中",
+      "zh-TW": "{n} 執行中",
+      "ja": "{n} 件実行中",
+      "ko": "{n} 실행 중",
+      "es": "{n} ejecutando"
+    },
+    "sessions.loading_host": {
+      "en": "Loading {agent} sessions from {host}…",
+      "zh-CN": "正在读取 {host} 上 {agent} 活跃会话…",
+      "zh-TW": "正在讀取 {host} 上 {agent} 活躍工作階段…",
+      "ja": "{host} の {agent} セッションを読み込み中…",
+      "ko": "{host}의 {agent} 세션을 불러오는 중…",
+      "es": "Cargando sesiones de {agent} desde {host}…"
+    },
+    "sessions.host_offline": {
+      "en": "{host} is offline. Please verify VoPort Server is running.",
+      "zh-CN": "{host} 当前未连接，请确认该设备服务端已启动。",
+      "zh-TW": "{host} 目前未連線，請確認該裝置服務端已啟動。",
+      "ja": "{host} はオフラインです。サーバーが起動しているか確認してください。",
+      "ko": "{host} 연결이 끊겼습니다. 서버 실행 상태를 확인하세요.",
+      "es": "{host} está desconectado. Comprueba que el servidor esté activo."
+    },
+    "sessions.empty_desktop": {
+      "en": "No {agent} desktop sessions",
+      "zh-CN": "暂无 {agent} 桌面会话",
+      "zh-TW": "暫無 {agent} 桌面工作階段",
+      "ja": "{agent} のデスクトップセッションなし",
+      "ko": "{agent} 데스크톱 세션 없음",
+      "es": "Sin sesiones de escritorio de {agent}"
+    },
+    "sessions.empty_recent": {
+      "en": "No recent {agent} sessions",
+      "zh-CN": "暂无 {agent} 近期会话",
+      "zh-TW": "暫無 {agent} 近期工作階段",
+      "ja": "{agent} の最近のセッションなし",
+      "ko": "최근 {agent} 세션 없음",
+      "es": "Sin sesiones recientes de {agent}"
+    },
+    "sessions.empty_desktop_hint": {
+      "en": "Tap \"Desktop\" above to view {n} CLI sessions",
+      "zh-CN": "点右上角「仅桌面」<br>可查看 {n} 条 CLI 会话",
+      "zh-TW": "點右上角「僅桌面」<br>可檢視 {n} 則 CLI 工作階段",
+      "ja": "右上の「デスクトップ」をタップして<br>{n} 件の CLI セッションを表示",
+      "ko": "오른쪽 상단 '데스크톱'을 눌러<br>CLI 세션 {n}개 보기",
+      "es": "Toca \"Escritorio\" arriba para ver {n} sesiones CLI"
+    },
+    "sessions.empty_new_hint": {
+      "en": "Tap \"+ New\" above<br>and pick a project to start",
+      "zh-CN": "点右上角「＋ 新会话」<br>选择项目即可开始对话",
+      "zh-TW": "點右上角「＋ 新工作階段」<br>選擇專案即可開始對話",
+      "ja": "右上の「＋ 新規」をタップし<br>プロジェクトを選んで開始",
+      "ko": "오른쪽 상단 '+ 새 세션'을 눌러<br>프로젝트를 선택해 시작하세요",
+      "es": "Toca \"+ Nuevo\" arriba<br>y elige un proyecto para comenzar"
+    },
+    "sessions.show_more": {
+      "en": "Show more ({more} more, {total} total)",
+      "zh-CN": "显示更多（还有 {more} 条，共 {total} 条）",
+      "zh-TW": "顯示更多（還有 {more} 則，共 {total} 則）",
+      "ja": "さらに表示（残り {more} 件 / 全 {total} 件）",
+      "ko": "더 보기 ({more}개 더 있음, 총 {total}개)",
+      "es": "Mostrar más ({more} más, {total} en total)"
+    },
+    "sessions.collapse": {
+      "en": "Collapse to latest {n}",
+      "zh-CN": "收起，仅显示最近 {n} 条",
+      "zh-TW": "收合，僅顯示最近 {n} 則",
+      "ja": "折りたたむ（最新 {n} 件のみ）",
+      "ko": "접기 (최근 {n}개만 표시)",
+      "es": "Contraer a los últimos {n}"
+    },
+    "sessions.selected_tag": {
+      "en": "✓ Selected ×",
+      "zh-CN": "✓ 已选 ×",
+      "zh-TW": "✓ 已選 ×",
+      "ja": "✓ 選択中 ×",
+      "ko": "✓ 선택됨 ×",
+      "es": "✓ Seleccionado ×"
+    },
+    "sessions.running_queue_hint": {
+      "en": "Running · New messages will queue",
+      "zh-CN": "执行中 · 新消息将自动排队",
+      "zh-TW": "執行中 · 新訊息將自動排隊",
+      "ja": "実行中 · 新規メッセージはキュー待機",
+      "ko": "실행 중 · 새 메시지는 자동 대기열에 추가됨",
+      "es": "Ejecutando · Los mensajes nuevos irán a la cola"
+    },
+    "sessions.you_sent": {
+      "en": "You sent",
+      "zh-CN": "你最近发送",
+      "zh-TW": "你最近傳送",
+      "ja": "最近の送信",
+      "ko": "최근 보낸 메시지",
+      "es": "Enviaste"
+    },
+    "sessions.current_step": {
+      "en": "Current step",
+      "zh-CN": "当前进度",
+      "zh-TW": "目前進度",
+      "ja": "現在の進捗",
+      "ko": "현재 진행",
+      "es": "Paso actual"
+    },
+    "sessions.error_detail": {
+      "en": "Error",
+      "zh-CN": "错误详情",
+      "zh-TW": "錯誤詳情",
+      "ja": "エラー詳細",
+      "ko": "오류 상세",
+      "es": "Detalle del error"
+    },
+    "sessions.summary_tag": {
+      "en": "Summary",
+      "zh-CN": "对话摘要",
+      "zh-TW": "對話摘要",
+      "ja": "会話の要約",
+      "ko": "대화 요약",
+      "es": "Resumen"
+    },
+    "sessions.no_summary": {
+      "en": "No summary available",
+      "zh-CN": "暂无更多对话摘要",
+      "zh-TW": "暫無更多對話摘要",
+      "ja": "要約はまだありません",
+      "ko": "추가 요약 없음",
+      "es": "Sin resumen disponible"
+    },
+    "sessions.ai_tail": {
+      "en": "AI Summary",
+      "zh-CN": "AI 末尾总结",
+      "zh-TW": "AI 結尾總結",
+      "ja": "AI 最終まとめ",
+      "ko": "AI 최종 요약",
+      "es": "Resumen IA"
+    },
+    "sessions.ai_latest": {
+      "en": "AI Reply",
+      "zh-CN": "AI 最新回复",
+      "zh-TW": "AI 最新回覆",
+      "ja": "AI 最新返信",
+      "ko": "AI 최신 답변",
+      "es": "Respuesta IA"
+    },
+    "compose.placeholder_default": {
+      "en": "Message {agent} ({host}), or hold mic to speak…",
+      "zh-CN": "发送给 {agent}（{host}），或按住说话识别后编辑…",
+      "zh-TW": "傳送給 {agent}（{host}），或按住說話辨識後編輯…",
+      "ja": "{agent}（{host}）へ入力、またはマイク長押しで音声入力…",
+      "ko": "{agent}({host})에 입력하거나 마이크를 길게 눌러 말하기…",
+      "es": "Mensaje a {agent} ({host}), o mantén el micro…"
+    },
+    "compose.placeholder_selected": {
+      "en": "Send to \"{title}\", or hold mic…",
+      "zh-CN": "发往「{title}」，或按住说话识别后发送…",
+      "zh-TW": "傳往「{title}」，或按住說話辨識後傳送…",
+      "ja": "「{title}」へ送信、またはマイク長押し…",
+      "ko": "'{title}'로 전송하거나 마이크 길게 누르기…",
+      "es": "Enviar a \"{title}\", o mantén el micro…"
+    },
+    "compose.placeholder_new_proj": {
+      "en": "First message to start a new session in \"{proj}\"…",
+      "zh-CN": "输入首条指令，发送后将在「{proj}」下新建会话…",
+      "zh-TW": "輸入首條指令，傳送後將在「{proj}」下新建工作階段…",
+      "ja": "「{proj}」で新規セッションを開始する最初の指示を入力…",
+      "ko": "'{proj}'에서 새 세션을 시작할 첫 메시지를 입력…",
+      "es": "Primer mensaje para nueva sesión en \"{proj}\"…"
+    },
+    "compose.placeholder_new_agent": {
+      "en": "First message to start a new {agent} session…",
+      "zh-CN": "输入首条指令，发送后将在 {agent} 下新建会话…",
+      "zh-TW": "輸入首條指令，傳送後將在 {agent} 下新建工作階段…",
+      "ja": "{agent} で新規セッションを開始する最初の指示を入力…",
+      "ko": "{agent}에서 새 세션을 시작할 첫 메시지를 입력…",
+      "es": "Primer mensaje para nueva sesión de {agent}…"
+    },
+    "compose.new_badge_proj": {
+      "en": "✦ New · {proj}",
+      "zh-CN": "✦ 新建 · {proj}",
+      "zh-TW": "✦ 新建 · {proj}",
+      "ja": "✦ 新規 · {proj}",
+      "ko": "✦ 새 세션 · {proj}",
+      "es": "✦ Nuevo · {proj}"
+    },
+    "compose.new_badge_default": {
+      "en": "✦ New Session",
+      "zh-CN": "✦ 新建对话",
+      "zh-TW": "✦ 新建對話",
+      "ja": "✦ 新規セッション",
+      "ko": "✦ 새 대화",
+      "es": "✦ Nueva sesión"
+    },
+    "compose.queue_idx": {
+      "en": "Queue #{n}",
+      "zh-CN": "排队 #{n}",
+      "zh-TW": "排隊 #{n}",
+      "ja": "待機 #{n}",
+      "ko": "대기 #{n}",
+      "es": "Cola #{n}"
+    },
+    "compose.queue_send_now": {
+      "en": "Send now",
+      "zh-CN": "直接发",
+      "zh-TW": "直接傳",
+      "ja": "今すぐ送信",
+      "ko": "바로 전송",
+      "es": "Enviar ya"
+    },
+    "compose.ghost_approve": {
+      "en": "Approve and continue",
+      "zh-CN": "批准并继续执行",
+      "zh-TW": "核准並繼續執行",
+      "ja": "承認して続行",
+      "ko": "승인하고 계속 진행",
+      "es": "Aprobar y continuar"
+    },
+    "compose.ghost_answer": {
+      "en": "Proceed with your recommended option",
+      "zh-CN": "按你推荐的方案继续",
+      "zh-TW": "按你推薦的方案繼續",
+      "ja": "おすすめの方針で続行",
+      "ko": "추천한 방안으로 계속 진행",
+      "es": "Continúa con tu opción recomendada"
+    },
+    "compose.ghost_resume": {
+      "en": "Resume the interrupted task",
+      "zh-CN": "继续刚才中断的任务",
+      "zh-TW": "繼續剛才中斷的任務",
+      "ja": "中断したタスクを再開",
+      "ko": "중단된 작업 계속하기",
+      "es": "Reanudar la tarea interrumpida"
+    },
+    "ip.badge_choice": {
+      "en": "Action needed",
+      "zh-CN": "待你选择",
+      "zh-TW": "待你選擇",
+      "ja": "選択待ち",
+      "ko": "선택 필요",
+      "es": "Acción requerida"
+    },
+    "ip.badge_approval": {
+      "en": "Approval needed",
+      "zh-CN": "桌面端待审批",
+      "zh-TW": "桌面端待審批",
+      "ja": "承認待ち",
+      "ko": "승인 대기",
+      "es": "Aprobación pendiente"
+    },
+    "ip.badge_multi": {
+      "en": "Multi-select",
+      "zh-CN": "桌面端多选题",
+      "zh-TW": "桌面端多選題",
+      "ja": "複数選択",
+      "ko": "복수 선택",
+      "es": "Selección múltiple"
+    },
+    "ip.default_title": {
+      "en": "Confirmation needed on desktop",
+      "zh-CN": "桌面端有待确认操作",
+      "zh-TW": "桌面端有待確認操作",
+      "ja": "デスクトップで確認待ちの操作があります",
+      "ko": "데스크톱에서 확인이 필요합니다",
+      "es": "Confirmación pendiente en escritorio"
+    },
+    "ip.approve": {
+      "en": "Approve",
+      "zh-CN": "允许执行",
+      "zh-TW": "允許執行",
+      "ja": "許可",
+      "ko": "허용",
+      "es": "Aprobar"
+    },
+    "ip.deny": {
+      "en": "Deny",
+      "zh-CN": "拒绝",
+      "zh-TW": "拒絕",
+      "ja": "拒否",
+      "ko": "거부",
+      "es": "Rechazar"
+    },
+    "ip.submit_multi": {
+      "en": "Submit",
+      "zh-CN": "确认提交",
+      "zh-TW": "確認送出",
+      "ja": "送信",
+      "ko": "제출",
+      "es": "Enviar"
+    },
+    "ip.custom_reply": {
+      "en": "Custom reply",
+      "zh-CN": "自定义回复",
+      "zh-TW": "自訂回覆",
+      "ja": "自由入力",
+      "ko": "직접 답변",
+      "es": "Respuesta personalizada"
+    },
+    "ip.other_voice": {
+      "en": "Other / Voice",
+      "zh-CN": "其他 / 语音回复",
+      "zh-TW": "其他 / 語音回覆",
+      "ja": "その他 / 音声返信",
+      "ko": "기타 / 음성 답변",
+      "es": "Otro / Voz"
+    },
+    "settings.lan_discovered": {
+      "en": "Discovered on LAN",
+      "zh-CN": "局域网新发现的电脑",
+      "zh-TW": "區域網路新發現的電腦",
+      "ja": "LAN で検出されたPC",
+      "ko": "LAN에서 발견된 컴퓨터",
+      "es": "Descubiertos en LAN"
+    },
+    "settings.add_connect": {
+      "en": "Add & Connect",
+      "zh-CN": "添加并连接",
+      "zh-TW": "新增並連線",
+      "ja": "追加して接続",
+      "ko": "추가 및 연결",
+      "es": "Añadir y conectar"
+    },
+    "settings.dev_name_label": {
+      "en": "Device Name",
+      "zh-CN": "设备名称",
+      "zh-TW": "裝置名稱",
+      "ja": "デバイス名",
+      "ko": "기기 이름",
+      "es": "Nombre del dispositivo"
+    },
+    "settings.dev_name_ph": {
+      "en": "e.g. Home Mac / Office PC",
+      "zh-CN": "例如：家里的 Mac / 公司 Windows",
+      "zh-TW": "例如：家裡的 Mac / 公司 Windows",
+      "ja": "例: 自宅の Mac / 会社の Windows",
+      "ko": "예: 집 Mac / 회사 Windows",
+      "es": "ej. Mac de casa / PC oficina"
+    },
+    "settings.dev_host_label": {
+      "en": "Host Address (LAN or Tailscale IP:Port)",
+      "zh-CN": "主机地址（局域网或 Tailscale IP:端口）",
+      "zh-TW": "主機位址（區網或 Tailscale IP:連接埠）",
+      "ja": "ホストアドレス（LAN または Tailscale IP:ポート）",
+      "ko": "호스트 주소 (LAN 또는 Tailscale IP:포트)",
+      "es": "Dirección (LAN o Tailscale IP:Puerto)"
+    },
+    "settings.dev_host_ph": {
+      "en": "e.g. 192.168.1.100:8768",
+      "zh-CN": "例如：192.168.1.100:8768",
+      "zh-TW": "例如：192.168.1.100:8768",
+      "ja": "例: 192.168.1.100:8768",
+      "ko": "예: 192.168.1.100:8768",
+      "es": "ej. 192.168.1.100:8768"
+    },
+    "settings.dev_os_label": {
+      "en": "Operating System",
+      "zh-CN": "操作系统",
+      "zh-TW": "作業系統",
+      "ja": "OS",
+      "ko": "운영체제",
+      "es": "Sistema operativo"
+    },
+    "settings.dev_token_label": {
+      "en": "Access Token (Optional)",
+      "zh-CN": "访问令牌 Token（可选，公网或共享网络鉴权用）",
+      "zh-TW": "存取權杖 Token（選填，公網或共用網路驗證用）",
+      "ja": "アクセストークン（任意）",
+      "ko": "액세스 토큰 (선택 사항)",
+      "es": "Token de acceso (Opcional)"
+    },
+    "settings.dev_token_ph": {
+      "en": "Leave blank if VOPORT_TOKEN is not set",
+      "zh-CN": "如服务端未设 VOPORT_TOKEN 请留空",
+      "zh-TW": "若服務端未設定 VOPORT_TOKEN 請留空",
+      "ja": "サーバー側で未設定なら空欄",
+      "ko": "서버에 미설정 시 비워두세요",
+      "es": "Dejar vacío si no hay VOPORT_TOKEN"
+    },
+    "settings.save_connect": {
+      "en": "Save & Connect",
+      "zh-CN": "保存并连接",
+      "zh-TW": "儲存並連線",
+      "ja": "保存して接続",
+      "ko": "저장 및 연결",
+      "es": "Guardar y conectar"
+    },
+    "settings.no_devices": {
+      "en": "No computers paired yet<br>Tap <strong>Scan QR</strong> or <strong>+ Add Computer</strong> above to control Mac / Windows.",
+      "zh-CN": "尚未配对任何电脑<br>点击上方 <strong>扫码配对</strong> 或 <strong>+ 添加电脑</strong> 即可开始控制 Mac / Windows。",
+      "zh-TW": "尚未配對任何電腦<br>點擊上方 <strong>掃碼配對</strong> 或 <strong>+ 新增電腦</strong> 即可開始控制 Mac / Windows。",
+      "ja": "ペアリング済みのPCがありません<br>上の <strong>QRスキャン</strong> または <strong>+ PCを追加</strong> から接続してください。",
+      "ko": "연결된 컴퓨터가 없습니다<br>상단의 <strong>QR 스캔</strong> 또는 <strong>+ 컴퓨터 추가</strong>를 눌러 연결하세요.",
+      "es": "Aún no hay equipos emparejados<br>Toca <strong>Escanear QR</strong> o <strong>+ Añadir equipo</strong> arriba."
+    },
+    "roster.enabled_badge": {
+      "en": "Enabled {on} / {total}",
+      "zh-CN": "已启用 {on} / {total}",
+      "zh-TW": "已啟用 {on} / {total}",
+      "ja": "有効 {on} / {total}",
+      "ko": "사용 중 {on} / {total}",
+      "es": "Activos {on} / {total}"
+    },
+    "roster.host_hint": {
+      "en": "Per-host agent list for \"{dev}\". Defaults to installed agents on this computer.",
+      "zh-CN": "当前为「{dev}」独立 Agent 列表，默认仅显示该电脑已安装的 Agent",
+      "zh-TW": "目前為「{dev}」獨立 Agent 列表，預設僅顯示該電腦已安裝的 Agent",
+      "ja": "「{dev}」専用の Agent リストです。インストール済みの Agent のみ表示されます。",
+      "ko": "'{dev}' 전용 Agent 목록입니다. 설치된 Agent가 기본 표시됩니다.",
+      "es": "Lista de agentes para \"{dev}\". Muestra por defecto los instalados en este equipo."
+    },
+    "roster.default_hint": {
+      "en": "Automatically detects installed agents per computer; toggle any to customize.",
+      "zh-CN": "按当前连接的电脑自动区分本机已安装的 Agent，也可单独勾选调整",
+      "zh-TW": "依目前連線的電腦自動區分本機已安裝的 Agent，也可單獨勾選調整",
+      "ja": "接続中のPCごとにインストール済み Agent を自動検出します。",
+      "ko": "연결된 컴퓨터별로 설치된 Agent를 자동 감지하며 개별 설정할 수 있습니다.",
+      "es": "Detecta agentes instalados por equipo; activa o desactiva según prefieras."
+    },
+    "roster.installed_quota": {
+      "en": "Installed · Quota",
+      "zh-CN": "已安装 · 含额度",
+      "zh-TW": "已安裝 · 含額度",
+      "ja": "導入済 · クォータ対応",
+      "ko": "설치됨 · 할당량 지원",
+      "es": "Instalado · Cuota"
+    },
+    "roster.installed": {
+      "en": "Installed",
+      "zh-CN": "本机已安装",
+      "zh-TW": "本機已安裝",
+      "ja": "インストール済",
+      "ko": "설치됨",
+      "es": "Instalado"
+    },
+    "roster.not_installed": {
+      "en": "Not installed · {vendor}",
+      "zh-CN": "未安装 · {vendor}",
+      "zh-TW": "未安裝 · {vendor}",
+      "ja": "未導入 · {vendor}",
+      "ko": "미설치 · {vendor}",
+      "es": "No instalado · {vendor}"
+    },
+    "roster.keep_one": {
+      "en": "Keep at least 1 agent enabled",
+      "zh-CN": "至少保留 1 个启用中的 Agent",
+      "zh-TW": "至少保留 1 個啟用中的 Agent",
+      "ja": "少なくとも1つの Agent を有効にしてください",
+      "ko": "최소 1개의 Agent를 유지해야 합니다",
+      "es": "Mantén al menos 1 agente activo"
+    },
+    "skin.taste.title": {
+      "en": "Taste · Dial & Pill",
+      "zh-CN": "Taste · 环形仪表胶囊",
+      "zh-TW": "Taste · 環形儀表膠囊",
+      "ja": "Taste · ダイヤル＆ピル",
+      "ko": "Taste · 원형 게이지 캡슐",
+      "es": "Taste · Dial y cápsula"
+    },
+    "skin.taste.desc": {
+      "en": "Default · 270° radial gauges & pills",
+      "zh-CN": "Default · 270° 弧度表盘与胶囊",
+      "zh-TW": "Default · 270° 弧度錶盤與膠囊",
+      "ja": "Default · 270° ゲージ＆カプセル",
+      "ko": "Default · 270° 원형 게이지",
+      "es": "Predeterminado · Diales 270°"
+    },
+    "skin.pager.title": {
+      "en": "AgentPager · Pixel Matrix",
+      "zh-CN": "AgentPager · 像素终端矩阵",
+      "zh-TW": "AgentPager · 像素終端矩陣",
+      "ja": "AgentPager · ピクセル端末",
+      "ko": "AgentPager · 픽셀 매트릭스",
+      "es": "AgentPager · Matriz Píxel"
+    },
+    "skin.pager.desc": {
+      "en": "OLED 8-bit · Pixel grid & pager HUD",
+      "zh-CN": "OLED 8-bit · 像素核与寻呼终端",
+      "zh-TW": "OLED 8-bit · 像素核與呼叫終端",
+      "ja": "OLED 8-bit · レトロドット端末",
+      "ko": "OLED 8-bit · 픽셀 호출기 UI",
+      "es": "OLED 8-bit · Terminal retro"
+    },
+    "skin.impeccable.title": {
+      "en": "Impeccable · Editorial Serif",
+      "zh-CN": "Impeccable · 暖纸杂志衬线",
+      "zh-TW": "Impeccable · 暖紙雜誌襯線",
+      "ja": "Impeccable · 暖紙セリフ",
+      "ko": "Impeccable · 매거진 세리프",
+      "es": "Impeccable · Editorial Serif"
+    },
+    "skin.impeccable.desc": {
+      "en": "Serif 1.35pt · Warm paper & terracotta",
+      "zh-CN": "Serif 1.35pt · 暖纸与赤陶细线",
+      "zh-TW": "Serif 1.35pt · 暖紙與赤陶細線",
+      "ja": "Serif 1.35pt · 暖色ペーパー調",
+      "ko": "Serif 1.35pt · 따뜻한 종이 질감",
+      "es": "Serif 1.35pt · Papel cálido"
+    },
+    "skin.apex.title": {
+      "en": "Apex · Racing Telemetry",
+      "zh-CN": "Apex · 竞速遥测",
+      "zh-TW": "Apex · 競速遙測",
+      "ja": "Apex · レーシング計器",
+      "ko": "Apex · 레이싱 텔레메트리",
+      "es": "Apex · Telemetría Racing"
+    },
+    "skin.apex.desc": {
+      "en": "RPM 20-seg · Condensed track telemetry",
+      "zh-CN": "RPM 20 格 · 瘦长体与赛道遥测",
+      "zh-TW": "RPM 20 格 · 瘦長體與賽道遙測",
+      "ja": "RPM 20目盛 · サーキット計器",
+      "ko": "RPM 20칸 · 레이싱 계기판",
+      "es": "RPM 20 seg · Telemetría de pista"
+    },
+    "icon.cerulean.name": {
+      "en": "Cerulean Sky",
+      "zh-CN": "晴空蔚蓝",
+      "zh-TW": "晴空蔚藍",
+      "ja": "セルリアン",
+      "ko": "세룰리안 블루",
+      "es": "Azul Cerúleo"
+    },
+    "icon.cerulean.tag": {
+      "en": "Default",
+      "zh-CN": "默认主标",
+      "zh-TW": "預設主標",
+      "ja": "デフォルト",
+      "ko": "기본 아이콘",
+      "es": "Predeterminado"
+    },
+    "icon.blackgold.name": {
+      "en": "Black Gold",
+      "zh-CN": "黑金典藏",
+      "zh-TW": "黑金典藏",
+      "ja": "ブラックゴールド",
+      "ko": "블랙 골드",
+      "es": "Negro y Oro"
+    },
+    "icon.blackgold.tag": {
+      "en": "Prestige",
+      "zh-CN": "尊享黑金",
+      "zh-TW": "尊享黑金",
+      "ja": "プレミアム",
+      "ko": "프리미엄",
+      "es": "Edición Oro"
+    },
+    "icon.pixel.name": {
+      "en": "Pixel Matrix",
+      "zh-CN": "像素矩阵",
+      "zh-TW": "像素矩陣",
+      "ja": "ピクセル",
+      "ko": "픽셀 매트릭스",
+      "es": "Matriz Píxel"
+    },
+    "icon.pixel.tag": {
+      "en": "Retro Dot",
+      "zh-CN": "硬核点阵",
+      "zh-TW": "硬核點陣",
+      "ja": "ドット絵",
+      "ko": "레트로 도트",
+      "es": "Retro 8-bit"
+    },
+    "settings.auto_send_sub": {
+      "en": "When off, voice text fills the input box for editing before sending",
+      "zh-CN": "关闭时语音只回填到手机输入框供编辑，确认后点飞机键发送",
+      "zh-TW": "關閉時語音只回填到手機輸入框供編輯，確認後點飛機鍵傳送",
+      "ja": "オフの場合、音声認識結果を入力欄に反映してから手動送信します",
+      "ko": "끄면 음성 인식 텍스트를 입력창에 채워 편집 후 전송합니다",
+      "es": "Si se desactiva, el texto dictado pasa al cuadro para editar antes de enviar"
+    },
+    "settings.ghost_prompt_sub": {
+      "en": "Shows suggested reply in empty composer; tap ⇥ or swipe right to fill",
+      "zh-CN": "空输入框内显示当前会话建议回复，点右上角「⇥」或右滑输入框即可一键填入",
+      "zh-TW": "空輸入框內顯示目前工作階段建議回覆，點右上角「⇥」或右滑輸入框即可一鍵填入",
+      "ja": "空の入力欄に返信候補を表示。右上の「⇥」または右スワイプで入力",
+      "ko": "빈 입력창에 추천 답변을 표시합니다. 우측 상단 '⇥' 또는 오른쪽 스와이프로 입력",
+      "es": "Muestra sugerencias en el cuadro vacío; toca ⇥ o desliza a la derecha"
+    },
+    "settings.group_project_sub": {
+      "en": "On by default: groups by project and auto-expands top groups; off for flat list",
+      "zh-CN": "默认开启：按项目分组并自动展开首屏会话（支持展开全部）；关闭后恢复平铺列表",
+      "zh-TW": "預設開啟：依專案分組並自動展開首屏工作階段（支援展開全部）；關閉後恢復平鋪列表",
+      "ja": "デフォルト有効：プロジェクト別にグループ化。オフでフラット一覧に戻ります",
+      "ko": "기본 켜짐: 프로젝트별로 그룹화하여 표시합니다. 끄면 일반 목록으로 표시됩니다",
+      "es": "Activado por defecto: agrupa por proyecto; desactívalo para lista plana"
+    },
+    "settings.keep_awake_sub": {
+      "en": "Controls screen sleep while VoPort AI is in foreground (Desk Mode always stays awake)",
+      "zh-CN": "控制在前台使用 VoPort AI 时的屏幕息屏方式（全屏沉浸看板始终保持常亮）",
+      "zh-TW": "控制在前景使用 VoPort AI 時的螢幕休眠方式（全螢幕沉浸看板始終保持常亮）",
+      "ja": "VoPort AI 表示中の画面スリープを制御します（デスクモードは常時点灯）",
+      "ko": "앱 사용 중 화면 꺼짐 방식을 설정합니다 (몰입 보드는 항상 켜짐 유지)",
+      "es": "Controla el apagado de pantalla en primer plano (el modo inmersivo siempre queda activo)"
+    },
+    "settings.reply_turns_sub": {
+      "en": "Default conversation turns loaded in Full Reply (scroll up to load +3 more)",
+      "zh-CN": "查看会话完整回复时默认拉取的对话轮数（划到顶部自动继续加载 +3 轮）",
+      "zh-TW": "檢視工作階段完整回覆時預設載入的對話輪數（滑到頂部自動繼續載入 +3 輪）",
+      "ja": "全文表示で最初に読み込む往復数（上スクロールで +3 往復追加）",
+      "ko": "전체 답변 보기 시 기본 불러올 대화 수 (위로 스크롤 시 +3턴 자동 로드)",
+      "es": "Turnos iniciales en Respuesta completa (desliza arriba para cargar +3)"
+    },
+    "settings.haptics_sub": {
+      "en": "Control vibration feedback for taps, toggles, and alerts",
+      "zh-CN": "控制点击按钮、开关与提醒时的震动反馈",
+      "zh-TW": "控制點擊按鈕、開關與提醒時的震動回饋",
+      "ja": "ボタン操作や通知時のバイブレーションを設定します",
+      "ko": "버튼 클릭, 토글 및 알림의 진동 피드백을 제어합니다",
+      "es": "Controla la vibración en toques, interruptores y alertas"
+    },
+    "settings.haptics_toggle_sub": {
+      "en": "When off, all button clicks, switches, and alerts stay silent",
+      "zh-CN": "关闭后所有按钮点击、切换与待响应提醒均不再震动",
+      "zh-TW": "關閉後所有按鈕點擊、切換與待回應提醒均不再震動",
+      "ja": "オフにするとすべての操作と通知のバイブレーションを停止します",
+      "ko": "끄면 모든 버튼 조작 및 알림 진동이 비활성화됩니다",
+      "es": "Si se desactiva, no habrá vibración en botones ni alertas"
+    },
+    "settings.notify_sub": {
+      "en": "Push task start & finish alerts to system tray; each channel can be toggled in OS settings",
+      "zh-CN": "任务开始、任务结束分别推送到手机通知栏；两类通知在系统设置里也能单独关闭",
+      "zh-TW": "任務開始、任務結束分別推播到手機通知列；兩類通知在系統設定裡也能單獨關閉",
+      "ja": "タスク開始・完了を通知バーへ送信。OS設定で個別にオフにもできます",
+      "ko": "작업 시작/완료 시 알림을 보냅니다. 시스템 설정에서 각각 끌 수 있습니다",
+      "es": "Envía alertas de inicio y fin; cada canal se puede ajustar en ajustes del sistema"
+    },
+    "settings.badge_sub": {
+      "en": "Show unread red dot on the VoPort home-screen icon when replies finish",
+      "zh-CN": "有已完成但未点开阅读的回复时，在手机桌面 VoPort 图标上显示角标红点",
+      "zh-TW": "有已完成但未點開閱讀的回覆時，在手機桌面 VoPort 圖示上顯示角標紅點",
+      "ja": "未読の完了返信があるとき、ホーム画面の VoPort アイコンにバッジを表示",
+      "ko": "읽지 않은 완료 답변이 있으면 홈 화면 VoPort 아이콘에 배지를 표시합니다",
+      "es": "Muestra un punto rojo en el icono de VoPort cuando haya respuestas sin leer"
+    },
+    "settings.notify_checking": {
+      "en": "Checking notification permission…",
+      "zh-CN": "正在检查通知权限…",
+      "zh-TW": "正在檢查通知權限…",
+      "ja": "通知権限を確認中…",
+      "ko": "알림 권한 확인 중…",
+      "es": "Comprobando permiso de notificaciones…"
+    },
+    "settings.notify_browser": {
+      "en": "Browser preview — push notifications work on Android app only",
+      "zh-CN": "当前为浏览器预览，通知仅在 Android 客户端生效",
+      "zh-TW": "目前為瀏覽器預覽，通知僅在 Android 用戶端生效",
+      "ja": "ブラウザプレビュー中（通知は Android アプリでのみ有効）",
+      "ko": "브라우저 미리보기 중 (알림은 Android 앱에서만 동작)",
+      "es": "Vista web — las notificaciones solo funcionan en la app Android"
+    },
+    "settings.notify_granted": {
+      "en": "Notifications enabled · Customize channels in System Settings",
+      "zh-CN": "通知权限已开启 · 可在系统设置中分别关闭两类通知",
+      "zh-TW": "通知權限已開啟 · 可在系統設定中分別關閉兩類通知",
+      "ja": "通知は有効です · OS設定でチャンネルごとに管理できます",
+      "ko": "알림 권한 허용됨 · 시스템 설정에서 채널별 관리 가능",
+      "es": "Notificaciones activas · Ajusta canales en Ajustes del sistema"
+    },
+    "settings.notify_denied": {
+      "en": "Notifications disabled — tap System Settings to enable",
+      "zh-CN": "通知权限未开启，点击右侧按钮授权",
+      "zh-TW": "通知權限未開啟，點擊右側按鈕授權",
+      "ja": "通知が無効です。右のボタンから許可してください",
+      "ko": "알림 권한이 꺼져 있습니다. 오른쪽 버튼으로 허용하세요",
+      "es": "Notificaciones desactivadas — toca Ajustes del sistema para activarlas"
+    },
+    "settings.sound_sub": {
+      "en": "Play chimes on task start, input needed, done, or stopped (3 packs with preview)",
+      "zh-CN": "任务启动、待响应、完成或中断时自动播报，支持 3 套风格与试听",
+      "zh-TW": "任務啟動、待回應、完成或中斷時自動播報，支援 3 套風格與試聽",
+      "ja": "タスク開始・応答待ち・完了・中断時に効果音を再生（3種類）",
+      "ko": "작업 시작, 대기, 완료, 중단 시 효과음을 재생합니다 (3가지 스타일)",
+      "es": "Sonidos al iniciar, esperar, completar o detener tareas (3 paquetes)"
+    },
+    "settings.sound_toggle_sub": {
+      "en": "Quick mute is also available in Activity & Desk Mode top bar",
+      "zh-CN": "也可在动态页或全屏看板右上角一键静音",
+      "zh-TW": "也可在動態頁或全螢幕看板右上角一鍵靜音",
+      "ja": "アクティビティやデスクモード右上からもワンタップ消音できます",
+      "ko": "활동 페이지나 몰입 보드 우측 상단에서도 빠르게 음소거할 수 있습니다",
+      "es": "También puedes silenciar desde la barra superior de Actividad o Modo escritorio"
+    },
+    "sound.8bit.title": {
+      "en": "8-Bit Pixel Pager",
+      "zh-CN": "8-Bit 像素寻呼",
+      "zh-TW": "8-Bit 像素呼叫",
+      "ja": "8-Bit ピクセルポケットベル",
+      "ko": "8-Bit 픽셀 호출기",
+      "es": "8-Bit Pager Píxel"
+    },
+    "sound.8bit.desc": {
+      "en": "Crisp square + triangle arcade synth chimes",
+      "zh-CN": "清脆方波 + 三角波街机合成音，辨识度拉满",
+      "zh-TW": "清脆方波 + 三角波街機合成音，辨识度拉滿",
+      "ja": "キレのある矩形波＋三角波のアーケードシンセ音",
+      "ko": "선명한 아케이드 신스 사운드",
+      "es": "Sintetizador arcade de ondas cuadradas y triangulares"
+    },
+    "sound.zen.title": {
+      "en": "Zen Glass · Minimal Chimes",
+      "zh-CN": "Zen Glass · 极简禅意玻璃铃",
+      "zh-TW": "Zen Glass · 極簡禪意玻璃鈴",
+      "ja": "Zen Glass · ミニマルガラス鈴",
+      "ko": "Zen Glass · 미니멀 유리종",
+      "es": "Zen Glass · Campanillas minimalistas"
+    },
+    "sound.zen.desc": {
+      "en": "Soft glass marimba chords, ideal for quiet desks & night",
+      "zh-CN": "柔和玻璃马林巴泛音和弦，安静办公与夜间桌面首选",
+      "zh-TW": "柔和玻璃馬林巴泛音和弦，安靜辦公與夜間桌面首選",
+      "ja": "穏やかなガラスマリンバ和音。静かなオフィスや夜間に最適",
+      "ko": "부드러운 유리 마림바 화음, 조용한 사무실과 야간에 최적",
+      "es": "Acordes suaves de marimba de cristal, ideal para oficina o noche"
+    },
+    "sound.cockpit.title": {
+      "en": "Synth Cockpit · Sci-Fi Pulse",
+      "zh-CN": "Synth Cockpit · 科幻驾驶舱脉冲",
+      "zh-TW": "Synth Cockpit · 科幻駕駛艙脈衝",
+      "ja": "Synth Cockpit · SF コックピット",
+      "ko": "Synth Cockpit · SF 콕핏 펄스",
+      "es": "Synth Cockpit · Pulso Sci-Fi"
+    },
+    "sound.cockpit.desc": {
+      "en": "Radar sweep & telemetry lock tones with mechanical crispness",
+      "zh-CN": "清脆三角波雷达扫频与遥测锁定音，机械仪表质感",
+      "zh-TW": "清脆三角波雷達掃頻與遙測鎖定音，機械儀表質感",
+      "ja": "レーダースキャン＆テレメトリロックの計器サウンド",
+      "ko": "레이더 스캔 및 텔레메트리 잠금 사운드",
+      "es": "Barrido de radar y bloqueo de telemetría"
+    },
+    "sound.preview_label": {
+      "en": "Tap to preview cues",
+      "zh-CN": "点击试听各状态音效",
+      "zh-TW": "點擊試聽各狀態音效",
+      "ja": "タップして効果音を試聴",
+      "ko": "탭하여 상태별 효과음 미리듣기",
+      "es": "Toca para probar sonidos"
+    },
+    "sound.cue.start": {
+      "en": "Started",
+      "zh-CN": "运行启动",
+      "zh-TW": "執行啟動",
+      "ja": "開始",
+      "ko": "시작",
+      "es": "Inicio"
+    },
+    "sound.cue.wait": {
+      "en": "Waiting",
+      "zh-CN": "待响应",
+      "zh-TW": "待回應",
+      "ja": "応答待ち",
+      "ko": "대기",
+      "es": "Espera"
+    },
+    "sound.cue.done": {
+      "en": "Completed",
+      "zh-CN": "任务完成",
+      "zh-TW": "任務完成",
+      "ja": "完了",
+      "ko": "완료",
+      "es": "Completado"
+    },
+    "sound.cue.stop": {
+      "en": "Stopped",
+      "zh-CN": "任务中断",
+      "zh-TW": "任務中斷",
+      "ja": "中断",
+      "ko": "중단",
+      "es": "Detenido"
+    },
+    "sound.toast_on": {
+      "en": "Status sounds: On",
+      "zh-CN": "任务状态提示音：已开启",
+      "zh-TW": "任務狀態提示音：已開啟",
+      "ja": "ステータス効果音：オン",
+      "ko": "상태 효과음: 켜짐",
+      "es": "Sonidos de estado: Activados"
+    },
+    "sound.toast_off": {
+      "en": "Status sounds: Muted",
+      "zh-CN": "任务状态提示音：已静音",
+      "zh-TW": "任務狀態提示音：已靜音",
+      "ja": "ステータス効果音：ミュート",
+      "ko": "상태 효과음: 음소거",
+      "es": "Sonidos de estado: Silenciados"
+    },
+    "settings.refresh_sub": {
+      "en": "Controls background polling interval for Quotas",
+      "zh-CN": "控制额度总览的后台自动轮询间隔",
+      "zh-TW": "控制額度總覽的背景自動輪詢間隔",
+      "ja": "クォータ自動更新の間隔を設定します",
+      "ko": "할당량 백그라운드 자동 갱신 간격을 설정합니다",
+      "es": "Intervalo de actualización automática de cuotas"
+    },
+    "quota.extra_credits": {
+      "en": "Extra Credits",
+      "zh-CN": "额外 Credits 余额",
+      "zh-TW": "額外 Credits 餘額",
+      "ja": "追加 Credits 残高",
+      "ko": "추가 Credits 잔액",
+      "es": "Créditos extra"
+    },
+    "quota.unlimited": {
+      "en": "Unlimited",
+      "zh-CN": "无上限",
+      "zh-TW": "無上限",
+      "ja": "無制限",
+      "ko": "무제한",
+      "es": "Ilimitado"
+    },
+    "quota.credits_unit": {
+      "en": "credits",
+      "zh-CN": "积分",
+      "zh-TW": "積分",
+      "ja": "クレジット",
+      "ko": "크레딧",
+      "es": "créditos"
+    },
+    "quota.cached": {
+      "en": "Cached",
+      "zh-CN": "缓存",
+      "zh-TW": "快取",
+      "ja": "キャッシュ",
+      "ko": "캐시됨",
+      "es": "En caché"
+    },
+    "quota.local_ready": {
+      "en": "Ready",
+      "zh-CN": "本机已就绪",
+      "zh-TW": "本機已就緒",
+      "ja": "準備完了",
+      "ko": "준비됨",
+      "es": "Listo"
+    },
+    "quota.tap_to_input": {
+      "en": "Tap to input",
+      "zh-CN": "点击输入",
+      "zh-TW": "點擊輸入",
+      "ja": "タップして入力",
+      "ko": "탭하여 입력",
+      "es": "Toca para escribir"
+    },
+    "quota.groups_n": {
+      "en": "{n} groups",
+      "zh-CN": "{n} 组",
+      "zh-TW": "{n} 組",
+      "ja": "{n} グループ",
+      "ko": "{n}개 그룹",
+      "es": "{n} grupos"
+    },
+    "quota.not_synced": {
+      "en": "Not synced",
+      "zh-CN": "未同步",
+      "zh-TW": "未同步",
+      "ja": "未同期",
+      "ko": "동기화 안 됨",
+      "es": "Sin sincronizar"
+    },
+    "quota.wait_weekly_reset": {
+      "en": "Awaiting weekly reset",
+      "zh-CN": "待周额度重置",
+      "zh-TW": "待週額度重設",
+      "ja": "週間リセット待ち",
+      "ko": "주간 초기화 대기",
+      "es": "Esperando reinicio semanal"
+    },
+    "quota.paused": {
+      "en": "Paused",
+      "zh-CN": "已暂停",
+      "zh-TW": "已暫停",
+      "ja": "一時停止",
+      "ko": "일시정지",
+      "es": "En pausa"
+    },
+    "quota.full_no_wait": {
+      "en": "Full · Ready to use",
+      "zh-CN": "已满额，无需等待重置",
+      "zh-TW": "已滿額，無需等待重設",
+      "ja": "フル残量 · リセット待ちなし",
+      "ko": "가득 참 · 대기 불필요",
+      "es": "Completo · Listo para usar"
+    },
+    "quota.reset_in": {
+      "en": "Reset {val}",
+      "zh-CN": "重置 {val}",
+      "zh-TW": "重設 {val}",
+      "ja": "リセット {val}",
+      "ko": "초기화 {val}",
+      "es": "Reinicio {val}"
+    },
+    "quota.extra_shortcut": {
+      "en": "AGENTS ({n}) · SHORTCUTS",
+      "zh-CN": "AGENTS ({n}) · 快捷入口",
+      "zh-TW": "AGENTS ({n}) · 快捷入口",
+      "ja": "AGENTS ({n}) · ショートカット",
+      "ko": "AGENTS ({n}) · 바로가기",
+      "es": "AGENTS ({n}) · ACCESOS"
+    },
+    "quota.remaining_pct": {
+      "en": "{pct}% left",
+      "zh-CN": "{pct}% 剩余",
+      "zh-TW": "{pct}% 剩餘",
+      "ja": "残り {pct}%",
+      "ko": "{pct}% 남음",
+      "es": "{pct}% restante"
+    },
+    "activity.all_devices": {
+      "en": "All devices ({online}/{total} online)",
+      "zh-CN": "全部设备（{online}/{total} 在线）",
+      "zh-TW": "全部裝置（{online}/{total} 線上）",
+      "ja": "全デバイス（{online}/{total} オンライン）",
+      "ko": "모든 기기 ({online}/{total} 온라인)",
+      "es": "Todos los equipos ({online}/{total} en línea)"
+    },
+    "activity.all_devices_chip": {
+      "en": "All devices ({n})",
+      "zh-CN": "全部设备 ({n})",
+      "zh-TW": "全部裝置 ({n})",
+      "ja": "全デバイス ({n})",
+      "ko": "모든 기기 ({n})",
+      "es": "Todos ({n})"
+    },
+    "activity.all_agents_chip": {
+      "en": "All Agents ({n})",
+      "zh-CN": "全部 Agent ({n})",
+      "zh-TW": "全部 Agent ({n})",
+      "ja": "全 Agent ({n})",
+      "ko": "모든 Agent ({n})",
+      "es": "Todos los agentes ({n})"
+    },
+    "activity.summary_line": {
+      "en": "{host} · {n} recent sessions",
+      "zh-CN": "{host} · 共 {n} 条近期会话",
+      "zh-TW": "{host} · 共 {n} 則近期工作階段",
+      "ja": "{host} · 最近のセッション {n} 件",
+      "ko": "{host} · 최근 세션 {n}개",
+      "es": "{host} · {n} sesiones recientes"
+    },
+    "activity.waiting_host": {
+      "en": "Waiting for host connection…",
+      "zh-CN": "正在等待主机连接…",
+      "zh-TW": "正在等待主機連線…",
+      "ja": "ホスト接続を待機中…",
+      "ko": "호스트 연결 대기 중…",
+      "es": "Esperando conexión del equipo…"
+    },
+    "activity.updated_at": {
+      "en": "Updated {time}",
+      "zh-CN": "更新于 {time}",
+      "zh-TW": "更新於 {time}",
+      "ja": "更新 {time}",
+      "ko": "{time} 업데이트",
+      "es": "Act. {time}"
+    },
+    "activity.empty_offline": {
+      "en": "Not connected yet. Live sessions from all online computers will appear here automatically.",
+      "zh-CN": "暂未连接到主机，连接后将自动聚合所有在线电脑上全部 Agent 的活跃动态。",
+      "zh-TW": "暫未連線到主機，連線後將自動彙整所有線上電腦上全部 Agent 的活躍動態。",
+      "ja": "未接続です。接続すると全オンラインPCの Agent 状況がここに集約されます。",
+      "ko": "아직 연결되지 않았습니다. 연결되면 온라인 컴퓨터의 모든 Agent 활동이 표시됩니다.",
+      "es": "Sin conexión. Las sesiones activas de tus equipos conectados aparecerán aquí."
+    },
+    "activity.empty_48h": {
+      "en": "No matching sessions in the last 48 hours.",
+      "zh-CN": "最近 48 小时内暂无符合条件的会话记录。",
+      "zh-TW": "最近 48 小時內暫無符合條件的工作階段記錄。",
+      "ja": "直近48時間に該当するセッションはありません。",
+      "ko": "최근 48시간 내 조건에 맞는 세션이 없습니다.",
+      "es": "Sin sesiones en las últimas 48 horas."
+    },
+    "desk.host_offline": {
+      "en": "HOST OFFLINE · Reconnecting",
+      "zh-CN": "HOST OFFLINE · 正在重连",
+      "zh-TW": "HOST OFFLINE · 正在重新連線",
+      "ja": "HOST OFFLINE · 再接続中",
+      "ko": "HOST OFFLINE · 재연결 중",
+      "es": "HOST OFFLINE · Reconectando"
+    },
+    "desk.all_idle": {
+      "en": "All agents idle and standing by",
+      "zh-CN": "全部 Agent 空闲待命中",
+      "zh-TW": "全部 Agent 閒置待命中",
+      "ja": "すべての Agent が待機中",
+      "ko": "모든 Agent 대기 중",
+      "es": "Todos los agentes en espera"
+    },
+    "desk.you_prefix": {
+      "en": "You: ",
+      "zh-CN": "你：",
+      "zh-TW": "你：",
+      "ja": "あなた: ",
+      "ko": "나: ",
+      "es": "Tú: "
+    },
+    "history.heading": {
+      "en": "{agent} History ({n}/{limit})",
+      "zh-CN": "{agent} 历史记录（{n}/{limit}）",
+      "zh-TW": "{agent} 歷史記錄（{n}/{limit}）",
+      "ja": "{agent} 履歴（{n}/{limit}）",
+      "ko": "{agent} 기록 ({n}/{limit})",
+      "es": "Historial {agent} ({n}/{limit})"
+    },
+    "history.empty": {
+      "en": "Type or hold mic to send to {agent}. Keeps the latest {limit} items; tap any item to reuse.",
+      "zh-CN": "用键盘或按住说话识别后点飞机键直接发送到 {agent}；最多保留最近 {limit} 条记录，点击任意历史可回填编辑。",
+      "zh-TW": "用鍵盤或按住說話辨識後點飛機鍵直接傳送到 {agent}；最多保留最近 {limit} 則記錄，點擊任意歷史可回填編輯。",
+      "ja": "入力または音声で {agent} に送信。最新 {limit} 件を保存し、タップで再入力できます。",
+      "ko": "키보드나 음성으로 {agent}에 전송하세요. 최근 {limit}개를 보관하며 탭하여 재사용할 수 있습니다.",
+      "es": "Escribe o dicta para enviar a {agent}. Guarda los últimos {limit}; toca cualquiera para reutilizar."
+    },
+    "rename.default_host": {
+      "en": "Default hostname: {name}",
+      "zh-CN": "默认电脑名：{name}",
+      "zh-TW": "預設電腦名：{name}",
+      "ja": "デフォルト名：{name}",
+      "ko": "기본 이름: {name}",
+      "es": "Nombre original: {name}"
+    },
+    "reader.load_more": {
+      "en": "↑ Pull down to load 3 earlier turns (or tap)",
+      "zh-CN": "↑ 下拉到顶部自动加载更早 3 轮（点击也可立即加载）",
+      "zh-TW": "↑ 下拉到頂部自動載入更早 3 輪（點擊也可立即載入）",
+      "ja": "↑ 上へ引いてさらに3往復読み込む（タップも可）",
+      "ko": "↑ 위로 당겨 이전 3턴 불러오기 (탭 가능)",
+      "es": "↑ Desliza o toca para cargar 3 turnos anteriores"
+    },
+    "reader.all_loaded": {
+      "en": "— All recent turns loaded —",
+      "zh-CN": "— 已加载全部近期对话 —",
+      "zh-TW": "— 已載入全部近期對話 —",
+      "ja": "— 最近の会話はすべて読み込み済み —",
+      "ko": "— 최근 대화를 모두 불러왔습니다 —",
+      "es": "— Todos los turnos cargados —"
+    },
+    "reader.loading_body": {
+      "en": "Loading full reply from computer…",
+      "zh-CN": "正在从电脑读取完整回复…",
+      "zh-TW": "正在從電腦讀取完整回覆…",
+      "ja": "PCから全文を読み込み中…",
+      "ko": "컴퓨터에서 전체 답변을 불러오는 중…",
+      "es": "Cargando respuesta completa…"
+    },
+    "reader.loaded_sub": {
+      "en": "{prefix}{agent} · {n} turns loaded",
+      "zh-CN": "{prefix}{agent} · 已加载最近 {n} 轮",
+      "zh-TW": "{prefix}{agent} · 已載入最近 {n} 輪",
+      "ja": "{prefix}{agent} · 最新 {n} 往復を読み込み済み",
+      "ko": "{prefix}{agent} · 최근 {n}턴 불러옴",
+      "es": "{prefix}{agent} · {n} turnos cargados"
+    },
+    "reader.loading_sub": {
+      "en": "{prefix}{agent} · Loading latest {n} turns…",
+      "zh-CN": "{prefix}{agent} · 正在加载最近 {n} 轮…",
+      "zh-TW": "{prefix}{agent} · 正在載入最近 {n} 輪…",
+      "ja": "{prefix}{agent} · 最新 {n} 往復を読み込み中…",
+      "ko": "{prefix}{agent} · 최근 {n}턴 불러오는 중…",
+      "es": "{prefix}{agent} · Cargando últimos {n} turnos…"
+    },
+    "reader.empty": {
+      "en": "No full reply content available for this session",
+      "zh-CN": "该会话暂无可显示的完整回复内容",
+      "zh-TW": "該工作階段暫無可顯示的完整回覆內容",
+      "ja": "このセッションには表示可能な全文がありません",
+      "ko": "표시할 전체 답변 내용이 없습니다",
+      "es": "No hay contenido de respuesta disponible"
+    },
+    "reader.copied": {
+      "en": "Full AI reply copied",
+      "zh-CN": "已复制 AI 完整回复",
+      "zh-TW": "已複製 AI 完整回覆",
+      "ja": "AIの全文返信をコピーしました",
+      "ko": "AI 전체 답변이 복사되었습니다",
+      "es": "Respuesta completa copiada"
+    },
+    "model.heading": {
+      "en": "Switch {agent} Model",
+      "zh-CN": "切换 {agent} 模型",
+      "zh-TW": "切換 {agent} 模型",
+      "ja": "{agent} のモデル切替",
+      "ko": "{agent} 모델 전환",
+      "es": "Cambiar modelo de {agent}"
+    },
+    "model.current": {
+      "en": "{agent} · Current: {model}",
+      "zh-CN": "{agent} · 当前：{model}",
+      "zh-TW": "{agent} · 目前：{model}",
+      "ja": "{agent} · 現在：{model}",
+      "ko": "{agent} · 현재: {model}",
+      "es": "{agent} · Actual: {model}"
+    },
+    "model.pick_hint": {
+      "en": "{agent} · Tap a model to switch",
+      "zh-CN": "{agent} · 点击模型立即切换",
+      "zh-TW": "{agent} · 點擊模型立即切換",
+      "ja": "{agent} · タップしてモデルを切替",
+      "ko": "{agent} · 모델을 탭하여 전환",
+      "es": "{agent} · Toca un modelo para cambiar"
+    },
+    "model.loading": {
+      "en": "Loading {agent} models from desktop…",
+      "zh-CN": "正在从桌面端读取 {agent} 模型列表…",
+      "zh-TW": "正在從桌面端讀取 {agent} 模型列表…",
+      "ja": "デスクトップから {agent} のモデル一覧を取得中…",
+      "ko": "데스크톱에서 {agent} 모델 목록을 불러오는 중…",
+      "es": "Cargando modelos de {agent}…"
+    },
+    "model.empty": {
+      "en": "No models found. Make sure {agent} window is open and tap Refresh.",
+      "zh-CN": "未在桌面端读取到可选模型，请确认 {agent} 窗口已打开后点右上角「刷新」",
+      "zh-TW": "未在桌面端讀取到可選模型，請確認 {agent} 視窗已開啟後點右上角「重新整理」",
+      "ja": "モデルが見つかりません。{agent} のウィンドウを開いて「更新」をタップしてください。",
+      "ko": "모델을 찾지 못했습니다. {agent} 창을 연 뒤 새로고침을 누르세요.",
+      "es": "No se encontraron modelos. Abre {agent} y toca Actualizar."
+    },
+    "stop.sub": {
+      "en": "This will immediately interrupt the current turn",
+      "zh-CN": "将立即中断本轮思考与执行操作",
+      "zh-TW": "將立即中斷本輪思考與執行操作",
+      "ja": "現在の思考と実行を直ちに中断します",
+      "ko": "현재 진행 중인 작업을 즉시 중단합니다",
+      "es": "Esto interrumpirá el turno actual de inmediato"
+    },
+    "asr.ready": {
+      "en": "SenseVoice Ready",
+      "zh-CN": "SenseVoice 就绪",
+      "zh-TW": "SenseVoice 就緒",
+      "ja": "SenseVoice 準備完了",
+      "ko": "SenseVoice 준비됨",
+      "es": "SenseVoice listo"
+    },
+    "asr.not_downloaded": {
+      "en": "Voice model not downloaded (download in desktop app)",
+      "zh-CN": "未下载语音模型（请在电脑端窗口一键下载）",
+      "zh-TW": "未下載語音模型（請在電腦端視窗一鍵下載）",
+      "ja": "音声モデル未ダウンロード（PCアプリから取得可能）",
+      "ko": "음성 모델 미설치 (PC 앱에서 다운로드)",
+      "es": "Modelo de voz no descargado (descárgalo en el equipo)"
+    },
+    "asr.warming": {
+      "en": "Loading voice model…",
+      "zh-CN": "模型预热中…",
+      "zh-TW": "模型預熱中…",
+      "ja": "モデル読み込み中…",
+      "ko": "모델 준비 중…",
+      "es": "Cargando modelo de voz…"
+    },
+    "net.wifi_lan": {
+      "en": "Wi-Fi LAN",
+      "zh-CN": "Wi-Fi 局域网",
+      "zh-TW": "Wi-Fi 區網",
+      "ja": "Wi-Fi LAN",
+      "ko": "Wi-Fi LAN",
+      "es": "Wi-Fi LAN"
+    },
+    "net.usb_direct": {
+      "en": "USB Direct",
+      "zh-CN": "USB 直连",
+      "zh-TW": "USB 直連",
+      "ja": "USB 直結",
+      "ko": "USB 직결",
+      "es": "USB directo"
+    },
+    "net.this_pc": {
+      "en": "This computer",
+      "zh-CN": "当前电脑",
+      "zh-TW": "目前電腦",
+      "ja": "このPC",
+      "ko": "현재 컴퓨터",
+      "es": "Este equipo"
+    },
+    "net.offline_banner_title": {
+      "en": "Not connected to device server",
+      "zh-CN": "未连接到设备服务端",
+      "zh-TW": "未連線到裝置服務端",
+      "ja": "サーバー未接続",
+      "ko": "장치 서버 미연결",
+      "es": "Sin conexión al servidor"
+    },
+    "net.offline_banner_sub": {
+      "en": "Make sure VoPort Server is running on your computer, or tap top-right to Scan QR.",
+      "zh-CN": "请确认目标电脑已启动 VoPort 设备服务端，或点击右上角下拉「扫码配对」添加电脑。",
+      "zh-TW": "請確認目標電腦已啟動 VoPort 裝置服務端，或點擊右上角下拉「掃碼配對」新增電腦。",
+      "ja": "PC側で VoPort サーバーが起動しているか確認するか、右上からQRスキャンしてください。",
+      "ko": "컴퓨터에서 VoPort 서버가 실행 중인지 확인하거나 우측 상단에서 QR 스캔하세요.",
+      "es": "Comprueba que VoPort Server esté activo en tu equipo o escanea el QR arriba."
+    },
+    "net.host_offline_sub": {
+      "en": "Make sure VoPort Server is running on this computer, or switch hosts in the top-right menu.",
+      "zh-CN": "请确认该设备服务端已启动，或点击右上角设备名手动切换其他电脑。",
+      "zh-TW": "請確認該裝置服務端已啟動，或點擊右上角裝置名手動切換其他電腦。",
+      "ja": "このPCでサーバーが起動しているか確認するか、右上から別のPCへ切り替えてください。",
+      "ko": "서버 실행 상태를 확인하거나 우측 상단에서 다른 컴퓨터로 전환하세요.",
+      "es": "Comprueba el servidor en este equipo o cambia de equipo arriba."
+    },
+    "skin.host_bound_hint": {
+      "en": "Dedicated skin for \"{dev}\"; switches automatically when changing hosts",
+      "zh-CN": "当前为「{dev}」专属皮肤，切换电脑时自动切换界面风格",
+      "zh-TW": "目前為「{dev}」專屬外觀，切換電腦時自動切換介面風格",
+      "ja": "「{dev}」専用のスキンです。PC切替時に自動反映されます",
+      "ko": "'{dev}' 전용 스킨입니다. 컴퓨터 전환 시 자동 적용됩니다",
+      "es": "Tema exclusivo para \"{dev}\"; cambia automáticamente al cambiar de equipo"
+    },
+    "skin.theme_host_label": {
+      "en": "Theme ({dev})",
+      "zh-CN": "明暗模式（{dev} 专属）",
+      "zh-TW": "明暗模式（{dev} 專屬）",
+      "ja": "テーマ（{dev} 専用）",
+      "ko": "테마 ({dev} 전용)",
+      "es": "Tema ({dev})"
+    },
+    "new_sess.heading": {
+      "en": "{agent} · New Session",
+      "zh-CN": "{agent} · 新开会话",
+      "zh-TW": "{agent} · 新開工作階段",
+      "ja": "{agent} · 新規セッション",
+      "ko": "{agent} · 새 세션",
+      "es": "{agent} · Nueva sesión"
+    },
+    "new_sess.sub": {
+      "en": "Choose a project for this new session, or start a general chat",
+      "zh-CN": "请选择新会话归属的项目，或直接创建未归类对话",
+      "zh-TW": "請選擇新工作階段歸屬的專案，或直接建立未分類對話",
+      "ja": "プロジェクトを選択するか、未分類の会話を作成してください",
+      "ko": "새 세션의 프로젝트를 선택하거나 일반 대화를 시작하세요",
+      "es": "Elige un proyecto o inicia una conversación general"
+    },
+    "new_sess.general_title": {
+      "en": "General (New Chat)",
+      "zh-CN": "未归类对话（通用新会话）",
+      "zh-TW": "未分類對話（通用新工作階段）",
+      "ja": "一般（新規チャット）",
+      "ko": "일반 (새 대화)",
+      "es": "General (Nueva conversación)"
+    },
+    "new_sess.general_sub": {
+      "en": "Start a new {agent} chat without binding a project",
+      "zh-CN": "不绑定特定项目，直接在 {agent} 新开对话",
+      "zh-TW": "不綁定特定專案，直接在 {agent} 新開對話",
+      "ja": "プロジェクトを紐付けず {agent} で新規開始",
+      "ko": "프로젝트를 지정하지 않고 {agent}에서 바로 시작",
+      "es": "Inicia un nuevo chat de {agent} sin proyecto"
+    },
+    "new_sess.history_count": {
+      "en": "{n} sessions",
+      "zh-CN": "{n} 条历史会话",
+      "zh-TW": "{n} 則歷史工作階段",
+      "ja": "{n} 件の履歴",
+      "ko": "세션 {n}개",
+      "es": "{n} sesiones"
+    },
+    "mode.goal.name": {
+      "en": "Goal Mode",
+      "zh-CN": "目标模式",
+      "zh-TW": "目標模式",
+      "ja": "ゴールモード",
+      "ko": "목표 모드",
+      "es": "Modo objetivo"
+    },
+    "mode.goal.desc": {
+      "en": "Autonomous execution until the goal is fully achieved",
+      "zh-CN": "长程自治持续推进，直到目标彻底完成",
+      "zh-TW": "長程自治持續推進，直到目標徹底完成",
+      "ja": "目標達成まで自律的に継続実行",
+      "ko": "목표가 완전히 달성될 때까지 자율 실행",
+      "es": "Ejecución autónoma hasta completar el objetivo"
+    },
+    "mode.plan.name": {
+      "en": "Plan Mode",
+      "zh-CN": "计划模式",
+      "zh-TW": "計劃模式",
+      "ja": "プランモード",
+      "ko": "계획 모드",
+      "es": "Modo plan"
+    },
+    "mode.plan.desc": {
+      "en": "Draft a step-by-step plan and confirm before acting",
+      "zh-CN": "先制定清晰分步方案，确认后再动手",
+      "zh-TW": "先制定清晰分步方案，確認後再動手",
+      "ja": "手順を計画し、確認してから実行",
+      "ko": "단계별 계획을 먼저 수립하고 확인 후 실행",
+      "es": "Crea un plan paso a paso antes de actuar"
+    },
+    "mode.boost.name": {
+      "en": "Deep Boost",
+      "zh-CN": "深度增强",
+      "zh-TW": "深度增強",
+      "ja": "ディープブースト",
+      "ko": "딥 부스트",
+      "es": "Impulso profundo"
+    },
+    "mode.boost.desc": {
+      "en": "Deep reasoning with multi-angle verification",
+      "zh-CN": "深度思考 + 多角度严谨复核验证",
+      "zh-TW": "深度思考 + 多角度嚴謹複核驗證",
+      "ja": "深い思考と多角的な厳密検証",
+      "ko": "심층 사고 + 다각도 정밀 검증",
+      "es": "Razonamiento profundo y verificación rigurosa"
+    },
+    "mode.grill.name": {
+      "en": "Grill Me",
+      "zh-CN": "深度追问",
+      "zh-TW": "深度追問",
+      "ja": "徹底ヒアリング",
+      "ko": "심층 인터뷰",
+      "es": "Entrevista crítica"
+    },
+    "mode.grill.desc": {
+      "en": "Stress-test requirements and architecture details",
+      "zh-CN": "逐项拷问需求与架构，对齐所有细节",
+      "zh-TW": "逐項拷問需求與架構，對齊所有細節",
+      "ja": "要件と設計の細部を徹底的に詰める",
+      "ko": "요구사항과 설계 세부 사항을 집중 점검",
+      "es": "Cuestiona requisitos y detalles de arquitectura"
+    },
+    "mode.teamwork.name": {
+      "en": "Teamwork",
+      "zh-CN": "多智能体协同",
+      "zh-TW": "多智能體協同",
+      "ja": "チームワーク",
+      "ko": "멀티 에이전트 협업",
+      "es": "Trabajo en equipo"
+    },
+    "mode.teamwork.desc": {
+      "en": "Split complex work across parallel subagents",
+      "zh-CN": "拆分子任务并行推进复杂工程",
+      "zh-TW": "拆分子任務並行推進複雜工程",
+      "ja": "複雑な作業を並列サブエージェントで推進",
+      "ko": "복잡한 작업을 병렬 서브에이전트로 분담",
+      "es": "Divide tareas complejas en subagentes paralelos"
+    },
+    "mode.browser.name": {
+      "en": "Browser",
+      "zh-CN": "浏览器操控",
+      "zh-TW": "瀏覽器操控",
+      "ja": "ブラウザ操作",
+      "ko": "브라우저 제어",
+      "es": "Navegador"
+    },
+    "mode.browser.desc": {
+      "en": "Inspect or interact with live web pages",
+      "zh-CN": "调用内置浏览器查看或操作网页",
+      "zh-TW": "呼叫內建瀏覽器檢視或操作網頁",
+      "ja": "内蔵ブラウザでWebページを閲覧・操作",
+      "ko": "내장 브라우저로 웹페이지 확인 및 조작",
+      "es": "Inspecciona o interactúa con páginas web"
+    },
+    "mode.schedule.name": {
+      "en": "Schedule",
+      "zh-CN": "定时自动化",
+      "zh-TW": "定時自動化",
+      "ja": "スケジュール",
+      "ko": "예약 자동화",
+      "es": "Programar"
+    },
+    "mode.schedule.desc": {
+      "en": "Create one-shot timers or recurring tasks",
+      "zh-CN": "创建定时任务或周期性自动执行",
+      "zh-TW": "建立定時任務或週期性自動執行",
+      "ja": "タイマーや定期実行タスクを作成",
+      "ko": "일회성 타이머나 반복 작업 생성",
+      "es": "Crea temporizadores o tareas periódicas"
+    },
+    "mode.compact.name": {
+      "en": "Compact Context",
+      "zh-CN": "压缩上下文",
+      "zh-TW": "壓縮上下文",
+      "ja": "コンテキスト圧縮",
+      "ko": "컨텍스트 압축",
+      "es": "Compactar contexto"
+    },
+    "mode.compact.desc": {
+      "en": "Summarize history to free up context window",
+      "zh-CN": "总结并压缩会话历史，释放上下文窗口",
+      "zh-TW": "總結並壓縮工作階段歷史，釋放上下文視窗",
+      "ja": "履歴を要約してコンテキスト枠を解放",
+      "ko": "대화 기록을 요약해 컨텍스트 공간 확보",
+      "es": "Resume el historial para liberar contexto"
+    },
+    "mode.learn.name": {
+      "en": "Learn & Persist",
+      "zh-CN": "沉淀规范",
+      "zh-TW": "沉澱規範",
+      "ja": "ルール学習",
+      "ko": "규칙 학습",
+      "es": "Guardar aprendizaje"
+    },
+    "mode.learn.desc": {
+      "en": "Save lessons and preferences as long-term rules",
+      "zh-CN": "把本次经验与偏好保存为长期规则",
+      "zh-TW": "把本次經驗與偏好儲存為長期規則",
+      "ja": "今回の知見や好みを永続ルールとして保存",
+      "ko": "이번 경험과 선호를 장기 규칙으로 저장",
+      "es": "Guarda aprendizajes y preferencias como reglas"
+    },
+    "tray.no_modes": {
+      "en": "No built-in slash modes for this agent",
+      "zh-CN": "当前 Agent 暂无内置斜杠模式",
+      "zh-TW": "目前 Agent 暫無內建斜線模式",
+      "ja": "この Agent には内蔵モードがありません",
+      "ko": "이 Agent에는 기본 슬래시 모드가 없습니다",
+      "es": "Sin modos integrados para este agente"
+    },
+    "tray.grant_photos": {
+      "en": "Allow Photo Access",
+      "zh-CN": "授权相册预览",
+      "zh-TW": "授權相簿預覽",
+      "ja": "写真アクセスを許可",
+      "ko": "사진 접근 허용",
+      "es": "Permitir acceso a fotos"
+    },
+    "tray.pick_file": {
+      "en": "Browse System Files",
+      "zh-CN": "从系统选择文件",
+      "zh-TW": "從系統選擇檔案",
+      "ja": "システムから選択",
+      "ko": "시스템 파일 선택",
+      "es": "Elegir archivo del sistema"
+    },
+    "tray.loading_photos": {
+      "en": "Loading photos…",
+      "zh-CN": "正在读取手机相册…",
+      "zh-TW": "正在讀取手機相簿…",
+      "ja": "写真を読み込み中…",
+      "ko": "사진을 불러오는 중…",
+      "es": "Cargando fotos…"
+    },
+    "tray.more_files": {
+      "en": "More Files",
+      "zh-CN": "更多文件",
+      "zh-TW": "更多檔案",
+      "ja": "その他ファイル",
+      "ko": "더 많은 파일",
+      "es": "Más archivos"
+    },
+    "tray.uploading": {
+      "en": "Uploading…",
+      "zh-CN": "上传中…",
+      "zh-TW": "上傳中…",
+      "ja": "アップロード中…",
+      "ko": "업로드 중…",
+      "es": "Subiendo…"
+    },
+    "tray.no_mcp_match": {
+      "en": "No matching MCP server",
+      "zh-CN": "没有匹配的 MCP 服务",
+      "zh-TW": "沒有符合的 MCP 服務",
+      "ja": "一致する MCP がありません",
+      "ko": "일치하는 MCP 서버 없음",
+      "es": "Sin servidores MCP coincidentes"
+    },
+    "tray.no_mcp": {
+      "en": "No MCP servers detected for {agent} on {host}",
+      "zh-CN": "{host} 暂未检测到 {agent} 的 MCP",
+      "zh-TW": "{host} 暫未偵測到 {agent} 的 MCP",
+      "ja": "{host} で {agent} の MCP は未検出",
+      "ko": "{host}에서 {agent}의 MCP를 찾지 못함",
+      "es": "Sin MCP detectados para {agent} en {host}"
+    },
+    "tray.mcp_configured": {
+      "en": "Configured MCP server",
+      "zh-CN": "本机已配置 MCP",
+      "zh-TW": "本機已設定 MCP",
+      "ja": "設定済み MCP",
+      "ko": "설정된 MCP 서버",
+      "es": "Servidor MCP configurado"
+    },
+    "tray.no_skill_match": {
+      "en": "No matching Skill",
+      "zh-CN": "没有匹配的 Skill",
+      "zh-TW": "沒有符合的 Skill",
+      "ja": "一致する Skill がありません",
+      "ko": "일치하는 Skill 없음",
+      "es": "Sin Skills coincidentes"
+    },
+    "tray.no_skill": {
+      "en": "No local skills detected for {agent} on {host}",
+      "zh-CN": "{host} 暂未检测到 {agent} 的本地 Skill",
+      "zh-TW": "{host} 暫未偵測到 {agent} 的本機 Skill",
+      "ja": "{host} で {agent} のローカル Skill は未検出",
+      "ko": "{host}에서 {agent}의 로컬 Skill을 찾지 못함",
+      "es": "Sin Skills locales para {agent} en {host}"
+    },
+    "quota.health_low": {
+      "en": "Low Quota",
+      "zh-CN": "额度偏低",
+      "zh-TW": "額度偏低",
+      "ja": "残量少",
+      "ko": "할당량 부족",
+      "es": "Cuota baja"
+    },
+    "quota.health_warn": {
+      "en": "Watch Quota",
+      "zh-CN": "注意余量",
+      "zh-TW": "注意餘量",
+      "ja": "残量注意",
+      "ko": "잔량 주의",
+      "es": "Vigilar cuota"
+    },
+    "quota.health_ok": {
+      "en": "Healthy",
+      "zh-CN": "余量充足",
+      "zh-TW": "餘量充足",
+      "ja": "残量十分",
+      "ko": "잔량 충분",
+      "es": "Suficiente"
+    },
+    "quota.ap_codex": {
+      "en": "CODEX QUOTA",
+      "zh-CN": "CODEX 额度",
+      "zh-TW": "CODEX 額度",
+      "ja": "CODEX クォータ",
+      "ko": "CODEX 할당량",
+      "es": "CUOTA CODEX"
+    },
+    "quota.ap_ag": {
+      "en": "ANTIGRAVITY QUOTA",
+      "zh-CN": "ANTIGRAVITY 额度",
+      "zh-TW": "ANTIGRAVITY 額度",
+      "ja": "ANTIGRAVITY クォータ",
+      "ko": "ANTIGRAVITY 할당량",
+      "es": "CUOTA ANTIGRAVITY"
+    },
+    "quota.ap_plan_sub": {
+      "en": "{plan} PLAN · APP-SERVER",
+      "zh-CN": "{plan} 计划 · APP-SERVER",
+      "zh-TW": "{plan} 方案 · APP-SERVER",
+      "ja": "{plan} プラン · APP-SERVER",
+      "ko": "{plan} 플랜 · APP-SERVER",
+      "es": "PLAN {plan} · APP-SERVER"
+    },
+    "quota.ap_dual_track": {
+      "en": "WEEKLY / 5H DUAL-TRACK MONITOR",
+      "zh-CN": "周窗口 / 5H 双轨实时监控",
+      "zh-TW": "週視窗 / 5H 雙軌即時監控",
+      "ja": "週間 / 5H デュアル監視",
+      "ko": "주간 / 5H 듀얼 실시간 모니터",
+      "es": "MONITOR SEMANAL / 5H"
+    },
+    "quota.ap_weekly_track": {
+      "en": "WEEKLY WINDOW MONITOR",
+      "zh-CN": "周窗口实时监控",
+      "zh-TW": "週視窗即時監控",
+      "ja": "週間ウィンドウ監視",
+      "ko": "주간 창 실시간 모니터",
+      "es": "MONITOR SEMANAL"
+    },
+    "quota.ap_no_window": {
+      "en": "No window data",
+      "zh-CN": "暂无窗口数据",
+      "zh-TW": "暫無視窗資料",
+      "ja": "ウィンドウデータなし",
+      "ko": "창 데이터 없음",
+      "es": "Sin datos"
+    },
+    "quota.ap_5h_label": {
+      "en": "5H QUOTA",
+      "zh-CN": "5H 额度",
+      "zh-TW": "5H 額度",
+      "ja": "5H クォータ",
+      "ko": "5H 할당량",
+      "es": "CUOTA 5H"
+    },
+    "quota.ap_left": {
+      "en": "LEFT",
+      "zh-CN": "剩余",
+      "zh-TW": "剩餘",
+      "ja": "残り",
+      "ko": "남음",
+      "es": "REST."
+    },
+    "quota.ap_state_low": {
+      "en": "LOW",
+      "zh-CN": "偏低",
+      "zh-TW": "偏低",
+      "ja": "少",
+      "ko": "부족",
+      "es": "BAJO"
+    },
+    "quota.ap_state_warn": {
+      "en": "WARN",
+      "zh-CN": "注意",
+      "zh-TW": "注意",
+      "ja": "注意",
+      "ko": "주의",
+      "es": "AVISO"
+    },
+    "quota.ap_state_ok": {
+      "en": "OK",
+      "zh-CN": "充足",
+      "zh-TW": "充足",
+      "ja": "十分",
+      "ko": "충분",
+      "es": "OK"
+    },
+    "quota.ap_unavailable": {
+      "en": "Unavailable",
+      "zh-CN": "不可用",
+      "zh-TW": "不可用",
+      "ja": "利用不可",
+      "ko": "사용 불가",
+      "es": "No disponible"
+    },
+    "activity.chip_wait": {
+      "en": "{n} waiting",
+      "zh-CN": "{n}待响应",
+      "zh-TW": "{n}待回應",
+      "ja": "{n}応答待ち",
+      "ko": "{n}대기",
+      "es": "{n} esp."
+    },
+    "activity.chip_run": {
+      "en": "{n} running",
+      "zh-CN": "{n}运行",
+      "zh-TW": "{n}執行",
+      "ja": "{n}実行中",
+      "ko": "{n}실행",
+      "es": "{n} ejec."
+    },
+    "activity.dk_input": {
+      "en": "Prompt",
+      "zh-CN": "输入",
+      "zh-TW": "輸入",
+      "ja": "入力",
+      "ko": "입력",
+      "es": "Entrada"
+    },
+    "activity.dk_reply": {
+      "en": "Reply",
+      "zh-CN": "最新回复",
+      "zh-TW": "最新回覆",
+      "ja": "最新返信",
+      "ko": "최신 답변",
+      "es": "Respuesta"
+    },
+    "activity.dk_model": {
+      "en": "Model",
+      "zh-CN": "模型",
+      "zh-TW": "模型",
+      "ja": "モデル",
+      "ko": "모델",
+      "es": "Modelo"
+    },
+    "desk.weekly_lbl": {
+      "en": "Weekly",
+      "zh-CN": "周余量",
+      "zh-TW": "週餘量",
+      "ja": "週間",
+      "ko": "주간",
+      "es": "Semanal"
+    },
+    "desk.ag_primary": {
+      "en": "AG Main",
+      "zh-CN": "AG 主",
+      "zh-TW": "AG 主",
+      "ja": "AG 主",
+      "ko": "AG 주",
+      "es": "AG Prin."
+    },
+    "desk.ag_secondary": {
+      "en": "AG Sub",
+      "zh-CN": "AG 副",
+      "zh-TW": "AG 副",
+      "ja": "AG 副",
+      "ko": "AG 부",
+      "es": "AG Sec."
+    },
+    "desk.kpi_running": {
+      "en": "Running",
+      "zh-CN": "运行中",
+      "zh-TW": "執行中",
+      "ja": "実行中",
+      "ko": "실행 중",
+      "es": "Ejecutando"
+    },
+    "desk.kpi_waiting": {
+      "en": "Waiting",
+      "zh-CN": "待响应",
+      "zh-TW": "待回應",
+      "ja": "応答待ち",
+      "ko": "대기 중",
+      "es": "En espera"
+    },
+    "desk.kpi_done": {
+      "en": "Done",
+      "zh-CN": "近期完成",
+      "zh-TW": "近期完成",
+      "ja": "完了",
+      "ko": "완료",
+      "es": "Completados"
+    },
+    "desk.zen_idle": {
+      "en": "{date} · All agents standing by",
+      "zh-CN": "{date} · 全部设备 Agent 空闲待命",
+      "zh-TW": "{date} · 全部裝置 Agent 閒置待命",
+      "ja": "{date} · 全 Agent 待機中",
+      "ko": "{date} · 모든 Agent 대기 중",
+      "es": "{date} · Todos los agentes en espera"
+    },
+    "desk.bar_waiting": {
+      "en": "{n} tasks waiting",
+      "zh-CN": "{n} 个任务待响应",
+      "zh-TW": "{n} 個任務待回應",
+      "ja": "{n} 件応答待ち",
+      "ko": "{n}개 작업 응답 대기",
+      "es": "{n} tareas en espera"
+    },
+    "desk.bar_running": {
+      "en": "{n} agents running",
+      "zh-CN": "{n} 个 Agent 运行中",
+      "zh-TW": "{n} 個 Agent 執行中",
+      "ja": "{n} 件実行中",
+      "ko": "{n}개 Agent 실행 중",
+      "es": "{n} agentes ejecutando"
+    },
+    "desk.bar_idle": {
+      "en": "All idle · {n} recent",
+      "zh-CN": "全部空闲 · {n} 条近期",
+      "zh-TW": "全部閒置 · {n} 則近期",
+      "ja": "すべて待機中 · 最近 {n} 件",
+      "ko": "모두 대기 중 · 최근 {n}개",
+      "es": "Todo inactivo · {n} recientes"
+    },
+    "desk.all_devices_short": {
+      "en": "All devices ({online}/{total})",
+      "zh-CN": "全部设备 ({online}/{total})",
+      "zh-TW": "全部裝置 ({online}/{total})",
+      "ja": "全デバイス ({online}/{total})",
+      "ko": "모든 기기 ({online}/{total})",
+      "es": "Todos ({online}/{total})"
+    },
+    "mic.release_cancel": {
+      "en": "Release to cancel",
+      "zh-CN": "松手取消录音",
+      "zh-TW": "放開取消錄音",
+      "ja": "離してキャンセル",
+      "ko": "놓아서 취소",
+      "es": "Suelta para cancelar"
+    },
+    "mic.slide_cancel": {
+      "en": "← Slide left to cancel",
+      "zh-CN": "← 左滑取消",
+      "zh-TW": "← 左滑取消",
+      "ja": "← 左スワイプで取消",
+      "ko": "← 왼쪽으로 밀어 취소",
+      "es": "← Desliza para cancelar"
+    },
+    "mic.slide_lock_more": {
+      "en": "Keep sliding up to lock",
+      "zh-CN": "继续上滑锁定",
+      "zh-TW": "繼續上滑鎖定",
+      "ja": "さらに上へ引いてロック",
+      "ko": "위로 더 밀어 잠금",
+      "es": "Sigue deslizando para fijar"
+    },
+    "mic.slide_lock": {
+      "en": "↑ Slide up to lock",
+      "zh-CN": "↑ 上滑锁定",
+      "zh-TW": "↑ 上滑鎖定",
+      "ja": "↑ 上スワイプでロック",
+      "ko": "↑ 위로 밀어 잠금",
+      "es": "↑ Desliza arriba para fijar"
+    },
+    "mic.locked_tap": {
+      "en": "Locked · Tap to finish",
+      "zh-CN": "已锁定 · 点此结束",
+      "zh-TW": "已鎖定 · 點此結束",
+      "ja": "ロック中 · タップで完了",
+      "ko": "잠금됨 · 탭하여 종료",
+      "es": "Fijado · Toca para terminar"
+    },
+    "mic.release_short": {
+      "en": "Release to cancel",
+      "zh-CN": "松开取消",
+      "zh-TW": "放開取消",
+      "ja": "離して取消",
+      "ko": "놓아 취소",
+      "es": "Suelta para cancelar"
+    },
+    "mic.release_send": {
+      "en": "Release to transcribe",
+      "zh-CN": "松开转写",
+      "zh-TW": "放開轉寫",
+      "ja": "離して変換",
+      "ko": "놓아 변환",
+      "es": "Suelta para transcribir"
+    },
+    "pair.ok_title": {
+      "en": "Computer Paired",
+      "zh-CN": "电脑配对成功",
+      "zh-TW": "電腦配對成功",
+      "ja": "PCペアリング完了",
+      "ko": "컴퓨터 연결 성공",
+      "es": "Equipo emparejado"
+    },
+    "pair.saved_title": {
+      "en": "Computer Saved (Offline)",
+      "zh-CN": "电脑已保存（暂未连通）",
+      "zh-TW": "電腦已儲存（暫未連通）",
+      "ja": "PC保存済み（未接続）",
+      "ko": "컴퓨터 저장됨 (오프라인)",
+      "es": "Equipo guardado (Sin conexión)"
+    },
+    "pair.ok_sub": {
+      "en": "Added and connected. Switch computers anytime from the top-right menu.",
+      "zh-CN": "已添加并切换到该电脑，可直接在右上角下拉随时切换多台设备。",
+      "zh-TW": "已新增並切換到該電腦，可直接在右上角下拉隨時切換多台裝置。",
+      "ja": "追加して接続しました。右上のメニューからいつでも切り替えられます。",
+      "ko": "추가 및 연결되었습니다. 우측 상단에서 언제든 기기를 전환할 수 있습니다.",
+      "es": "Añadido y conectado. Cambia de equipo en cualquier momento desde arriba."
+    },
+    "pair.saved_sub": {
+      "en": "Saved to your list, but currently unreachable. Check that VoPort Server is running.",
+      "zh-CN": "已写入设备列表，但当前暂未连通，请确认电脑端服务已运行且网络可达。",
+      "zh-TW": "已寫入裝置列表，但目前暫未連通，請確認電腦端服務已執行且網路可達。",
+      "ja": "リストに保存しましたが未接続です。PC側サーバーとネットワークを確認してください。",
+      "ko": "목록에 저장되었으나 연결되지 않았습니다. 서버 실행과 네트워크를 확인하세요.",
+      "es": "Guardado en la lista, pero no responde. Comprueba el servidor y la red."
+    },
+    "pair.row_name": {
+      "en": "Computer",
+      "zh-CN": "电脑名称",
+      "zh-TW": "電腦名稱",
+      "ja": "PC名",
+      "ko": "컴퓨터",
+      "es": "Equipo"
+    },
+    "pair.row_os": {
+      "en": "OS",
+      "zh-CN": "操作系统",
+      "zh-TW": "作業系統",
+      "ja": "OS",
+      "ko": "OS",
+      "es": "SO"
+    },
+    "pair.row_link": {
+      "en": "Link",
+      "zh-CN": "连接链路",
+      "zh-TW": "連線鏈路",
+      "ja": "接続経路",
+      "ko": "연결 경로",
+      "es": "Conexión"
+    },
+    "pair.row_backup": {
+      "en": "Fallback",
+      "zh-CN": "备用地址",
+      "zh-TW": "備用位址",
+      "ja": "予備アドレス",
+      "ko": "예비 주소",
+      "es": "Respaldo"
+    },
+    "pair.row_backup_val": {
+      "en": "+{n} auto-failover routes",
+      "zh-CN": "+{n} 个自动切换地址",
+      "zh-TW": "+{n} 個自動切換位址",
+      "ja": "+{n} 件の自動切替ルート",
+      "ko": "+{n}개 자동 전환 경로",
+      "es": "+{n} rutas automáticas"
+    },
+    "pair.row_sec": {
+      "en": "Security",
+      "zh-CN": "安全认证",
+      "zh-TW": "安全驗證",
+      "ja": "セキュリティ",
+      "ko": "보안",
+      "es": "Seguridad"
+    },
+    "pair.sec_token": {
+      "en": "Token authenticated",
+      "zh-CN": "已绑定访问令牌",
+      "zh-TW": "已綁定存取權杖",
+      "ja": "トークン認証済み",
+      "ko": "토큰 인증됨",
+      "es": "Token autenticado"
+    },
+    "pair.sec_lan": {
+      "en": "Direct LAN",
+      "zh-CN": "局域网直连",
+      "zh-TW": "區網直連",
+      "ja": "LAN 直結",
+      "ko": "LAN 직결",
+      "es": "LAN directa"
+    },
+    "dd.empty": {
+      "en": "No computers paired yet. Tap Scan QR below to add one.",
+      "zh-CN": "尚未配对电脑，点击下方「扫码配对」立即添加",
+      "zh-TW": "尚未配對電腦，點擊下方「掃碼配對」立即新增",
+      "ja": "ペアリング済みPCがありません。下の「QRスキャン」から追加してください。",
+      "ko": "연결된 컴퓨터가 없습니다. 아래 'QR 스캔'을 눌러 추가하세요.",
+      "es": "Sin equipos emparejados. Toca Escanear QR abajo."
+    },
+    "time.wd_0": {
+      "en": "Sun",
+      "zh-CN": "周日",
+      "zh-TW": "週日",
+      "ja": "日",
+      "ko": "일",
+      "es": "Dom"
+    },
+    "time.wd_1": {
+      "en": "Mon",
+      "zh-CN": "周一",
+      "zh-TW": "週一",
+      "ja": "月",
+      "ko": "월",
+      "es": "Lun"
+    },
+    "time.wd_2": {
+      "en": "Tue",
+      "zh-CN": "周二",
+      "zh-TW": "週二",
+      "ja": "火",
+      "ko": "화",
+      "es": "Mar"
+    },
+    "time.wd_3": {
+      "en": "Wed",
+      "zh-CN": "周三",
+      "zh-TW": "週三",
+      "ja": "水",
+      "ko": "수",
+      "es": "Mié"
+    },
+    "time.wd_4": {
+      "en": "Thu",
+      "zh-CN": "周四",
+      "zh-TW": "週四",
+      "ja": "木",
+      "ko": "목",
+      "es": "Jue"
+    },
+    "time.wd_5": {
+      "en": "Fri",
+      "zh-CN": "周五",
+      "zh-TW": "週五",
+      "ja": "金",
+      "ko": "금",
+      "es": "Vie"
+    },
+    "time.wd_6": {
+      "en": "Sat",
+      "zh-CN": "周六",
+      "zh-TW": "週六",
+      "ja": "土",
+      "ko": "토",
+      "es": "Sáb"
+    }
+  }
+}

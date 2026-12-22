@@ -1,0 +1,276 @@
+import unittest
+
+import mobile_server as ms
+from adapters import get_adapter, list_registered_adapters
+
+
+class TestAgentAdapters(unittest.TestCase):
+    def test_codex_adapter_policies(self):
+        ad = get_adapter("codex")
+        self.assertEqual(ad.agent_id, "codex")
+        self.assertTrue(ad.can_use_sidebar_switch())
+        # Never allow CLI fallback when Codex Desktop is running (prevents "已在另一个应用中打开")
+        self.assertFalse(ad.should_fallback_to_cli(desktop_running=True, auto_send=True))
+        self.assertTrue(ad.should_fallback_to_cli(desktop_running=False, auto_send=True))
+        self.assertFalse(ad.should_fallback_to_cli(desktop_running=False, auto_send=False))
+        # Codex supports native /goal, /plan, /compact
+        caps = ad.capabilities_dict()
+        self.assertIn("goal", caps["native_modes"])
+        self.assertIn("plan", caps["native_modes"])
+        self.assertEqual(caps["skill_trigger"], "$")
+
+    def test_antigravity_and_workbuddy_policies(self):
+        ag = get_adapter("antigravity")
+        self.assertIn("goal", ag.capabilities_dict()["native_modes"])
+        self.assertEqual(ag.queue_idle_grace_sec(), 4.0)
+        self.assertFalse(ag.should_fallback_to_cli(desktop_running=False, auto_send=True))
+
+        wb = get_adapter("workbuddy")
+        self.assertEqual(wb.queue_idle_grace_sec(), 120.0)
+        self.assertEqual(wb.capabilities_dict()["quota_protocol"], "wbipc_local")
+        self.assertNotIn("goal", wb.capabilities_dict()["native_modes"])
+
+    def test_unknown_agent_uses_safe_generic_adapter(self):
+        ad = get_adapter("some-custom-agent")
+        self.assertEqual(ad.agent_id, "generic")
+        self.assertFalse(ad.can_use_sidebar_switch())
+        self.assertFalse(ad.should_fallback_to_cli(desktop_running=False, auto_send=True))
+
+    def test_codex_and_antigravity_user_text_cleaning(self):
+        cx = get_adapter("codex")
+        # 1. CommonMark backslash hardbreaks stripped while fenced code blocks are preserved
+        raw = "第一行。\\\n\\\n第二行\\\n```sh\necho a \\\n  b\n```"
+        cleaned = cx.clean_user_text(raw)
+        self.assertEqual(cleaned, "第一行。\n\n第二行\n```sh\necho a \\\n  b\n```")
+        # 2. Question-reply XML formatted into clean choice
+        qxml = '<send_user_message_question_reply>\n[{"question":"用哪个账号？","answer":"小金豆"}]\n</send_user_message_question_reply>'
+        self.assertEqual(cx.clean_user_text(qxml), "已选择：小金豆")
+        # 3. Environment wrapper dropped
+        self.assertIsNone(cx.clean_user_text("<environment_context>foo</environment_context>"))
+
+        ag = get_adapter("antigravity")
+        self.assertEqual(ag.clean_user_text("<USER_REQUEST>\n你好\n</USER_REQUEST>"), "你好")
+        self.assertIsNone(ag.clean_user_text("<CONTEXT_SUMMARY>old</CONTEXT_SUMMARY>"))
+
+    def test_catalog_enriches_capabilities(self):
+        catalog = ms.load_agent_catalog()
+        by_id = {item["id"]: item for item in catalog}
+        for aid in list_registered_adapters():
+            if aid in by_id:
+                self.assertIn("capabilities", by_id[aid])
+                self.assertIsInstance(by_id[aid]["capabilities"]["native_modes"], list)
+
+    def test_sanitize_desktop_ghost_prompt_filters_static_placeholders(self) -> None:
+        self.assertEqual(get_adapter("codex").sanitize_desktop_ghost_prompt("和 Codex 一起工作"), "")
+        self.assertEqual(
+            get_adapter("antigravity").sanitize_desktop_ghost_prompt("Ask anything, @ to mention, / for actions"),
+            "",
+        )
+        self.assertEqual(
+            get_adapter("workbuddy").sanitize_desktop_ghost_prompt("\ufeff\n今天帮你做些什么？@ 添加上下文，/调用技能与指令"),
+            "",
+        )
+        self.assertEqual(
+            get_adapter("claude-desktop").sanitize_desktop_ghost_prompt("How can I help you today?"),
+            "",
+        )
+        # Real desktop AI ghost prompt should pass through verbatim
+        real = "帮我把刚才的改动打包并推送到 测试手机 验证一下"
+        self.assertEqual(get_adapter("codex").sanitize_desktop_ghost_prompt(real), real)
+        self.assertEqual(get_adapter("antigravity").sanitize_desktop_ghost_prompt(real), real)
+
+    def test_codex_clean_assistant_text_formats_directives_and_keeps_code(self) -> None:
+        raw = (
+            '::browser-complete{title="已定位演示站点验证中间页"}\n\n'
+            "演示站点当前显示的是滑块拼图。\n\n"
+            '::browser-complete{title="已确认嵌入式滑块验证"}\n'
+            "::browser-step{}\n"
+            "```css\n"
+            "::after{content:''}\n"
+            "```"
+        )
+        cleaned = get_adapter("codex").clean_assistant_text(raw)
+        self.assertNotIn("::browser-complete", cleaned)
+        self.assertNotIn("::browser-step", cleaned)
+        self.assertIn("✓ 已定位演示站点验证中间页", cleaned)
+        self.assertIn("✓ 已确认嵌入式滑块验证", cleaned)
+        self.assertIn("::after{content:''}", cleaned)
+
+    def test_antigravity_pending_ask_question_and_full_fallback(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+
+        ag = get_adapter("antigravity")
+        with tempfile.TemporaryDirectory() as tmp:
+            brain = Path(tmp)
+            conv_dir = brain / "conv-123" / ".system_generated" / "logs"
+            conv_dir.mkdir(parents=True)
+            tp = conv_dir / "transcript.jsonl"
+            full_tp = conv_dir / "transcript_full.jsonl"
+
+            questions = [
+                {
+                    "question": "Logo 核心形象想往哪个方向走？",
+                    "is_multi_select": False,
+                    "options": ["(Recommended) 保留鸭子形象", "抽象几何符号"],
+                },
+                {
+                    "question": "最想改掉哪些问题？",
+                    "is_multi_select": True,
+                    "options": ["画风割裂", "小尺寸细节糊"],
+                },
+            ]
+            # Simulate truncated compact transcript.jsonl with full questions in transcript_full.jsonl
+            tp.write_text(
+                json.dumps({"step_index": 1, "type": "USER_INPUT", "content": "重做 Logo"}) + "\n"
+                + json.dumps({
+                    "step_index": 2,
+                    "type": "PLANNER_RESPONSE",
+                    "status": "DONE",
+                    "truncated_fields": ["tool_calls"],
+                    "tool_calls": [{"name": "ask_question", "args": {"questions": "[{\"question\":\"trunc"}}],
+                }) + "\n",
+                encoding="utf-8",
+            )
+            full_tp.write_text(
+                json.dumps({"step_index": 1, "type": "USER_INPUT", "content": "重做 Logo"}) + "\n"
+                + json.dumps({
+                    "step_index": 2,
+                    "type": "PLANNER_RESPONSE",
+                    "status": "DONE",
+                    "tool_calls": [{"name": "ask_question", "args": {"questions": json.dumps(questions, ensure_ascii=False)}}],
+                }) + "\n",
+                encoding="utf-8",
+            )
+
+            res = ag.find_pending_prompt(session_id="conv-123", brain_root=brain)
+            self.assertIsNotNone(res)
+            assert res is not None
+            self.assertTrue(res["found"])
+            self.assertEqual(res["session_id"], "conv-123")
+            self.assertEqual(len(res["questions"]), 2)
+            self.assertFalse(res["questions"][0]["is_multi_select"])
+            self.assertTrue(res["questions"][1]["is_multi_select"])
+            self.assertEqual(res["questions"][0]["options"][0]["label"], "(Recommended) 保留鸭子形象")
+
+            # Once user answers (GENERIC result appended), prompt must disappear
+            with tp.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"step_index": 3, "type": "GENERIC", "status": "DONE", "content": "A1: (Recommended) 保留鸭子形象"}) + "\n")
+            self.assertIsNone(ag.find_pending_prompt(session_id="conv-123", brain_root=brain))
+
+    def test_codex_deeplink_and_per_agent_steer_policy(self) -> None:
+        codex = get_adapter("codex")
+        ag = get_adapter("antigravity")
+        wb = get_adapter("workbuddy")
+        self.assertEqual(
+            codex.session_deeplink_url("01a27957-ec49-7662-af10-82a19b2c8657"),
+            "codex://threads/01a27957-ec49-7662-af10-82a19b2c8657",
+        )
+        self.assertEqual(codex.session_deeplink_url("invalid/path"), "")
+        self.assertEqual(ag.session_deeplink_url("7e13295a-d696-4e73-adf3-da111a8a6781"), "")
+        self.assertTrue(wb.steer_uses_stop_only())
+        self.assertFalse(ag.steer_uses_stop_only())
+        self.assertFalse(codex.steer_uses_stop_only())
+
+    def test_codex_clean_user_text_strips_injected_skill_blocks_and_links(self) -> None:
+        codex = get_adapter("codex")
+        raw = (
+            "[$plan:plan](/Users/demo/.codex/plugins/cache/openai-bundled/plan/0.45.2/skills/plan/SKILL.md) "
+            "请你详细地把开发计划做好\n\n"
+            "<skill>\n"
+            "<name>plan:plan</name>\n"
+            "<path>/Users/demo/.codex/plugins/cache/openai-bundled/plan/0.45.2/skills/plan/SKILL.md</path>\n"
+            "---\nname: plan\ndescription: huge internal prompt\n</skill>"
+        )
+        cleaned = codex.clean_user_text(raw)
+        self.assertEqual(cleaned, "$plan:plan 请你详细地把开发计划做好")
+        # Truncated <skill> block without closing tag must also be stripped
+        truncated = "帮我分析一下\n\n<skill>\n<name>plan:plan</name>\n<path>/tmp/SKILL.md</path>\nlong body..."
+        self.assertEqual(codex.clean_user_text(truncated), "帮我分析一下")
+        # Standalone <skill> injection with no user text returns None
+        self.assertIsNone(codex.clean_user_text("<skill>\n<name>plan:plan</name>\nbody\n</skill>"))
+        # Goal mode <codex_internal_context source="goal"> & <INSTRUCTIONS> & <environment_context>
+        goal_raw = (
+            '<codex_internal_context source="goal">\n'
+            'Continue working toward the active thread goal.\n</codex_internal_context>\n'
+            '<external_codex_apps_open_page>{"page_id":null}</external_codex_apps_open_page>'
+        )
+        self.assertIsNone(codex.clean_user_text(goal_raw))
+        mixed_raw = (
+            "继续推进目标\n\n"
+            "<INSTRUCTIONS>\n# 本机工具\n</INSTRUCTIONS>\n"
+            "<environment_context><cwd>/tmp</cwd></environment_context>\n"
+            '<response-annotations>[{"id":"1"}]</response-annotations>'
+        )
+        self.assertEqual(codex.clean_user_text(mixed_raw), "继续推进目标")
+        # Antigravity mode/workflow wrappers stripped cleanly
+        ag = get_adapter("antigravity")
+        ag_raw = (
+            "<USER_REQUEST>\n/goal 把功能做完\n</USER_REQUEST>\n"
+            "<ADDITIONAL_METADATA>time</ADDITIONAL_METADATA>\n"
+            "<mode_instructions>long prompt</mode_instructions>"
+        )
+        self.assertEqual(ag.clean_user_text(ag_raw), "/goal 把功能做完")
+
+    def test_codex_question_for_user_parsing_and_pending_prompt(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+        codex = get_adapter("codex")
+        sample_msg = (
+            "建议采用双路径设计。\n\n"
+            ":::question_for_user{recommend=1}\n\n"
+            "### 各渠道的发布技术方案采用哪种标准？\n\n"
+            "1. **直接接口优先，网页自动操作备用**\n"
+            "   *根据各平台实际能力选择。*\n\n"
+            "2. **必须实现直接接口提交**\n"
+            "   *网页自动操作不计入完成。*\n\n"
+            ":::\n"
+        )
+        qs = codex.extract_question_for_user(sample_msg)
+        self.assertEqual(len(qs), 1)
+        self.assertEqual(qs[0]["question"], "各渠道的发布技术方案采用哪种标准？")
+        self.assertEqual(qs[0]["options"][0]["label"], "(Recommended) 直接接口优先，网页自动操作备用")
+        self.assertEqual(qs[0]["options"][1]["label"], "必须实现直接接口提交")
+        # Closing `:::` must be stripped from assistant text
+        self.assertNotIn(":::", codex.clean_assistant_text(sample_msg))
+
+        with tempfile.TemporaryDirectory() as td:
+            sess_root = Path(td)
+            rollout = sess_root / "rollout-2026-12-21T23-00-00-01a27957-ec49-7662-af10-82a19b2c8657.jsonl"
+            rollout.write_text(
+                json.dumps({
+                    "timestamp": "2026-12-21T15:25:00Z",
+                    "type": "event_msg",
+                    "payload": {"type": "task_complete", "last_agent_message": sample_msg},
+                }) + "\n",
+                encoding="utf-8",
+            )
+            res = codex.find_pending_prompt(
+                session_id="codex:01a27957-ec49-7662-af10-82a19b2c8657",
+                sessions_root=sess_root,
+            )
+            self.assertIsNotNone(res)
+            assert res is not None
+            self.assertTrue(res["found"])
+            self.assertEqual(res["title"], "各渠道的发布技术方案采用哪种标准？")
+            self.assertEqual(len(res["options"]), 2)
+
+            # Once user replies, prompt must no longer be pending
+            with rollout.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({
+                    "timestamp": "2026-12-21T15:26:00Z",
+                    "type": "event_msg",
+                    "payload": {"type": "user_message", "message": "选第一个"},
+                }) + "\n")
+            self.assertIsNone(
+                codex.find_pending_prompt(
+                    session_id="codex:01a27957-ec49-7662-af10-82a19b2c8657",
+                    sessions_root=sess_root,
+                )
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
