@@ -160,18 +160,18 @@ jobs:
           name: "VoPort ${{ github.ref_name }}"
           generate_release_notes: true
           body: |
-            ## VoPort ${{ github.ref_name }}
+            ## VoPort AI ${{ github.ref_name }}
 
-            ### Downloads / 安装包下载
+            ### Downloads
             - **macOS (Menu-Bar Companion)**: `VoPort-macOS.dmg` — Drag `VoPort.app` into `Applications`.
             - **Windows x64 (One-Click Installer)**: `VoPort-Windows-x64-Setup.exe` — Double-click to install (automatically configures Windows Firewall, desktop shortcut, optional auto-start, and opens QR pairing).
             - **Android Companion App**: `VoPort-Android.apk` — Install on Android 8.0+ (API 26+).
             - **Checksums**: `SHA256SUMS.txt`
 
-            ### Quick Start / 快速上手
-            1. Launch VoPort on macOS or Windows and click **打开主界面 / 配对二维码** from the menu bar / system tray (or open `http://127.0.0.1:8768/pair`).
-            2. Open the Android app -> **设置 → 电脑设备管理 → 扫码配对** and scan the QR code to automatically save LAN + Tailscale IPs and auth token.
-            3. **Lightweight vs Full Offline ASR Mode**: Slim desktop installers (~30–50 MB) run immediately in lightweight mode (quota telemetry, remote text input, QR pairing). Click **检查/下载离线语音模型** in the tray menu anytime to download SenseVoiceSmall + Silero VAD (~240 MB) on demand.
+            ### Quick Start
+            1. Launch VoPort on macOS or Windows and open **Pairing QR** from the menu bar / system tray (or visit `http://127.0.0.1:8768/pair`).
+            2. Open the Android or iOS app → **Settings → Computers → Scan QR Code** to import LAN + Tailscale endpoints and your auth token automatically.
+            3. **Lightweight vs Full Offline ASR Mode**: Slim desktop installers (~30–50 MB) run immediately in lightweight mode (quota telemetry, remote text input, QR pairing). Click **Check / Download Offline Voice Model** from the tray menu anytime to download SenseVoiceSmall + Silero VAD (~230 MB) on demand.
           files: |
             release-assets/VoPort-macOS.dmg
             release-assets/VoPort-Windows-x64-Setup.exe

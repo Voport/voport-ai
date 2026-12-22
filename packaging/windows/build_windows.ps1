@@ -38,6 +38,8 @@ $CleanVersion = $Version.TrimStart("v")
 
 if ([string]::IsNullOrWhiteSpace($OutDir)) {
     $OutDir = Join-Path $RootDir "dist\windows"
+} elseif (-not [System.IO.Path]::IsPathRooted($OutDir)) {
+    $OutDir = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutDir))
 }
 
 if ([string]::IsNullOrWhiteSpace($Python)) {
