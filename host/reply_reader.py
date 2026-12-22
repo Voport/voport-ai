@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -97,6 +98,84 @@ def _extract_obj_epoch(obj: dict[str, Any], extra: dict[str, Any] | None = None)
     return None
 
 
+_IMAGE_EXT_RE = re.compile(r"\.(?:png|jpe?g|webp|gif|bmp|svg)(?:[?#].*)?$", re.IGNORECASE)
+_LOCAL_IMG_LINE_RE = re.compile(
+    r"(?:^|[\s\-•:])((?:file://)?(?:/[^\s<>\"'()]+|[A-Za-z]:[\\/][^\s<>\"'()]+)\.(?:png|jpe?g|webp|gif|bmp))",
+    re.IGNORECASE,
+)
+_MAX_INLINE_DATA_URI_CHARS = 1_500_000
+
+
+def _normalize_image_src(raw: str) -> str:
+    s = str(raw or "").strip().strip('"').strip("'")
+    if not s:
+        return ""
+    low = s.lower()
+    if low.startswith("data:image/"):
+        return s if len(s) <= _MAX_INLINE_DATA_URI_CHARS else ""
+    if low.startswith(("http://", "https://")):
+        return s
+    if low.startswith("file://"):
+        # Strip file:// prefix (file:///Users/... -> /Users/..., file:///C:/... -> C:/...)
+        p = s[7:]
+        if len(p) >= 3 and p[0] == "/" and p[2] == ":" and p[1].isalpha():
+            p = p[1:]
+        return p if _IMAGE_EXT_RE.search(p) else ""
+    if (s.startswith("/") or (len(s) >= 3 and s[1] == ":" and s[0].isalpha())) and _IMAGE_EXT_RE.search(s):
+        return s
+    return ""
+
+
+def _extract_image_refs(content: Any) -> list[dict[str, str]]:
+    """Extract image references from structured JSONL message content or attachment text."""
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    def _add(raw_src: str, alt: str = "") -> None:
+        src = _normalize_image_src(raw_src)
+        if not src or src in seen:
+            return
+        seen.add(src)
+        found.append({"src": src, "alt": str(alt or "").strip()[:80]})
+
+    if isinstance(content, list):
+        for item in content:
+            if not isinstance(item, dict):
+                continue
+            itype = str(item.get("type") or "").lower()
+            if itype in ("input_image", "image", "image_url", "output_image"):
+                u = item.get("image_url") or item.get("url") or item.get("path") or item.get("file_path") or item.get("local_path")
+                if isinstance(u, dict):
+                    u = u.get("url") or u.get("path") or ""
+                if isinstance(u, str):
+                    _add(u, item.get("alt") or item.get("name") or "")
+                elif isinstance(item.get("source"), dict):
+                    src_obj = item["source"]
+                    if src_obj.get("type") == "base64" and src_obj.get("data"):
+                        mt = src_obj.get("media_type") or "image/png"
+                        _add(f"data:{mt};base64,{src_obj['data']}", item.get("alt") or "")
+                    elif src_obj.get("url"):
+                        _add(str(src_obj["url"]), item.get("alt") or "")
+    elif isinstance(content, str) and ("参考附件" in content or "uploaded" in content.lower() or "/uploads/" in content):
+        for m in _LOCAL_IMG_LINE_RE.finditer(content):
+            _add(m.group(1))
+    return found
+
+
+def _merge_images(target: dict[str, Any], incoming: list[dict[str, str]]) -> None:
+    if not incoming:
+        return
+    cur: list[dict[str, str]] = list(target.get("images") or [])
+    seen = {it.get("src", "") for it in cur}
+    for it in incoming:
+        src = it.get("src", "")
+        if src and src not in seen:
+            seen.add(src)
+            cur.append(it)
+    if cur:
+        target["images"] = cur
+
+
 def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int = 48000) -> tuple[list[dict[str, Any]], str, bool, bool]:
     if not turns:
         return [], "", False, False
@@ -127,12 +206,15 @@ def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int 
     out: list[dict[str, Any]] = []
     for t in sliced:
         txt = (t.get("text") or "").strip()
-        if not txt:
+        imgs = [it for it in (t.get("images") or []) if isinstance(it, dict) and it.get("src")]
+        if not txt and not imgs:
             continue
         if len(txt) > max_chars:
             txt = txt[:max_chars].rstrip() + "\n\n…（内容过长已截断）"
             truncated = True
         row: dict[str, Any] = {"role": t.get("role", "assistant"), "text": txt}
+        if imgs:
+            row["images"] = imgs[:12]
         if isinstance(t.get("duration_sec"), int) and t["duration_sec"] > 0:
             row["duration_sec"] = t["duration_sec"]
         out.append(row)
@@ -231,26 +313,31 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                 role = str(payload.get("role") or "").lower()
                 if role not in ("user", "assistant"):
                     continue
-                txt = _extract_text_blocks(payload.get("content"))
-                if not txt:
+                raw_content = payload.get("content")
+                txt = _extract_text_blocks(raw_content)
+                imgs = _extract_image_refs(raw_content)
+                if not txt and not imgs:
                     continue
                 if role == "user":
-                    cleaned = _get_agent_adapter("codex").clean_user_text(txt)
-                    if not cleaned:
+                    cleaned = _get_agent_adapter("codex").clean_user_text(txt) if txt else ""
+                    if not cleaned and not imgs:
                         continue
                     txt = cleaned
                     last_task_complete_msg = ""
                     last_task_complete_ts = None
                 else:
-                    txt = _get_agent_adapter("codex").clean_assistant_text(txt)
-                    if not txt:
+                    txt = _get_agent_adapter("codex").clean_assistant_text(txt) if txt else ""
+                    if not txt and not imgs:
                         continue
                 if parsed and parsed[-1]["role"] == role:
-                    parsed[-1]["text"] += "\n\n" + txt
+                    if txt:
+                        parsed[-1]["text"] = (parsed[-1]["text"] + "\n\n" + txt).strip() if parsed[-1]["text"] else txt
+                    _merge_images(parsed[-1], imgs)
                     if ts is not None:
                         parsed[-1]["ts"] = ts
                 else:
                     entry: dict[str, Any] = {"role": role, "text": txt}
+                    _merge_images(entry, imgs)
                     if ts is not None:
                         entry["ts"] = ts
                         entry["start_ts"] = ts
@@ -314,26 +401,30 @@ def _read_antigravity_full_turns(raw_sid: str, home: Path, want_messages: int = 
                 continue
 
             txt = ""
+            imgs: list[dict[str, str]] = []
             for k in ("text", "content", "message", "response", "parts"):
                 if k in obj and obj[k]:
-                    txt = _extract_text_blocks(obj[k])
-                    if txt:
-                        break
-            if not txt:
+                    if not txt:
+                        txt = _extract_text_blocks(obj[k])
+                    imgs.extend(_extract_image_refs(obj[k]))
+            if not txt and not imgs:
                 continue
             # Delegate Antigravity-specific user wrapper unwrapping to its adapter
             if role == "user":
-                cleaned = _get_agent_adapter("antigravity").clean_user_text(txt)
-                if not cleaned:
+                cleaned = _get_agent_adapter("antigravity").clean_user_text(txt) if txt else ""
+                if not cleaned and not imgs:
                     continue
                 txt = cleaned
             ts = _extract_obj_epoch(obj)
             if turns and turns[-1]["role"] == role:
-                turns[-1]["text"] += "\n\n" + txt
+                if txt:
+                    turns[-1]["text"] = (turns[-1]["text"] + "\n\n" + txt).strip() if turns[-1]["text"] else txt
+                _merge_images(turns[-1], imgs)
                 if ts is not None:
                     turns[-1]["ts"] = ts
             else:
                 entry: dict[str, Any] = {"role": role, "text": txt}
+                _merge_images(entry, imgs)
                 if ts is not None:
                     entry["ts"] = ts
                     entry["start_ts"] = ts
@@ -407,6 +498,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 continue
             content_val = msg.get("content") or msg.get("text") or obj.get("content")
             txt = _extract_text_blocks(content_val)
+            imgs = _extract_image_refs(content_val)
             if role == "user":
                 # Compaction replays / background-task notifications / continuation
                 # prompts are role=user but are written by the agent. Drop them
@@ -421,7 +513,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 # reminder-stripped text; WorkBuddy buries the real query after
                 # ~15k chars of injected context.
                 txt = _extract_user_query(txt)
-            if not txt:
+            if not txt and not imgs:
                 continue
             # Only fold successive assistant text blocks (one turn is streamed as
             # several messages with tool calls in between). Two consecutive user
@@ -430,11 +522,14 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             # attached the second turn's reply to the first question.
             ts = _extract_obj_epoch(obj, msg if isinstance(msg, dict) else None)
             if role == "assistant" and turns and turns[-1]["role"] == role:
-                turns[-1]["text"] += "\n\n" + txt
+                if txt:
+                    turns[-1]["text"] = (turns[-1]["text"] + "\n\n" + txt).strip() if turns[-1]["text"] else txt
+                _merge_images(turns[-1], imgs)
                 if ts is not None:
                     turns[-1]["ts"] = ts
             else:
                 entry = {"role": role, "text": txt}
+                _merge_images(entry, imgs)
                 if ts is not None:
                     entry["ts"] = ts
                     entry["start_ts"] = ts

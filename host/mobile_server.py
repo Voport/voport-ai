@@ -5072,6 +5072,66 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     return
                 self._send_json(state.get_local_clients_summary(), allow_cors=False)
                 return
+            if parsed.path == "/api/reply-media":
+                qs = parse_qs(parsed.query)
+                if not self._is_localhost():
+                    # Allow standard header auth OR ?token= query param so <img src="..."> works in WebView
+                    tok = state.auth_token
+                    if tok:
+                        supplied = (
+                            self.headers.get("X-VoPort-Token")
+                            or self.headers.get("X-Passport-Token")
+                            or (qs.get("token") or [""])[0]
+                            or ""
+                        ).strip()
+                        if not hmac.compare_digest(supplied, tok):
+                            self._send_json({"ok": False, "error": "Unauthorized"}, status=401)
+                            return
+                raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
+                if raw_p.lower().startswith("file://"):
+                    raw_p = raw_p[7:]
+                    if len(raw_p) >= 3 and raw_p[0] == "/" and raw_p[2] == ":" and raw_p[1].isalpha():
+                        raw_p = raw_p[1:]
+                if not raw_p:
+                    self.send_error(400)
+                    return
+                try:
+                    img_path = Path(raw_p).expanduser().resolve()
+                except Exception:
+                    self.send_error(400)
+                    return
+                ext = img_path.suffix.lower()
+                mime_map = {
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp",
+                    ".gif": "image/gif",
+                    ".bmp": "image/bmp",
+                    ".svg": "image/svg+xml",
+                }
+                ctype = mime_map.get(ext)
+                if not ctype or not img_path.is_file():
+                    self.send_error(404)
+                    return
+                try:
+                    fsize = img_path.stat().st_size
+                    if fsize <= 0 or fsize > 20 * 1024 * 1024:
+                        self.send_error(413)
+                        return
+                    data = img_path.read_bytes()
+                except OSError:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "private, max-age=300")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if parsed.path == "/api/update/check":
                 if not self._is_localhost() and not self._check_auth():
                     return

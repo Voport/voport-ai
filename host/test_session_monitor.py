@@ -1448,6 +1448,45 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertIsNotNone(rec_bg)
             self.assertEqual(rec_bg["lifecycle"], "running")
 
+    def test_reply_reader_extracts_structured_images_across_agents(self) -> None:
+        import reply_reader as rr
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            codex_dir = home / ".codex" / "sessions" / "2026" / "12" / "22"
+            codex_dir.mkdir(parents=True)
+            sid = "01a27957-ec49-7662-af10-82a19b2c9999"
+            rollout = codex_dir / f"rollout-2026-12-22-{sid}.jsonl"
+            u_ev = json.dumps({
+                "timestamp": "2026-12-22T14:00:00Z",
+                "type": "response_item",
+                "payload": {
+                    "type": "message",
+                    "role": "user",
+                    "content": [
+                        {"type": "input_text", "text": "帮我看看这张图"},
+                        {"type": "input_image", "image_url": "file:///Users/ava/demo/shot.png"},
+                    ],
+                },
+            })
+            a_ev = json.dumps({
+                "timestamp": "2026-12-22T14:00:08Z",
+                "type": "response_item",
+                "payload": {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [
+                        {"type": "output_text", "text": '请看 <a href="https://example.com">示例页面</a> 和 ![预览](https://example.com/a.png)'},
+                    ],
+                },
+            })
+            rollout.write_text("\n".join([u_ev, a_ev]) + "\n", encoding="utf-8")
+            res = rr.get_session_full_reply(f"codex:{sid}", max_turns=3, home=home)
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(res["turns"]), 2)
+            self.assertEqual(res["turns"][0]["images"][0]["src"], "/Users/ava/demo/shot.png")
+            self.assertIn("https://example.com", res["turns"][1]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

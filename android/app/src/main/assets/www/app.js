@@ -1318,11 +1318,128 @@
   }
 
   /* ==================== ON-DEMAND FULL REPLY MARKDOWN READER ==================== */
+  function resolveReplyMediaSrc(rawSrc) {
+    let s = String(rawSrc || "").trim().replace(/^['"]|['"]$/g, "");
+    if (!s) return "";
+    // Unescape &amp; from HTML-escaped markdown/img src
+    s = s.replace(/&amp;/g, "&");
+    const low = s.toLowerCase();
+    if (low.startsWith("https://") || low.startsWith("http://") || low.startsWith("data:image/")) {
+      return s;
+    }
+    if (low.startsWith("file://")) {
+      let p = s.slice(7);
+      if (/^\/[A-Za-z]:\//.test(p)) p = p.slice(1);
+      s = p;
+    }
+    const isLocalPath = s.startsWith("/") || /^[A-Za-z]:[\\/]/.test(s) || s.startsWith("~/");
+    if (isLocalPath && state.readerTargetBaseUrl) {
+      const tok = state.readerTargetToken ? `&token=${encodeURIComponent(state.readerTargetToken)}` : "";
+      return `${state.readerTargetBaseUrl}/api/reply-media?path=${encodeURIComponent(s)}${tok}`;
+    }
+    return "";
+  }
+
+  function openImageLightbox(src, alt) {
+    if (!src) return;
+    let overlay = document.getElementById("replyImgLightbox");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "replyImgLightbox";
+      overlay.className = "img-lightbox";
+      overlay.innerHTML = `
+        <button type="button" class="img-lightbox-close" aria-label="Close">×</button>
+        <img class="img-lightbox-img" alt="" />
+        <div class="img-lightbox-cap"></div>
+      `;
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay || e.target.classList.contains("img-lightbox-close")) {
+          overlay.classList.remove("is-open");
+        }
+      });
+      document.body.appendChild(overlay);
+    }
+    const imgEl = overlay.querySelector(".img-lightbox-img");
+    const capEl = overlay.querySelector(".img-lightbox-cap");
+    if (imgEl) {
+      imgEl.src = src;
+      imgEl.alt = alt || "";
+    }
+    if (capEl) {
+      capEl.textContent = alt || "";
+      capEl.hidden = !alt;
+    }
+    overlay.classList.add("is-open");
+  }
+
   function formatInlineMd(escaped) {
+    const tokens = [];
+    const stash = (html) => {
+      const idx = tokens.length;
+      tokens.push(html);
+      return `\u0000MDTOK${idx}\u0000`;
+    };
+
     let s = escaped;
-    s = s.replace(/`([^`\n]+)`/g, '<code class="md-code-inline">$1</code>');
+    // 1. Protect inline code first so links/tags inside `...` remain literal
+    s = s.replace(/`([^`\n]+)`/g, (_m, code) => stash(`<code class="md-code-inline">${code}</code>`));
+
+    // 2. Markdown images: ![alt](src)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (full, alt, rawUrl) => {
+      const resolved = resolveReplyMediaSrc(rawUrl);
+      if (!resolved) return full;
+      const safeSrc = escapeHtml(resolved);
+      return stash(
+        `<span class="md-img-wrap"><img class="md-img" src="${safeSrc}" alt="${alt}" loading="lazy" data-preview-img="${safeSrc}" /></span>`
+      );
+    });
+
+    // 3. HTML <img ... src="...">
+    s = s.replace(/&lt;img\b[^&]*?\bsrc=(?:&quot;|&#39;)([^&"']+)(?:&quot;|&#39;)[^&]*?\/?&gt;/gi, (full, rawUrl) => {
+      const resolved = resolveReplyMediaSrc(rawUrl);
+      if (!resolved) return full;
+      const safeSrc = escapeHtml(resolved);
+      return stash(
+        `<span class="md-img-wrap"><img class="md-img" src="${safeSrc}" alt="" loading="lazy" data-preview-img="${safeSrc}" /></span>`
+      );
+    });
+
+    // 4. HTML <a href="...">label</a>
+    s = s.replace(
+      /&lt;a\b[^&]*?\bhref=(?:&quot;|&#39;)(https?:\/\/[^&"'\s]+)(?:&quot;|&#39;)[^&]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+      (_m, url, label) => {
+        const cleanUrl = url.replace(/&amp;/g, "&");
+        const safeUrl = escapeHtml(cleanUrl);
+        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label || safeUrl}</a>`);
+      }
+    );
+
+    // 5. Markdown links: [label](https://... | file:///...)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, (_m, label, url) => {
+      const cleanUrl = url.replace(/&amp;/g, "&");
+      if (/^https?:\/\//i.test(cleanUrl)) {
+        const safeUrl = escapeHtml(cleanUrl);
+        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label}</a>`);
+      }
+      const cleanPath = cleanUrl.replace(/^file:\/\//i, "");
+      const safePath = escapeHtml(cleanPath);
+      return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${label}</span>`);
+    });
+
+    // 6. Bare http(s):// URLs
+    s = s.replace(/(https?:\/\/[^\s<>"')\]\u0000]+)/g, (url) => {
+      const trimmed = url.replace(/[.,;:!?。，；：！？]+$/, "");
+      const trail = url.slice(trimmed.length);
+      const cleanUrl = trimmed.replace(/&amp;/g, "&");
+      const safeUrl = escapeHtml(cleanUrl);
+      return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${trimmed}</a>`) + trail;
+    });
+
+    // 7. Bold text
     s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, "$1");
+
+    // 8. Restore protected tokens
+    s = s.replace(/\u0000MDTOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || "");
     return s;
   }
 
@@ -1463,10 +1580,24 @@
       const headHtml = isUser
         ? `<span class="reply-turn-role">${escapeHtml(t("modal.reply_you_sent"))}</span>`
         : `<div class="reply-turn-head"><span class="reply-turn-role">${escapeHtml(t("modal.reply_ai_full"))}</span>${durStr ? `<span class="reply-turn-dur mono">${escapeHtml(durStr)}</span>` : ""}</div>`;
+      const rawText = isUser ? cleanUserReplyText(turn.text) : String(turn.text || "");
+      const bodyHtml = isUser
+        ? (rawText ? formatInlineMd(escapeHtml(rawText)).replace(/\n/g, "<br>") : "")
+        : (rawText ? renderSimpleMarkdown(rawText) : "");
+      const imgs = Array.isArray(turn.images) ? turn.images : [];
+      const extraImgsHtml = imgs.length
+        ? `<div class="reply-img-grid">${imgs.map((it) => {
+            const resolved = resolveReplyMediaSrc(it && it.src);
+            if (!resolved || bodyHtml.includes(escapeHtml(resolved))) return "";
+            const safeSrc = escapeHtml(resolved);
+            const safeAlt = escapeHtml((it && it.alt) || "");
+            return `<img class="md-img" src="${safeSrc}" alt="${safeAlt}" loading="lazy" data-preview-img="${safeSrc}" />`;
+          }).filter(Boolean).join("")}</div>`
+        : "";
       return `
         <div class="reply-turn ${isUser ? "is-user" : "is-assistant"}">
           ${headHtml}
-          <div class="reply-turn-bubble">${isUser ? escapeHtml(cleanUserReplyText(turn.text)) : renderSimpleMarkdown(turn.text)}</div>
+          <div class="reply-turn-bubble">${bodyHtml}${extraImgsHtml}</div>
         </div>
       `;
     }).join("");
@@ -1479,6 +1610,43 @@
         loadMoreReplyTurns();
       });
     }
+    body.querySelectorAll("[data-ext-url]").forEach((link) => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        haptic("click");
+        const url = link.getAttribute("data-ext-url") || "";
+        if (!url) return;
+        if (native && typeof native.openExternalUrl === "function") {
+          native.openExternalUrl(url);
+        } else {
+          window.open(url, "_blank", "noopener");
+        }
+      });
+    });
+    body.querySelectorAll("[data-copy-path]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        haptic("click");
+        const p = el.getAttribute("data-copy-path") || "";
+        if (!p) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(p);
+          }
+        } catch (_) {}
+        showSnack(`已复制路径：${p.split(/[\\/]/).pop() || p}`);
+      });
+    });
+    body.querySelectorAll("[data-preview-img]").forEach((img) => {
+      img.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        haptic("click");
+        openImageLightbox(img.getAttribute("data-preview-img") || img.src, img.alt || "");
+      });
+    });
 
     if (preserveScroll) {
       const delta = body.scrollHeight - prevHeight;
