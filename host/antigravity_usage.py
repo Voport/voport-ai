@@ -1,6 +1,10 @@
 """Read the official local Antigravity /usage panel (quotas + reset times) without sending an AI prompt."""
 from datetime import datetime, timedelta
-import fcntl,os,pty,re,select,signal,struct,subprocess,termios,time
+import os, re, select, signal, struct, subprocess, time
+try:
+    import fcntl, pty, termios
+except ImportError:
+    fcntl = pty = termios = None
 from pathlib import Path
 
 ANSI=re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)')

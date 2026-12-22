@@ -112,23 +112,31 @@ def enforce_fd_log_cap(fd: int, max_bytes: int = LOG_MAX_BYTES, keep_bytes: int 
         try:
             tail_bytes = os.pread(fd, keep, max(0, st.st_size - keep))
         except Exception:
-            path_str = ""
             try:
-                if sys.platform == "darwin":
-                    import fcntl
-                    buf = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\x00" * 1024)
-                    path_str = buf.split(b"\x00", 1)[0].decode("utf-8", errors="ignore")
-                elif sys.platform.startswith("linux"):
-                    path_str = os.readlink(f"/proc/self/fd/{fd}")
+                cur_pos = os.lseek(fd, 0, os.SEEK_CUR)
+                os.lseek(fd, max(0, st.st_size - keep), os.SEEK_SET)
+                tail_bytes = os.read(fd, keep)
+                os.lseek(fd, cur_pos, os.SEEK_SET)
             except Exception:
+                tail_bytes = b""
+            if not tail_bytes:
                 path_str = ""
-            if path_str and os.path.isfile(path_str):
                 try:
-                    with open(path_str, "rb") as rf:
-                        rf.seek(max(0, st.st_size - keep))
-                        tail_bytes = rf.read(keep)
-                except OSError:
-                    tail_bytes = b""
+                    if sys.platform == "darwin":
+                        import fcntl
+                        buf = fcntl.fcntl(fd, fcntl.F_GETPATH, b"\x00" * 1024)
+                        path_str = buf.split(b"\x00", 1)[0].decode("utf-8", errors="ignore")
+                    elif sys.platform.startswith("linux"):
+                        path_str = os.readlink(f"/proc/self/fd/{fd}")
+                except Exception:
+                    path_str = ""
+                if path_str and os.path.isfile(path_str):
+                    try:
+                        with open(path_str, "rb") as rf:
+                            rf.seek(max(0, st.st_size - keep))
+                            tail_bytes = rf.read(keep)
+                    except OSError:
+                        tail_bytes = b""
         if tail_bytes:
             nl = tail_bytes.find(b"\n")
             if nl != -1 and nl + 1 < len(tail_bytes):

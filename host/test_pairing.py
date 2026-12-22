@@ -289,6 +289,8 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self._env_patch = mock.patch.dict(os.environ, {"VOPORT_CONFIG_DIR": self._tmp.name})
         self._env_patch.start()
         self.state = ms.MobileCompanionState(auth_token="", no_asr=True)
+        # Avoid triggering live swiftc/AX compilation during HTTP endpoint unit tests on clean CI runners
+        self.state.injector = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), ms.make_handler(self.state, 0))
         self.port = self.server.server_address[1]
         # Re-bind handler with actual ephemeral port so pair-info reflects it
