@@ -15,12 +15,12 @@
   </defs>
 
   <!-- Canvas -->
-  <rect width="1200" height="380" rx="18" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect width="1200" height="380" rx="18" fill="#FAF7F2" stroke="#E7E0D6"/>
   <rect width="1200" height="380" rx="18" fill="url(#archDots)"/>
 
   <!-- Header -->
-  <text x="36" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0F766E" letter-spacing="1">LOCAL-FIRST ARCHITECTURE</text>
-  <text x="36" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="22" font-weight="800" fill="#0F172A">100% On-Device &amp; Local Network — Zero Cloud Middleman</text>
+  <text x="36" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#B45309" letter-spacing="1.2">LOCAL-FIRST ARCHITECTURE</text>
+  <text x="36" y="70" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-weight="700" fill="#1C1917">100% On-Device &amp; Local Network — Zero Cloud Middleman</text>
 
   <!-- Column 1: Mobile Client -->
   <g transform="translate(36, 102)" filter="url(#archShadow)">

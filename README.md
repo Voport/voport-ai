@@ -1,5 +1,8 @@
+<h1 align="center">VoPort AI</h1>
+
 <p align="center">
-  <img src="assets/images/hero-banner.svg" alt="VoPort AI — Local-First Mission Control for AI Coding Agents" width="100%" />
+  <strong>Code from the couch. Keep your AI agents on your desk.</strong><br/>
+  A warm, local-first companion for macOS, Windows, Android, and iOS — live quotas, offline voice input, remote prompts, and 4 playful built-in skins.
 </p>
 
 <p align="center">
@@ -9,14 +12,20 @@
   <a href="#installation--downloads"><img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-0f766e?style=flat-square" alt="Platforms" /></a>
 </p>
 
-VoPort turns your phone into a real-time mission control &amp; offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
+<p align="center">
+  <img src="assets/images/hero-workflow.jpg" alt="VoPort AI — Desk Sidekick, Talk Don't Type, Tap to Decide" width="100%" />
+</p>
+
+VoPort turns your phone into a tactile mission control &amp; offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
 
 ---
 
-## Use Cases
+## 4 Playful Built-in Skins
+
+Switch your console's entire personality in one tap — **Taste** (watch dials), **AgentPager** (90s retro pixel terminal with a live pixel sprite), **Impeccable** (warm editorial paper), and **Racing Telemetry** (pit-wall gauges), each crafted for both **Light** and **Dark** modes.
 
 <p align="center">
-  <img src="assets/images/use-cases.svg" alt="VoPort AI Core Use Cases: Desk Telemetry Stand, Offline Voice Input, Remote Prompts & Multi-Host" width="100%" />
+  <img src="assets/images/skins-showcase.svg" alt="VoPort AI 4 Built-in Skins: Taste, AgentPager Pixel, Impeccable Warm Paper, Racing Telemetry" width="100%" />
 </p>
 
 ---
