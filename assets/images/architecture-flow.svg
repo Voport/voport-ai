@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="VoPort AI Local-First Architecture">
+  <defs>
+    <pattern id="archDots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.6"/>
+    </pattern>
+    <filter id="archShadow" x="-8%" y="-8%" width="118%" height="122%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="380" rx="18" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <rect width="1200" height="380" rx="18" fill="url(#archDots)"/>
+
+  <!-- Header -->
+  <text x="36" y="42" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700" fill="#0F766E" letter-spacing="1">LOCAL-FIRST ARCHITECTURE</text>
+  <text x="36" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="22" font-weight="800" fill="#0F172A">100% On-Device &amp; Local Network — Zero Cloud Middleman</text>
+
+  <!-- Column 1: Mobile Client -->
+  <g transform="translate(36, 102)" filter="url(#archShadow)">
+    <rect x="0" y="0" width="250" height="236" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <rect x="18" y="18" width="96" height="22" rx="11" fill="#E0F2FE"/>
+    <text x="66" y="33" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#0369A1">MOBILE CLIENT</text>
+    <text x="18" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="18" font-weight="800" fill="#0F172A">Android &amp; iOS App</text>
+    <text x="18" y="88" font-family="ui-monospace, monospace" font-size="11.5" fill="#64748B">com.voport.app</text>
+
+    <rect x="18" y="108" width="214" height="32" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <text x="30" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#334155">QR Pairing &amp; Multi-Host</text>
+
+    <rect x="18" y="148" width="214" height="32" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <text x="30" y="168" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#334155">4 Skins · 6 Languages</text>
+
+    <rect x="18" y="188" width="214" height="32" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+    <text x="30" y="208" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#334155">Desk Mode &amp; Prompt Cards</text>
+  </g>
+
+  <!-- Link 1 -> 2 -->
+  <line x1="296" y1="220" x2="432" y2="220" stroke="#0284C7" stroke-width="2.5" marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+  <rect x="302" y="168" width="124" height="38" rx="9" fill="#FFFFFF" stroke="#7DD3FC"/>
+  <text x="364" y="184" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#0369A1">USB / LAN</text>
+  <text x="364" y="199" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#0369A1">Tailscale</text>
+  <rect x="308" y="236" width="112" height="24" rx="12" fill="#DCFCE7" stroke="#86EFAC"/>
+  <text x="364" y="252" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#15803D">Zero Cloud</text>
+
+  <!-- Column 2: VoPort Desktop Companion -->
+  <g transform="translate(444, 102)" filter="url(#archShadow)">
+    <rect x="0" y="0" width="330" height="236" rx="16" fill="#0F172A" stroke="#0284C7" stroke-width="2"/>
+    <rect x="20" y="18" width="132" height="22" rx="11" fill="#0284C7" opacity="0.25"/>
+    <text x="86" y="33" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#38BDF8">DESKTOP HOST</text>
+    <text x="20" y="68" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="19" font-weight="800" fill="#FFFFFF">VoPort Local Companion</text>
+    <text x="20" y="88" font-family="ui-monospace, monospace" font-size="11.5" fill="#94A3B8">macOS · Windows · Linux (:8768)</text>
+
+    <rect x="20" y="108" width="290" height="32" rx="8" fill="#1E293B"/>
+    <circle cx="34" cy="124" r="4" fill="#2DD4BF"/>
+    <text x="46" y="128.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">Offline SenseVoice ASR + Silero VAD</text>
+
+    <rect x="20" y="148" width="290" height="32" rx="8" fill="#1E293B"/>
+    <circle cx="34" cy="164" r="4" fill="#38BDF8"/>
+    <text x="46" y="168.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">Per-Agent Adapters &amp; Quota Readers</text>
+
+    <rect x="20" y="188" width="290" height="32" rx="8" fill="#1E293B"/>
+    <circle cx="34" cy="204" r="4" fill="#FBBF24"/>
+    <text x="46" y="208.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="12.5" font-weight="600" fill="#E2E8F0">Loopback Pairing &amp; AX/Win32 Injector</text>
+  </g>
+
+  <!-- Links 2 -> 3 -->
+  <path d="M 774 166 C 824 166, 824 130, 874 130" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <path d="M 774 202 C 824 202, 824 190, 874 190" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <path d="M 774 238 C 824 238, 824 250, 874 250" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <path d="M 774 274 C 824 274, 824 310, 874 310" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#arrowTeal)"/>
+
+  <!-- Column 3: AI Agents -->
+  <g transform="translate(884, 102)" filter="url(#archShadow)">
+    <rect x="0" y="0" width="280" height="52" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="24" cy="26" r="7" fill="#0284C7"/>
+    <text x="42" y="24" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="800" fill="#0F172A">Codex</text>
+    <text x="42" y="40" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748B">Quota · Sessions · Models · Queue</text>
+
+    <rect x="0" y="62" width="280" height="52" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="24" cy="88" r="7" fill="#0F766E"/>
+    <text x="42" y="86" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="800" fill="#0F172A">Antigravity</text>
+    <text x="42" y="102" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748B">Dual Quota · Multi-Question Prompts</text>
+
+    <rect x="0" y="124" width="280" height="52" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="24" cy="150" r="7" fill="#D97706"/>
+    <text x="42" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="800" fill="#0F172A">Claude Code &amp; Desktop</text>
+    <text x="42" y="164" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748B">Sessions · Direct Desktop Injection</text>
+
+    <rect x="0" y="186" width="280" height="52" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <circle cx="24" cy="212" r="7" fill="#475569"/>
+    <text x="42" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif" font-size="14" font-weight="800" fill="#0F172A">WorkBuddy &amp; 14+ Agents</text>
+    <text x="42" y="226" font-family="ui-monospace, monospace" font-size="10.5" fill="#64748B">Gemini · Kimi · OpenCode · Hermes ...</text>
+  </g>
+</svg>

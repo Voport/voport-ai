@@ -1,13 +1,31 @@
-# VoPort AI
+<p align="center">
+  <img src="assets/images/hero-banner.svg" alt="VoPort AI — Local-First Mission Control for AI Coding Agents" width="100%" />
+</p>
 
-**Local-first, multi-device AI coding agent companion for macOS, Windows, Android, and iOS.**
+<p align="center">
+  <a href="https://github.com/Voport/voport-ai/releases"><img src="https://img.shields.io/github/v/release/Voport/voport-ai?style=flat-square&color=0284c7" alt="Latest Release" /></a>
+  <a href="https://github.com/Voport/voport-ai/actions"><img src="https://img.shields.io/github/actions/workflow/status/Voport/voport-ai/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commercial-blue.svg?style=flat-square" alt="License" /></a>
+  <a href="#installation--downloads"><img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-0f766e?style=flat-square" alt="Platforms" /></a>
+</p>
 
-[![Latest Release](https://img.shields.io/github/v/release/Voport/voport-ai?style=flat-square&color=0284c7)](https://github.com/Voport/voport-ai/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/Voport/voport-ai/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Voport/voport-ai/actions)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0%20%2B%20Commercial-blue.svg?style=flat-square)](LICENSE)
-[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-0f766e?style=flat-square)](#installation--downloads)
+VoPort turns your phone into a real-time mission control &amp; offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
 
-VoPort turns your phone into a real-time mission control & offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
+---
+
+## Use Cases
+
+<p align="center">
+  <img src="assets/images/use-cases.svg" alt="VoPort AI Core Use Cases: Desk Telemetry Stand, Offline Voice Input, Remote Prompts & Multi-Host" width="100%" />
+</p>
+
+---
+
+## Architecture
+
+<p align="center">
+  <img src="assets/images/architecture-flow.svg" alt="VoPort AI Local-First Zero-Cloud Architecture" width="100%" />
+</p>
 
 ---
 
