@@ -1480,11 +1480,26 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
                     ],
                 },
             })
-            rollout.write_text("\n".join([u_ev, a_ev]) + "\n", encoding="utf-8")
+            gen_ev = json.dumps({
+                "timestamp": "2026-12-22T14:00:06Z",
+                "type": "event_msg",
+                "payload": {
+                    "type": "item_completed",
+                    "item": {
+                        "type": "Extension",
+                        "kind": "image_gen.generation",
+                        "status": "completed",
+                        "savedPath": "/Users/ava/.codex/generated_images/t1/img1.png",
+                        "revisedPrompt": "Cute white duck illustration",
+                    },
+                },
+            })
+            rollout.write_text("\n".join([u_ev, gen_ev, a_ev]) + "\n", encoding="utf-8")
             res = rr.get_session_full_reply(f"codex:{sid}", max_turns=3, home=home)
             self.assertTrue(res["ok"])
             self.assertEqual(len(res["turns"]), 2)
             self.assertEqual(res["turns"][0]["images"][0]["src"], "/Users/ava/demo/shot.png")
+            self.assertEqual(res["turns"][1]["images"][0]["src"], "/Users/ava/.codex/generated_images/t1/img1.png")
             self.assertIn("https://example.com", res["turns"][1]["text"])
 
 

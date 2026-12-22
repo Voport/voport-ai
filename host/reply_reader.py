@@ -295,6 +295,7 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
 
     def _parse(lines: list[str]) -> list[dict[str, Any]]:
         parsed: list[dict[str, Any]] = []
+        pending_assistant_imgs: list[dict[str, str]] = []
         last_task_complete_msg = ""
         last_task_complete_ts: float | None = None
         for line in lines:
@@ -323,10 +324,14 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                     if not cleaned and not imgs:
                         continue
                     txt = cleaned
+                    pending_assistant_imgs.clear()
                     last_task_complete_msg = ""
                     last_task_complete_ts = None
                 else:
                     txt = _get_agent_adapter("codex").clean_assistant_text(txt) if txt else ""
+                    if pending_assistant_imgs:
+                        imgs = pending_assistant_imgs + imgs
+                        pending_assistant_imgs = []
                     if not txt and not imgs:
                         continue
                 if parsed and parsed[-1]["role"] == role:
@@ -342,6 +347,36 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                         entry["ts"] = ts
                         entry["start_ts"] = ts
                     parsed.append(entry)
+            elif otype == "event_msg" and payload.get("type") == "item_completed":
+                item = payload.get("item")
+                if isinstance(item, dict):
+                    cand_imgs: list[dict[str, str]] = []
+                    saved_p = (
+                        item.get("savedPath")
+                        or item.get("saved_path")
+                        or item.get("imagePath")
+                        or item.get("image_path")
+                    )
+                    if isinstance(saved_p, str):
+                        norm = _normalize_image_src(saved_p)
+                        if norm:
+                            alt = str(item.get("revisedPrompt") or item.get("prompt") or "").strip()[:80]
+                            cand_imgs.append({"src": norm, "alt": alt})
+                    if isinstance(item.get("images"), list):
+                        for im in item["images"]:
+                            if isinstance(im, str):
+                                norm = _normalize_image_src(im)
+                                if norm:
+                                    cand_imgs.append({"src": norm, "alt": ""})
+                            elif isinstance(im, dict):
+                                norm = _normalize_image_src(str(im.get("path") or im.get("savedPath") or im.get("url") or ""))
+                                if norm:
+                                    cand_imgs.append({"src": norm, "alt": str(im.get("alt") or "")[:80]})
+                    if cand_imgs:
+                        if parsed and parsed[-1]["role"] == "assistant":
+                            _merge_images(parsed[-1], cand_imgs)
+                        else:
+                            pending_assistant_imgs.extend(cand_imgs)
             elif otype == "event_msg" and payload.get("type") == "task_complete":
                 msg = _get_agent_adapter("codex").clean_assistant_text(str(payload.get("last_agent_message") or ""))
                 if msg:
@@ -358,16 +393,19 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                         entry["ts"] = ts
                     parsed.append(entry)
 
-        if last_task_complete_msg:
+        if last_task_complete_msg or pending_assistant_imgs:
             if not parsed or parsed[-1]["role"] != "assistant":
                 entry = {"role": "assistant", "text": last_task_complete_msg}
+                _merge_images(entry, pending_assistant_imgs)
                 if last_task_complete_ts is not None:
                     entry["ts"] = last_task_complete_ts
                 parsed.append(entry)
-            elif len(last_task_complete_msg) > len(parsed[-1]["text"]):
-                parsed[-1]["text"] = last_task_complete_msg
-                if last_task_complete_ts is not None:
-                    parsed[-1]["ts"] = last_task_complete_ts
+            else:
+                if last_task_complete_msg and len(last_task_complete_msg) > len(parsed[-1]["text"]):
+                    parsed[-1]["text"] = last_task_complete_msg
+                    if last_task_complete_ts is not None:
+                        parsed[-1]["ts"] = last_task_complete_ts
+                _merge_images(parsed[-1], pending_assistant_imgs)
         return parsed
 
     turns, has_earlier = _read_turns_with_growing_window(target_file, _parse, want_messages, 768 * 1024)
