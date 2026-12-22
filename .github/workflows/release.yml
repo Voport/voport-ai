@@ -127,7 +127,16 @@ jobs:
           ln -sfn "$SDK_DIR" toolchain/android/sdk
 
       - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          VOPORT_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          VOPORT_ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+          VOPORT_ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/voport-release.keystore"
+            export VOPORT_ANDROID_KEYSTORE="$RUNNER_TEMP/voport-release.keystore"
+          fi
           chmod +x android/build.sh
           ./android/build.sh
           mkdir -p dist/android

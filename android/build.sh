@@ -90,12 +90,16 @@ echo "[5/6] Packaging & zipalign..."
 (cd "$BUILD_DIR/dex" && zip -q -u "$BUILD_DIR/app-unaligned.apk" *.dex)
 zipalign -f -p 4 "$BUILD_DIR/app-unaligned.apk" "$BUILD_DIR/app-aligned.apk"
 
-KEYSTORE="$ANDROID_DIR/debug.keystore"
+KEYSTORE="${VOPORT_ANDROID_KEYSTORE:-$ANDROID_DIR/debug.keystore}"
+KEY_ALIAS="${VOPORT_ANDROID_KEY_ALIAS:-androiddebugkey}"
+STORE_PASS="${VOPORT_ANDROID_STORE_PASS:-android}"
+KEY_PASS="${VOPORT_ANDROID_KEY_PASS:-$STORE_PASS}"
+
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -v \
     -keystore "$KEYSTORE" \
-    -storepass android -keypass android \
-    -alias androiddebugkey \
+    -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
+    -alias "$KEY_ALIAS" \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=VoPort Local,O=VoPort,C=CN" >/dev/null 2>&1
 fi
@@ -103,9 +107,9 @@ fi
 echo "[6/6] Signing APK..."
 apksigner sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:android \
-  --key-pass pass:android \
-  --ks-key-alias androiddebugkey \
+  --ks-pass "pass:$STORE_PASS" \
+  --key-pass "pass:$KEY_PASS" \
+  --ks-key-alias "$KEY_ALIAS" \
   --out "$BUILD_DIR/voport.apk" \
   "$BUILD_DIR/app-aligned.apk"
 
