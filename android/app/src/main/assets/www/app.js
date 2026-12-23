@@ -8171,7 +8171,7 @@
         if (info.versionName) return String(info.versionName).replace(/^v/i, "");
       }
     } catch (_) {}
-    return "1.4.0";
+    return "1.4.2";
   })();
 
   let latestUpdateInfo = null;
