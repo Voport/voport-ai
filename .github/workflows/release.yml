@@ -183,6 +183,7 @@ jobs:
             - **Windows x64 (One-Click User Installer, No UAC)**: `VoPort-Windows-x64-Setup.exe` — Installs to `%LOCALAPPDATA%\Programs\VoPort` without requiring Administrator privileges (supports unattended / AI-driven silent upgrade via `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART`, or `/ALLUSERS` for machine-wide install + automatic Firewall setup).
             - **Windows x64 (Portable ZIP)**: `VoPort-Windows-x64.zip` — Extract anywhere and run `VoPort.exe` directly with zero installer.
             - **Android Companion App**: `VoPort-Android.apk` — Install on Android 8.0+ (API 26+).
+            - **iOS (iPhone / iPad — Zero-Install Web PWA)**: No `.ipa` needed! Switch the desktop `/pair` page to **iOS / Browser**, scan with iPhone Camera, and tap Safari **Share → Add to Home Screen**.
             - **Checksums**: `SHA256SUMS.txt`
 
             ### Quick Start

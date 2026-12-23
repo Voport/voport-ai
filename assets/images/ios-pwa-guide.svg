@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="VoPort AI iOS Safari Add to Home Screen 4-Step Guide">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B0D11"/>
+      <stop offset="100%" stop-color="#141923"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#181D27"/>
+      <stop offset="100%" stop-color="#12161E"/>
+    </linearGradient>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3AA0FF"/>
+      <stop offset="100%" stop-color="#1360D8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="960" height="320" rx="20" fill="url(#bgGrad)"/>
+
+  <!-- Header -->
+  <text x="36" y="42" fill="#F5F7FA" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif" font-size="18" font-weight="800">iOS Zero-Install Guide · iPhone 免安装添加到主屏幕（4 步）</text>
+  <text x="36" y="64" fill="#8E99AB" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif" font-size="12.5">No App Store · No Xcode 7-day re-signing · Full-screen native feel directly from your Mac/PC</text>
+
+  <!-- Step 1 -->
+  <g transform="translate(36, 86)">
+    <rect width="208" height="206" rx="16" fill="url(#cardGrad)" stroke="#2A3242" stroke-width="1.2"/>
+    <rect x="14" y="14" width="52" height="22" rx="11" fill="#1E3A5F"/>
+    <text x="40" y="29" text-anchor="middle" fill="#6CB4FF" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">STEP 1</text>
+    <!-- Desktop QR Switcher Illustration -->
+    <rect x="24" y="48" width="160" height="76" rx="10" fill="#0E1219" stroke="#2D3648"/>
+    <rect x="34" y="56" width="66" height="16" rx="6" fill="#232B3A"/>
+    <text x="67" y="67" text-anchor="middle" fill="#8B96A8" font-family="sans-serif" font-size="8.5">App QR</text>
+    <rect x="104" y="56" width="70" height="16" rx="6" fill="#3B82F6"/>
+    <text x="139" y="67" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="8.5" font-weight="700">iOS / Web</text>
+    <!-- Mini QR -->
+    <rect x="82" y="78" width="44" height="38" rx="5" fill="#FFFFFF"/>
+    <rect x="88" y="84" width="10" height="10" fill="#0B0D11"/>
+    <rect x="110" y="84" width="10" height="10" fill="#0B0D11"/>
+    <rect x="88" y="100" width="10" height="10" fill="#0B0D11"/>
+    <rect x="102" y="96" width="6" height="6" fill="#0B0D11"/>
+    <rect x="112" y="102" width="6" height="6" fill="#0B0D11"/>
+    <text x="16" y="148" fill="#F5F7FA" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13" font-weight="700">Switch to iOS / Web QR</text>
+    <text x="16" y="168" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">打开电脑配对页 /pair</text>
+    <text x="16" y="185" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">切换「iOS / 浏览器免安装」</text>
+  </g>
+
+  <!-- Arrow 1 -->
+  <path d="M250 189 L262 189 M257 184 L262 189 L257 194" fill="none" stroke="#4B5870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 2 -->
+  <g transform="translate(268, 86)">
+    <rect width="208" height="206" rx="16" fill="url(#cardGrad)" stroke="#2A3242" stroke-width="1.2"/>
+    <rect x="14" y="14" width="52" height="22" rx="11" fill="#1E3A5F"/>
+    <text x="40" y="29" text-anchor="middle" fill="#6CB4FF" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">STEP 2</text>
+    <!-- iPhone Camera Scan Illustration -->
+    <rect x="64" y="46" width="80" height="80" rx="14" fill="#0E1219" stroke="#364154" stroke-width="1.4"/>
+    <path d="M78 68 V58 H88 M120 58 H130 V68 M130 104 V114 H120 M88 114 H78 V104" fill="none" stroke="#3AA0FF" stroke-width="2.4" stroke-linecap="round"/>
+    <rect x="86" y="76" width="36" height="18" rx="9" fill="#F4CA64"/>
+    <text x="104" y="88" text-anchor="middle" fill="#0B0D11" font-family="sans-serif" font-size="8.5" font-weight="800">Safari ↗</text>
+    <text x="16" y="148" fill="#F5F7FA" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13" font-weight="700">Scan with iPhone Camera</text>
+    <text x="16" y="168" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">用 iPhone 相机扫码</text>
+    <text x="16" y="185" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">在 Safari 打开并自动配对</text>
+  </g>
+
+  <!-- Arrow 2 -->
+  <path d="M482 189 L494 189 M489 184 L494 189 L489 194" fill="none" stroke="#4B5870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(500, 86)">
+    <rect width="208" height="206" rx="16" fill="url(#cardGrad)" stroke="#2A3242" stroke-width="1.2"/>
+    <rect x="14" y="14" width="52" height="22" rx="11" fill="#1E3A5F"/>
+    <text x="40" y="29" text-anchor="middle" fill="#6CB4FF" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">STEP 3</text>
+    <!-- Safari Share -> Add to Home Screen -->
+    <rect x="24" y="48" width="160" height="76" rx="10" fill="#0E1219" stroke="#2D3648"/>
+    <!-- Share icon -->
+    <rect x="40" y="64" width="32" height="32" rx="8" fill="#1E293B"/>
+    <path d="M56 86 V70 M50 75 L56 69 L62 75 M48 80 V88 H64 V80" fill="none" stroke="#5FA8FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Add to Home Screen row -->
+    <rect x="82" y="64" width="90" height="32" rx="8" fill="#1C2536" stroke="#3B82F6" stroke-width="1.2"/>
+    <rect x="90" y="72" width="16" height="16" rx="4" fill="none" stroke="#F5F7FA" stroke-width="1.6"/>
+    <path d="M98 76 V84 M94 80 H102" stroke="#F5F7FA" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="112" y="83" fill="#F5F7FA" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="9.5" font-weight="700">Add to Home</text>
+    <text x="16" y="148" fill="#F5F7FA" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13" font-weight="700">Add to Home Screen</text>
+    <text x="16" y="168" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">点 Safari 底部分享按钮 ↑</text>
+    <text x="16" y="185" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">选择「添加到主屏幕」</text>
+  </g>
+
+  <!-- Arrow 3 -->
+  <path d="M714 189 L726 189 M721 184 L726 189 L721 194" fill="none" stroke="#4B5870" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Step 4 -->
+  <g transform="translate(732, 86)">
+    <rect width="192" height="206" rx="16" fill="url(#cardGrad)" stroke="#3B82F6" stroke-width="1.3"/>
+    <rect x="14" y="14" width="52" height="22" rx="11" fill="#143D2C"/>
+    <text x="40" y="29" text-anchor="middle" fill="#4ADE80" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">READY</text>
+    <!-- Home Screen App Icon -->
+    <rect x="64" y="48" width="64" height="64" rx="16" fill="url(#brandGrad)"/>
+    <!-- VoPort 5-bar logo + plane -->
+    <rect x="75" y="74" width="4.5" height="14" rx="2.2" fill="#FFFFFF"/>
+    <rect x="83" y="68" width="4.5" height="24" rx="2.2" fill="#FFFFFF"/>
+    <rect x="91" y="62" width="4.5" height="34" rx="2.2" fill="#FFFFFF"/>
+    <rect x="99" y="70" width="4.5" height="20" rx="2.2" fill="#FFFFFF"/>
+    <rect x="107" y="76" width="4.5" height="12" rx="2.2" fill="#FFFFFF"/>
+    <path d="M119 56 L104 63 L110 66 L113 73 Z" fill="#FFFFFF"/>
+    <text x="96" y="126" text-anchor="middle" fill="#CBD5E1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600">VoPort AI</text>
+    <text x="16" y="150" fill="#F5F7FA" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="13" font-weight="700">Launch Like a Native App</text>
+    <text x="16" y="170" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">桌面独立图标 · 全屏运行</text>
+    <text x="16" y="187" fill="#9AA5B6" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11">支持相册传图与实时操控</text>
+  </g>
+</svg>

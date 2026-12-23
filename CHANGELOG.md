@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-23
+
+### Added
+- **Zero-Install iOS & Browser Web PWA (`/m/`)**: The desktop companion now serves the full offline mobile UI at `http://<PC-IP>:8768/m/` with `manifest.webmanifest`, `#token=` auto-pairing, browser photo/file upload (`/api/attachments/upload-raw`), iOS Safari Dynamic Island & virtual keyboard adaptation, and per-browser client revocation.
+- **Dual QR Pairing Console**: Desktop `/pair` now offers one-click switching between **App QR** (`voport://`) and **iOS / Browser Zero-Install QR** (`http://<PC-IP>:8768/m/#token=...`).
+- **Illustrated iOS Setup Guide**: Added a 4-step visual "Add to Home Screen" guide in `README.md` and `README.zh-CN.md` (iOS users can use the built-in Web PWA directly with zero Xcode signing).
+
+### Changed
+- **Default Dark Theme Refresh (Midnight Obsidian)**: Updated the default `Taste` skin dark mode from forest green to a clean, universal Midnight Obsidian (`#0B0D11` / `#14171E`) palette with cerulean blue accents.
+- **Cleaner Grouped Session Titles**: Stripped redundant `<Project> · ` prefixes from session cards inside project folders to maximize narrow-screen readability.
+- **Full-Reply Reader Spacing**: Removed the inherited `56vh` height cap and double bottom inset padding so the Reader adapts cleanly across all phone screen heights.
+
+### Fixed
+- **macOS Sidebar Session Switching**: Fixed Antigravity long-title truncation & project-header collisions, and fixed Codex desktop SPA routing (`app://-/index.html`) being misclassified as a verifiable URL route.
+- **Android IME Keyboard Layout**: Removed global `min-height: 100dvh` on `.app-shell` so the Android soft keyboard reliably lifts the composer box into view.
+
 ## [1.4.1] - 2026-12-22
 
 ### Added

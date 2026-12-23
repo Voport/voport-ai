@@ -13,6 +13,10 @@
 </p>
 
 <p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <img src="assets/images/hero-workflow.jpg" alt="VoPort AI — Desk Sidekick, Talk Don't Type, Tap to Decide" width="100%" />
 </p>
 
@@ -84,13 +88,19 @@ Prebuilt installers and `SHA256SUMS.txt` are published automatically on [GitHub 
 | **macOS** | `VoPort-macOS.dmg` | Menu-bar companion app (`VoPort.app`, `LSUIElement=true`), ~30–50 MB slim build |
 | **Windows x64** | `VoPort-Windows-x64-Setup.exe` / `VoPort-Windows-x64.zip` | User-scope installer (no UAC required, installs to `%LOCALAPPDATA%\Programs\VoPort`, supports silent upgrade) & portable ZIP |
 | **Android** | `VoPort-Android.apk` | Native Android app (`com.voport.app`, Android 8.0 / API 26+, built-in QR scanner) |
-| **iOS** | `ios/VoPort.xcodeproj` | Native Swift + `WKWebView` app (`com.voport.app`, iOS 15.0+, see [`ios/README.md`](ios/README.md)) |
+| **iOS** | **Web PWA** (`http://<PC-IP>:8768/m/`) | **Recommended — Zero install!** Built into the desktop companion; open in Safari and tap **Add to Home Screen** (no App Store / Xcode signing needed) |
 
 ### Quick Start
 1. **macOS**: Open `VoPort-macOS.dmg`, drag `VoPort.app` into **Applications**, launch it, and click **Open Pairing QR** from the menu bar (grant **Accessibility** permission in System Settings for desktop chat injection).
 2. **Windows**: Run `VoPort-Windows-x64-Setup.exe` (no Administrator/UAC prompt needed — installs to `%LOCALAPPDATA%\Programs\VoPort`; for unattended/AI-driven silent upgrades run `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART`, or use `VoPort-Windows-x64.zip` portable build), right-click the tray icon, and click **Open Pairing QR**.
-3. **Android / iOS**: Open VoPort → **Settings → Computers → Scan QR Code** to pair instantly.
-4. *(Optional)* Click **Check / Download Offline Voice Model** from the tray menu to download SenseVoiceSmall + Silero VAD (~230 MB) on demand.
+3. **Android**: Open VoPort → **Settings → Computers → Scan QR Code** to pair instantly.
+4. **iOS (iPhone / iPad — Zero-Install Web PWA)**: No `.ipa` or Xcode signing required! Switch the desktop `/pair` QR card to **iOS / Browser**, scan with your iPhone Camera to open `http://<PC-IP>:8768/m/` in Safari (auto-pairs via `#token=`), then tap **Share (`↑`) → Add to Home Screen** to run VoPort AI full-screen like a native app.
+
+<p align="center">
+  <img src="assets/images/ios-pwa-guide.svg" alt="iOS Zero-Install Add to Home Screen 4-Step Guide" width="100%" />
+</p>
+
+5. *(Optional)* Click **Check / Download Offline Voice Model** from the tray menu to download SenseVoiceSmall + Silero VAD (~230 MB) on demand. *(Tip for iPhone Web PWA users: use iOS's built-in keyboard microphone dictation for instant offline voice-to-text.)*
 
 ---
 
