@@ -407,6 +407,15 @@ func findMatchingWindow(_ appEl: AXUIElement, titleHint: String) -> (AXUIElement
     return (bestWin, bestTitle, bestScore)
 }
 
+func urlLooksLikeSessionRoute(_ url: String) -> Bool {
+    let u = url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if u.isEmpty { return false }
+    if u.contains("/threads/") || u.contains("/local/") || u.contains("/c/") || u.contains("/chat/") || u.contains("/conversation/") {
+        return true
+    }
+    return u.range(of: #"[0-9a-f]{8}-[0-9a-f]{4}-"#, options: .regularExpression) != nil
+}
+
 func activeWebAreaURL(_ win: AXUIElement) -> String {
     var stack: [(AXUIElement, Int)] = [(win, 0)]
     var visited = 0
@@ -623,7 +632,7 @@ func switchSidebarSession(
     let preUrl = activeWebAreaURL(win)
     let preTitle = axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
     let genericFixedTitles: Set<String> = ["workbuddy", "codebuddy", "claude", "codex", "antigravity", "chatgpt", ""]
-    let canVerifyByUrl = !sessionId.isEmpty && !preUrl.isEmpty
+    let canVerifyByUrl = !sessionId.isEmpty && urlLooksLikeSessionRoute(preUrl)
     let canVerifyByTitle = !sessionTitleOnly.isEmpty && !genericFixedTitles.contains(preTitle.lowercased())
     let canVerifySwitch = canVerifyByUrl || canVerifyByTitle
 
@@ -631,11 +640,15 @@ func switchSidebarSession(
     usleep(90_000)
     let pressErr = AXUIElementPerformAction(link, kAXPressAction as CFString)
 
-    // Only skip verification for apps whose window exposes neither a session URL nor a per-session title
-    // (e.g. WorkBuddy where the window title is always "WorkBuddy").
+    // Skip post-click URL/title polling for apps whose window exposes neither a per-session URL
+    // (e.g. Codex SPA "app://-/index.html") nor a per-session window title (e.g. "ChatGPT" / "WorkBuddy").
+    // Always follow up with a real syntheticClick on the item's visible frame because Electron/React
+    // sidebar buttons often return .success from AXPress without firing React's onClick handler.
     if !canVerifySwitch {
-        if pressErr != .success, let f = axFrame(link), f.width >= 10, f.height >= 8 {
+        if let f = axFrame(link), f.width >= 10, f.height >= 8 {
             syntheticClick(at: CGPoint(x: f.midX, y: f.midY))
+        } else if pressErr != .success {
+            return (nil, "", "", "sidebar_click_failed", "无法点击桌面左侧边栏中的目标会话")
         }
         usleep(360_000)
         return (win, "sidebar_switch", axString(win, kAXTitleAttribute), nil, nil)
