@@ -1199,12 +1199,13 @@
 
     if (state.toolboxTab === "media") {
       if (!state.mediaPermGranted && state.recentPhotosLoaded) {
+        const isWebOnly = !native || typeof native.requestMediaPermission !== "function";
         bodyEl.innerHTML = `
           <div class="tray-perm-box">
-            <div class="tray-perm-desc">${escapeHtml(t("tray.album_perm_desc"))}</div>
+            <div class="tray-perm-desc">${escapeHtml(isWebOnly ? "点击下方按钮从手机相册或文件选取图片上传" : t("tray.album_perm_desc"))}</div>
             <div class="tray-perm-actions">
-              <button type="button" class="btn-mini" data-tray-act="req_media_perm">${escapeHtml(t("tray.grant_photos"))}</button>
-              <button type="button" class="btn-mini btn-mini-tonal" data-tray-act="pick_sys_file">${escapeHtml(t("tray.pick_file"))}</button>
+              ${isWebOnly ? "" : `<button type="button" class="btn-mini" data-tray-act="req_media_perm">${escapeHtml(t("tray.grant_photos"))}</button>`}
+              <button type="button" class="btn-mini ${isWebOnly ? "" : "btn-mini-tonal"}" data-tray-act="pick_sys_file">${escapeHtml(t("tray.pick_file"))}</button>
             </div>
           </div>
         `;
@@ -2412,6 +2413,82 @@
   }
 
   /* ==================== NATIVE HTTP BRIDGE (WITH OPTIONAL TOKEN) ==================== */
+  function getWebClientId() {
+    const key = "voport_web_client_id";
+    let cid = "";
+    try { cid = localStorage.getItem(key) || ""; } catch (_) {}
+    if (!cid) {
+      const rand = Math.random().toString(16).slice(2) + Date.now().toString(16);
+      cid = "web_" + rand.slice(0, 16);
+      try { localStorage.setItem(key, cid); } catch (_) {}
+    }
+    return cid;
+  }
+
+  function getWebClientName() {
+    const ua = String((navigator && navigator.userAgent) || "");
+    if (/iPhone/i.test(ua)) return "iPhone Safari";
+    if (/iPad/i.test(ua)) return "iPad Safari";
+    if (/Android/i.test(ua)) return "Android Browser";
+    if (/Macintosh/i.test(ua)) return "Mac Browser";
+    if (/Windows/i.test(ua)) return "Windows Browser";
+    return "Web Browser";
+  }
+
+  function bootstrapWebModeDevice() {
+    if (native || !window.location || !/^https?:$/i.test(window.location.protocol)) return;
+    const hostPort = String(window.location.host || "").trim();
+    if (!hostPort) return;
+    let hashToken = "";
+    let hashName = "";
+    const rawHash = String(window.location.hash || "").replace(/^#/, "");
+    if (rawHash) {
+      try {
+        const params = new URLSearchParams(rawHash);
+        hashToken = (params.get("token") || "").trim();
+        hashName = (params.get("name") || "").trim();
+      } catch (_) {}
+      if (hashToken || hashName) {
+        try {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        } catch (_) {}
+      }
+    }
+    let dev = state.devices.find((d) => Array.isArray(d.hosts) && d.hosts.includes(hostPort));
+    if (!dev) {
+      dev = {
+        id: "web_dev_" + hostPort.replace(/[^a-zA-Z0-9]/g, "_"),
+        name: hashName || window.location.hostname || "VoPort Host",
+        os: "",
+        hosts: [hostPort],
+        token: hashToken || "",
+        lastGoodHost: hostPort,
+        lastActive: Date.now(),
+      };
+      state.devices.unshift(dev);
+      state.activeDeviceId = dev.id;
+      saveDevices();
+    } else {
+      let changed = false;
+      if (hashToken && dev.token !== hashToken) {
+        dev.token = hashToken;
+        changed = true;
+      }
+      if (hashName && !dev.name) {
+        dev.name = hashName;
+        changed = true;
+      }
+      if (state.activeDeviceId !== dev.id) {
+        state.activeDeviceId = dev.id;
+        changed = true;
+      }
+      if (changed) saveDevices();
+    }
+    if (hashToken) {
+      nativeRequest("POST", `${window.location.origin}/api/pair-ack`, "{}", 3000, hashToken).catch(() => {});
+    }
+  }
+
   function nativeRequest(method, url, bodyJson, timeoutMs, token) {
     const tok = token !== undefined ? token : state.activeToken;
     if (native && typeof native.httpRequestWithToken === "function") {
@@ -2430,7 +2507,10 @@
         catch (err) { state.pendingHttp.delete(id); reject(err); }
       });
     }
-    const headers = {};
+    const headers = {
+      "X-VoPort-Client-Id": getWebClientId(),
+      "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
+    };
     if (bodyJson) headers["Content-Type"] = "application/json";
     if (tok) headers["X-VoPort-Token"] = tok;
     const ctrl = new AbortController();
@@ -8265,6 +8345,7 @@
 
   function boot() {
     loadDevices();
+    bootstrapWebModeDevice();
     loadEnabledAgents();
     state.globalSkinChoice = prefGet("skin", "taste");
     state.globalThemeChoice = prefGet("theme", "system");

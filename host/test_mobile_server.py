@@ -805,6 +805,19 @@ class TestWorkBuddyCredits(unittest.TestCase):
         self.assertEqual(state._last_wb["credits"], 88.5)
         self.assertEqual(state._quota_cache["workbuddy"]["credits"], 88.5)
 
+    def test_web_pwa_pair_info_and_manifest(self):
+        state = ms.MobileCompanionState(no_asr=True, auth_token="secret-tok-123")
+        info = state.pair_info(8768)
+        self.assertTrue(info["ok"])
+        self.assertIn("/m/#token=secret-tok-123", info["web_url"])
+        self.assertIn("<svg", info["web_svg"])
+        manifest = json.loads(ms._build_web_app_manifest().decode("utf-8"))
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["start_url"], "/m/")
+        web_dir = ms._resolve_web_app_dir()
+        self.assertIsNotNone(web_dir)
+        self.assertTrue((web_dir / "index.html").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

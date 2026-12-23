@@ -187,4 +187,6 @@ test("3-level blue unread indicator covers Agent rail, Project header, Session c
   assert.match(appJs, /data-ext-url=/, "Reader must render clickable external links instead of stripping URLs");
   assert.match(appJs, /function openImageLightbox\(/, "Reader must support full-screen image lightbox preview");
   assert.match(appJs, /function stripProjectPrefixFromTitle\(/, "Grouped session cards must strip redundant project name prefix");
+  assert.match(appJs, /function bootstrapWebModeDevice\(/, "Web/PWA mode must auto-pair from #token= hash and scrub URL");
+  assert.match(appJs, /"X-VoPort-Client-Id": getWebClientId\(\)/, "Web/PWA fetch must send X-VoPort-Client-Id for server-side revoke");
 });

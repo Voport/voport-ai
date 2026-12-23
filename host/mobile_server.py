@@ -28,7 +28,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import base64
@@ -907,6 +907,45 @@ def resolve_startup_token(cli_token: str = "", auto_token: bool = False) -> str:
     return (persisted or "").strip()
 
 
+def _resolve_web_app_dir() -> Path | None:
+    """Locate the offline mobile web bundle (PyInstaller sys._MEIPASS/web_app or dev www/)."""
+    candidates: list[Path] = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "web_app")
+    candidates.extend([
+        Path(__file__).resolve().parent.parent / "web_app",
+        ROOT / "android" / "app" / "src" / "main" / "assets" / "www",
+    ])
+    for d in candidates:
+        if (d / "index.html").is_file():
+            return d.resolve()
+    return None
+
+
+def _build_web_app_manifest() -> bytes:
+    payload = {
+        "name": "VoPort AI",
+        "short_name": "VoPort",
+        "description": "Local-first remote control for AI coding agents",
+        "start_url": "/m/",
+        "scope": "/m/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#0c1014",
+        "theme_color": "#0c1014",
+        "icons": [
+            {
+                "src": "/m/assets/icons/app-icon-cerulean.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable",
+            }
+        ],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+
+
 def render_pair_page_html(info: dict[str, Any]) -> str:
     """Render self-contained offline HTML pairing page for localhost browsers."""
     name_esc = html.escape(str(info.get("name") or ""))
@@ -915,6 +954,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     hosts: list[str] = [str(h) for h in (info.get("hosts") or [])]
     uri_esc = html.escape(str(info.get("uri") or ""))
     svg_raw = str(info.get("svg") or "")
+    web_svg_raw = str(info.get("web_svg") or "")
     auth_required = bool(info.get("auth_required"))
     token_esc = html.escape(str(info.get("token") or ""))
 
@@ -1434,11 +1474,15 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
 
     <div class="workspace">
       <section class="panel qr-col" aria-label="扫码配对">
+        <div class="qr-mode-tabs" style="display:flex;gap:6px;margin-bottom:10px;width:100%;">
+          <button type="button" id="qr-tab-app" class="btn-secondary" style="flex:1;padding:6px 8px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;border-color:#1e293b;">App 扫码</button>
+          <button type="button" id="qr-tab-web" class="btn-secondary" style="flex:1;padding:6px 8px;font-size:12px;font-weight:700;">iOS / 浏览器免安装</button>
+        </div>
         <div class="qr-stage">
           <div class="qr-mat">
             <div id="qr-box">{svg_raw}</div>
           </div>
-          <div class="qr-hint">打开手机 <strong>VoPort AI</strong><br>设置 → 电脑设备管理 → <strong>扫码配对</strong></div>
+          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort AI</strong><br>设置 → 电脑设备管理 → <strong>扫码配对</strong></div>
         </div>
         <div class="qr-footer">
           <div class="uri-box">
@@ -1559,7 +1603,37 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
 <script>
 (function() {{
   const qrBox = document.getElementById('qr-box');
+  const qrHint = document.getElementById('qr-hint');
+  const qrTabApp = document.getElementById('qr-tab-app');
+  const qrTabWeb = document.getElementById('qr-tab-web');
   const uriInput = document.getElementById('pair-uri');
+  let qrMode = 'app';
+  let latestPairData = {{
+    svg: {json.dumps(svg_raw)},
+    uri: {json.dumps(str(info.get("uri") or ""))},
+    web_svg: {json.dumps(web_svg_raw)},
+    web_url: {json.dumps(str(info.get("web_url") or ""))},
+  }};
+  function renderQrMode() {{
+    const isWeb = qrMode === 'web';
+    qrBox.innerHTML = isWeb ? (latestPairData.web_svg || latestPairData.svg || '') : (latestPairData.svg || '');
+    uriInput.value = isWeb ? (latestPairData.web_url || latestPairData.uri || '') : (latestPairData.uri || '');
+    if (qrHint) {{
+      qrHint.innerHTML = isWeb
+        ? '用 <strong>iPhone 相机 / Safari</strong> 扫码直达网页版<br>点击分享 → <strong>添加到主屏幕</strong> 即像 App 运行'
+        : '打开手机 <strong>VoPort AI</strong><br>设置 → 电脑设备管理 → <strong>扫码配对</strong>';
+    }}
+    if (qrTabApp && qrTabWeb) {{
+      qrTabApp.style.background = isWeb ? '' : '#1e293b';
+      qrTabApp.style.color = isWeb ? '' : '#fff';
+      qrTabApp.style.borderColor = isWeb ? '' : '#1e293b';
+      qrTabWeb.style.background = isWeb ? '#1e293b' : '';
+      qrTabWeb.style.color = isWeb ? '#fff' : '';
+      qrTabWeb.style.borderColor = isWeb ? '#1e293b' : '';
+    }}
+  }}
+  if (qrTabApp) qrTabApp.addEventListener('click', function() {{ qrMode = 'app'; renderQrMode(); }});
+  if (qrTabWeb) qrTabWeb.addEventListener('click', function() {{ qrMode = 'web'; renderQrMode(); }});
   const tokenVal = document.getElementById('token-val');
   const authBadge = document.getElementById('auth-badge');
   const hostList = document.getElementById('host-list');
@@ -1852,8 +1926,13 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   }}
 
   function applyInfo(data) {{
-    qrBox.innerHTML = data.svg || '';
-    uriInput.value = data.uri || '';
+    latestPairData = {{
+      svg: data.svg || '',
+      uri: data.uri || '',
+      web_svg: data.web_svg || '',
+      web_url: data.web_url || '',
+    }};
+    renderQrMode();
     if (data.auth_required && data.token) {{
       authBadge.className = 'badge badge-ok';
       authBadge.textContent = '已开启访问令牌认证';
@@ -2235,10 +2314,20 @@ class MobileCompanionState:
             token=token,
         )
         svg = pairing.render_svg_qr(uri)
+        primary_host = hosts[0] if hosts else "127.0.0.1"
+        frag_parts: list[str] = []
+        if token:
+            frag_parts.append(f"token={quote(token, safe='')}")
+        if self.hostname:
+            frag_parts.append(f"name={quote(self.hostname, safe='')}")
+        web_url = f"http://{primary_host}:{port}/m/" + ("#" + "&".join(frag_parts) if frag_parts else "")
+        web_svg = pairing.render_svg_qr(web_url)
         return {
             "ok": True,
             "uri": uri,
             "svg": svg,
+            "web_url": web_url,
+            "web_svg": web_svg,
             "name": self.hostname,
             "os": self.os_name,
             "port": port,
@@ -5010,7 +5099,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 if allow_cors:
                     self.send_header("Access-Control-Allow-Origin", "*")
                     self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-                    self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token")
+                    self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name")
                 self.end_headers()
                 self.wfile.write(body)
                 self.close_connection = True
@@ -5034,7 +5123,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name")
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -5042,6 +5131,74 @@ def make_handler(state: MobileCompanionState, http_port: int):
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
+            if parsed.path == "/m":
+                self.send_response(302)
+                self.send_header("Location", "/m/")
+                self.send_header("Content-Length", "0")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                return
+            if parsed.path == "/m/manifest.webmanifest":
+                data = _build_web_app_manifest()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/manifest+json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if parsed.path.startswith("/m/"):
+                web_root = _resolve_web_app_dir()
+                if web_root is None:
+                    self._send_json({"ok": False, "error": "Web app assets not bundled"}, status=404)
+                    return
+                rel = unquote(parsed.path[len("/m/"):]).lstrip("/")
+                if not rel:
+                    rel = "index.html"
+                if ".." in Path(rel).parts or rel.startswith(("/", "\\")):
+                    self.send_error(403)
+                    return
+                try:
+                    target = (web_root / rel).resolve()
+                    target.relative_to(web_root)
+                except Exception:
+                    self.send_error(403)
+                    return
+                if not target.is_file():
+                    self.send_error(404)
+                    return
+                ext = target.suffix.lower()
+                mime_map = {
+                    ".html": "text/html; charset=utf-8",
+                    ".js": "application/javascript; charset=utf-8",
+                    ".css": "text/css; charset=utf-8",
+                    ".json": "application/json; charset=utf-8",
+                    ".svg": "image/svg+xml",
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp",
+                    ".ttf": "font/ttf",
+                    ".woff2": "font/woff2",
+                    ".woff": "font/woff",
+                    ".ico": "image/x-icon",
+                }
+                ctype = mime_map.get(ext, "application/octet-stream")
+                cache_ctl = "no-cache" if ext in (".html", ".js", ".css", ".json") else "public, max-age=3600"
+                try:
+                    data = target.read_bytes()
+                except OSError:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", cache_ctl)
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             qs = parse_qs(parsed.query)
 
             # Localhost-only pairing endpoints (no X-VoPort-Token required)

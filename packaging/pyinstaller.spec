@@ -114,6 +114,15 @@ if _AGENT_ICONS_DIR.is_dir():
         if _ic.is_file() and _ic.suffix in (".svg", ".png") and not _ic.name.startswith("app-icon-"):
             datas.append((str(_ic), "assets/icons"))
 
+# Bundle offline mobile web app for zero-install browser / iOS PWA mode (/m/)
+_WEB_APP_DIR = REPO_ROOT / "android" / "app" / "src" / "main" / "assets" / "www"
+if _WEB_APP_DIR.is_dir():
+    for _wf in sorted(_WEB_APP_DIR.rglob("*")):
+        if _wf.is_file():
+            _rel_parent = _wf.relative_to(_WEB_APP_DIR).parent
+            _dest = "web_app" if str(_rel_parent) == "." else f"web_app/{_rel_parent.as_posix()}"
+            datas.append((str(_wf), _dest))
+
 _ico_data = (os.environ.get("VOPORT_ICON_ICO") or os.environ.get("AI_PASSPORT_ICON_ICO") or "").strip()
 if _ico_data and Path(_ico_data).is_file():
     datas.append((_ico_data, "."))
@@ -180,7 +189,7 @@ a = Analysis(
 def _is_excluded_asset(entry: tuple[str, str, str]) -> bool:
     dest, src, _kind = entry
     norm_dest = dest.replace("\\", "/").lstrip("./")
-    if norm_dest.startswith("assets/icons/"):
+    if norm_dest.startswith("assets/icons/") or norm_dest.startswith("web_app/"):
         return False
     norm_src = src.replace("\\", "/")
     for folder in EXCLUDED_PROJECT_DIRS:
