@@ -407,6 +407,11 @@
     state.skinChoice = (target && target.skin) || state.globalSkinChoice || "taste";
     state.themeChoice = (target && target.theme) || state.globalThemeChoice || "system";
     applyTheme();
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (bg && tc) tc.setAttribute("content", bg);
+    } catch (_) {}
     const label = target ? getDeviceDisplayName(target) : "";
     if ($("skinCardSub")) {
       $("skinCardSub").textContent = label
@@ -6653,6 +6658,11 @@
       try { native.setDeskMode(false, "portrait"); } catch (_) {}
     }
     applyTheme();
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (bg && tc) tc.setAttribute("content", bg);
+    } catch (_) {}
     scheduleSessionsPolling();
   }
 
@@ -8111,6 +8121,11 @@
         }
         state.skinChoice = choice;
         applyTheme();
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (bg && tc) tc.setAttribute("content", bg);
+    } catch (_) {}
         const names = {
           agentpager: "AgentPager · 像素终端矩阵",
           impeccable: "Impeccable · 极简瑞士清单",
@@ -8164,6 +8179,11 @@
         }
         state.themeChoice = choice;
         applyTheme();
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const tc = document.querySelector('meta[name="theme-color"]');
+      if (bg && tc) tc.setAttribute("content", bg);
+    } catch (_) {}
         const tNames = { system: "跟随系统", light: "浅色", dark: "深色" };
         if (activeDev && !activeDev.builtin) {
           showSnack(`已为「${getDeviceDisplayName(activeDev)}」设为${tNames[choice] || choice}模式`);
