@@ -498,6 +498,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
       height: 100lvh;
       bottom: auto;
     }
+    :root[data-ime="open"] .app-shell {
+      min-height: 0;
+    }
   }
 }
 

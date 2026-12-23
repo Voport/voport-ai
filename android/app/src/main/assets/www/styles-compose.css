@@ -1324,8 +1324,9 @@
 /* Unified Cerulean Blue Brand Curtain Splash (Matches default app-icon-cerulean.png) */
 html:has(body.vp-boot-active),
 body.vp-boot-active {
-  background: #1360D8 !important;
-  background-image: none !important;
+  background: linear-gradient(155deg, #3AA0FF 0%, #1E7BF2 52%, #1360D8 100%) !important;
+  background-attachment: fixed !important;
+  background-size: 100vw 100lvh !important;
 }
 
 .vp-boot-overlay {
@@ -1333,17 +1334,14 @@ body.vp-boot-active {
   top: 0;
   left: 0;
   right: 0;
-  bottom: -100px;
-  padding-bottom: 100px;
-  min-height: 100vh;
-  min-height: 100lvh;
+  bottom: 0;
   z-index: 950;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(155deg, #3AA0FF 0%, #1E7BF2 52%, #1360D8 100%);
+  background: transparent;
   --vp-loader-bar: rgba(255, 255, 255, 0.92);
   --vp-loader-bar-center: #FFFFFF;
   --vp-loader-plane: #FFFFFF;

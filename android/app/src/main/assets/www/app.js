@@ -8228,6 +8228,53 @@
     });
 
     bindAppUpdateUi();
+    bindWebViewportKeyboard();
+  }
+
+  function bindWebViewportKeyboard() {
+    if (native) return;
+    const shell = document.querySelector(".app-shell");
+    const syncViewport = () => {
+      const vv = window.visualViewport;
+      const focusedEl = document.activeElement;
+      const isInputFocused = !!(
+        focusedEl &&
+        (focusedEl.tagName === "TEXTAREA" ||
+          (focusedEl.tagName === "INPUT" && !["checkbox", "radio", "file", "button", "submit"].includes((focusedEl.type || "").toLowerCase())))
+      );
+      const layoutH = window.innerHeight || document.documentElement.clientHeight || 0;
+      const vvH = vv ? Math.round(vv.height) : layoutH;
+      const vvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      const kbHeight = Math.max(0, layoutH - vvH - vvTop);
+      const imeOpen = kbHeight > 90 || (isInputFocused && vvH < layoutH - 40) || isInputFocused;
+
+      if (imeOpen) {
+        document.documentElement.dataset.ime = "open";
+        document.documentElement.style.setProperty("--ime-bottom", kbHeight + "px");
+        if (shell && vv && vvH > 180) {
+          shell.style.top = vvTop + "px";
+          shell.style.height = vvH + "px";
+          shell.style.bottom = "auto";
+        }
+        if (window.scrollY !== 0) {
+          try { window.scrollTo(0, 0); } catch (_) {}
+        }
+      } else {
+        delete document.documentElement.dataset.ime;
+        document.documentElement.style.setProperty("--ime-bottom", "0px");
+        if (shell) {
+          shell.style.top = "";
+          shell.style.height = "";
+          shell.style.bottom = "";
+        }
+      }
+    };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewport);
+      window.visualViewport.addEventListener("scroll", syncViewport);
+    }
+    document.addEventListener("focusin", () => setTimeout(syncViewport, 60));
+    document.addEventListener("focusout", () => setTimeout(syncViewport, 120));
   }
 
   /* ==================== GITHUB RELEASE UPDATE CHECK & ONE-CLICK UPGRADE ==================== */
