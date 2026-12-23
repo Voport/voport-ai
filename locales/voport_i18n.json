@@ -3729,6 +3729,222 @@
       "ja": "リリースページ ↗",
       "ko": "릴리스 페이지 ↗",
       "es": "GitHub Releases ↗"
+    },
+    "onboard.pill_unpaired": {
+      "en": "No device paired",
+      "zh-CN": "未添加设备",
+      "zh-TW": "未新增裝置",
+      "ja": "未接続デバイス",
+      "ko": "연결된 기기 없음",
+      "es": "Sin dispositivo"
+    },
+    "onboard.title_quota": {
+      "en": "Connect your first computer",
+      "zh-CN": "连接你的第一台电脑",
+      "zh-TW": "連線你的第一台電腦",
+      "ja": "最初のパソコンを接続",
+      "ko": "첫 번째 컴퓨터 연결",
+      "es": "Conecta tu primera computadora"
+    },
+    "onboard.sub_quota": {
+      "en": "Pair once to monitor AI quotas, live tasks, and control desktop agents from your phone.",
+      "zh-CN": "绑定后即可在手机实时查看 AI 额度、任务进度，并用语音远程操控电脑。",
+      "zh-TW": "綁定後即可在手機即時查看 AI 額度、任務進度，並用語音遠端操控電腦。",
+      "ja": "ペアリングすると、スマホからAI残量・タスク進捗の確認や音声操作ができます。",
+      "ko": "연결하면 휴대폰에서 AI 할당량, 작업 현황을 확인하고 음성으로 제어할 수 있습니다.",
+      "es": "Vincúlala para ver cuotas de IA, tareas en vivo y controlar tu escritorio por voz."
+    },
+    "onboard.title_activity": {
+      "en": "No computer connected yet",
+      "zh-CN": "还没有连接的电脑",
+      "zh-TW": "還沒有連線的電腦",
+      "ja": "接続されたPCがありません",
+      "ko": "연결된 컴퓨터가 없습니다",
+      "es": "Aún no hay computadora conectada"
+    },
+    "onboard.sub_activity": {
+      "en": "Scan the desktop QR code to stream live task progress and full AI replies here.",
+      "zh-CN": "扫码绑定电脑后，这里会实时汇总所有 Agent 的运行动态与完整回复。",
+      "zh-TW": "掃碼綁定電腦後，這裡會即時彙總所有 Agent 的執行動態與完整回覆。",
+      "ja": "PCのQRコードをスキャンすると、全エージェントの進捗と回答がここに表示されます。",
+      "ko": "PC QR 코드를 스캔하면 모든 에이전트의 실시간 진행 상황과 답변이 표시됩니다.",
+      "es": "Escanea el QR de escritorio para ver aquí el progreso en vivo y las respuestas."
+    },
+    "onboard.title_voice": {
+      "en": "Connect a computer to start",
+      "zh-CN": "先连接电脑，再开始语音操控",
+      "zh-TW": "先連線電腦，再開始語音操控",
+      "ja": "PCを接続して音声操作を開始",
+      "ko": "컴퓨터를 연결하고 음성 제어 시작",
+      "es": "Conecta una PC para empezar"
+    },
+    "onboard.sub_voice": {
+      "en": "Pair your desktop first, then hold to talk or send prompts straight into desktop sessions.",
+      "zh-CN": "扫码配对后即可按住说话或发送文字，将指令直达桌面端会话。",
+      "zh-TW": "掃碼配對後即可按住說話或傳送文字，將指令直達桌面端對話。",
+      "ja": "ペアリング後、長押し音声やテキスト入力でデスクトップセッションへ直接送信できます。",
+      "ko": "페어링 후 길게 눌러 말하거나 텍스트를 데스크톱 세션으로 바로 보낼 수 있습니다.",
+      "es": "Vincula tu escritorio primero para dictar o enviar mensajes a tus sesiones."
+    },
+    "onboard.step1_title": {
+      "en": "Open VoPort on your computer",
+      "zh-CN": "在电脑打开 VoPort 桌面端",
+      "zh-TW": "在電腦開啟 VoPort 桌面端",
+      "ja": "PCで VoPort デスクトップを起動",
+      "ko": "컴퓨터에서 VoPort 데스크톱 실행",
+      "es": "Abre VoPort en tu computadora"
+    },
+    "onboard.step1_sub": {
+      "en": "macOS & Windows · open-source, runs locally",
+      "zh-CN": "支持 macOS 与 Windows，免费开源本地运行",
+      "zh-TW": "支援 macOS 與 Windows，免費開源本機執行",
+      "ja": "macOS / Windows 対応・オープンソースでローカル動作",
+      "ko": "macOS 및 Windows 지원 · 오픈소스 로컬 실행",
+      "es": "macOS y Windows · código abierto y local"
+    },
+    "onboard.step2_title": {
+      "en": "Open the Pairing QR page",
+      "zh-CN": "打开电脑端「配对二维码」",
+      "zh-TW": "開啟電腦端「配對 QR Code」",
+      "ja": "PC側で「ペアリングQR」を表示",
+      "ko": "PC에서 「페어링 QR 코드」 열기",
+      "es": "Abre el código QR de vinculación"
+    },
+    "onboard.step2_sub": {
+      "en": "Click the tray icon → Show Pairing QR",
+      "zh-CN": "点击桌面托盘图标 → 打开配对页",
+      "zh-TW": "點擊桌面系統列圖示 → 開啟配對頁",
+      "ja": "トレイアイコンをクリック → ペアリングQRを表示",
+      "ko": "트레이 아이콘 클릭 → 페어링 QR 열기",
+      "es": "Haz clic en el icono de bandeja → Código QR"
+    },
+    "onboard.step3_title": {
+      "en": "Tap below to scan & pair",
+      "zh-CN": "点击下方按钮扫码连接",
+      "zh-TW": "點擊下方按鈕掃碼連線",
+      "ja": "下のボタンからスキャンして接続",
+      "ko": "아래 버튼을 눌러 스캔하여 연결",
+      "es": "Toca abajo para escanear y conectar"
+    },
+    "onboard.step3_sub": {
+      "en": "Works on the same Wi-Fi or Tailscale",
+      "zh-CN": "同一 Wi-Fi 或 Tailscale 均可秒连",
+      "zh-TW": "同一 Wi-Fi 或 Tailscale 皆可秒連",
+      "ja": "同じWi-FiまたはTailscaleで即接続",
+      "ko": "같은 Wi-Fi 또는 Tailscale에서 즉시 연결",
+      "es": "Funciona en el mismo Wi-Fi o Tailscale"
+    },
+    "onboard.scan_cta": {
+      "en": "Scan to Connect Computer",
+      "zh-CN": "扫码连接电脑",
+      "zh-TW": "掃碼連線電腦",
+      "ja": "QRをスキャンしてPC接続",
+      "ko": "QR 스캔으로 컴퓨터 연결",
+      "es": "Escanear para conectar PC"
+    },
+    "onboard.web_cta": {
+      "en": "Connect via Address / Token",
+      "zh-CN": "输入电脑地址连接",
+      "zh-TW": "輸入電腦位址連線",
+      "ja": "PCアドレスを入力して接続",
+      "ko": "컴퓨터 주소로 연결",
+      "es": "Conectar con dirección / token"
+    },
+    "onboard.web_hint": {
+      "en": "On iOS / browser, you can also scan the desktop Web QR directly with your system camera.",
+      "zh-CN": "提示：在 iPhone / 浏览器中，也可直接用系统相机扫电脑端「浏览器直连码」自动绑定。",
+      "zh-TW": "提示：在 iPhone / 瀏覽器中，也可直接用系統相機掃電腦端「瀏覽器直連碼」自動綁定。",
+      "ja": "ヒント：iPhoneやブラウザでは、標準カメラでPC側のWeb直結QRをスキャンしても自動接続できます。",
+      "ko": "팁: iPhone/브라우저에서는 기본 카메라로 PC의 웹 직결 QR을 스캔해 바로 연결할 수도 있습니다.",
+      "es": "Tip: en iOS o navegador, también puedes escanear el QR Web con la cámara del sistema."
+    },
+    "onboard.manual_link": {
+      "en": "Enter IP manually",
+      "zh-CN": "手动输入地址",
+      "zh-TW": "手動輸入位址",
+      "ja": "手動でIP入力",
+      "ko": "IP 직접 입력",
+      "es": "Ingresar IP manual"
+    },
+    "onboard.get_desktop_link": {
+      "en": "Need desktop app?",
+      "zh-CN": "还没装电脑端？",
+      "zh-TW": "還沒裝電腦端？",
+      "ja": "PC版がまだですか？",
+      "ko": "PC 앱이 없나요?",
+      "es": "¿Necesitas la app de PC?"
+    },
+    "onboard.dl_title": {
+      "en": "Install VoPort on your computer",
+      "zh-CN": "在电脑上安装 VoPort 桌面端",
+      "zh-TW": "在電腦上安裝 VoPort 桌面端",
+      "ja": "PCに VoPort デスクトップをインストール",
+      "ko": "컴퓨터에 VoPort 데스크톱 설치",
+      "es": "Instala VoPort en tu computadora"
+    },
+    "onboard.dl_desc": {
+      "en": "VoPort connects directly to the local bridge on your Mac or Windows PC (open-source, zero cloud upload). Open this link on your computer to download:",
+      "zh-CN": "VoPort 手机端需连接你电脑上运行的本地桥接（支持 macOS / Windows，开源免费、零云端上传）。请复制下方链接到电脑浏览器下载：",
+      "zh-TW": "VoPort 手機端需連線你電腦上執行的本機橋接（支援 macOS / Windows，開源免費、零雲端上傳）。請複製下方連結到電腦瀏覽器下載：",
+      "ja": "スマホ版はMac/Windows上のローカルブリッジに直接接続します（オープンソース・クラウド送信なし）。PCのブラウザで以下を開いてダウンロードしてください：",
+      "ko": "모바일 앱은 Mac/Windows의 로컬 브리지에 직접 연결됩니다(오픈소스, 클라우드 업로드 없음). 아래 링크를 PC 브라우저에서 열어 다운로드하세요:",
+      "es": "VoPort se conecta al puente local en tu Mac o Windows (código abierto, sin subir a la nube). Abre este enlace en tu computadora:"
+    },
+    "onboard.dl_copy_btn": {
+      "en": "Copy link for computer",
+      "zh-CN": "复制链接发给电脑",
+      "zh-TW": "複製連結傳給電腦",
+      "ja": "PC用にリンクをコピー",
+      "ko": "PC용 링크 복사",
+      "es": "Copiar enlace para PC"
+    },
+    "onboard.dl_copied": {
+      "en": "Download link copied — open it on your computer",
+      "zh-CN": "已复制下载链接，发到电脑浏览器打开即可",
+      "zh-TW": "已複製下載連結，傳到電腦瀏覽器開啟即可",
+      "ja": "リンクをコピーしました。PCのブラウザで開いてください",
+      "ko": "링크가 복사되었습니다. PC 브라우저에서 열어보세요",
+      "es": "Enlace copiado: ábrelo en tu computadora"
+    },
+    "onboard.trouble_title": {
+      "en": "Could not reach {host}",
+      "zh-CN": "暂时无法连接到 {host}",
+      "zh-TW": "暫時無法連線到 {host}",
+      "ja": "{host} に接続できませんでした",
+      "ko": "{host}에 연결할 수 없습니다",
+      "es": "No se pudo conectar con {host}"
+    },
+    "onboard.trouble_tip1": {
+      "en": "Ensure phone and computer are on the same Wi-Fi (or both on Tailscale)",
+      "zh-CN": "确认手机与电脑连接在同一个 Wi-Fi（或均已开启 Tailscale）",
+      "zh-TW": "確認手機與電腦連線在同一個 Wi-Fi（或皆已開啟 Tailscale）",
+      "ja": "スマホとPCが同じWi-Fi（または両方Tailscale）に接続されているか確認",
+      "ko": "휴대폰과 컴퓨터가 같은 Wi-Fi(또는 둘 다 Tailscale)에 있는지 확인하세요",
+      "es": "Asegúrate de estar en el mismo Wi-Fi (o ambos en Tailscale)"
+    },
+    "onboard.trouble_tip2": {
+      "en": "Check that VoPort desktop app is running on your computer",
+      "zh-CN": "确认电脑桌面端 VoPort 处于运行状态",
+      "zh-TW": "確認電腦桌面端 VoPort 處於執行狀態",
+      "ja": "PC側で VoPort デスクトップが起動しているか確認",
+      "ko": "컴퓨터에서 VoPort 데스크톱 앱이 실행 중인지 확인하세요",
+      "es": "Verifica que VoPort esté ejecutándose en tu computadora"
+    },
+    "onboard.trouble_tip3": {
+      "en": "On Windows, allow port 8768 in Windows Defender Firewall",
+      "zh-CN": "Windows 用户请检查防火墙是否放行 8768 端口",
+      "zh-TW": "Windows 使用者請檢查防火牆是否放行 8768 連接埠",
+      "ja": "Windowsの場合、ファイアウォールでポート8768が許可されているか確認",
+      "ko": "Windows에서는 방화벽에서 8768 포트가 허용되어 있는지 확인하세요",
+      "es": "En Windows, permite el puerto 8768 en el firewall"
+    },
+    "onboard.retry_btn": {
+      "en": "Retry connection",
+      "zh-CN": "重试连接",
+      "zh-TW": "重試連線",
+      "ja": "再接続",
+      "ko": "다시 연결",
+      "es": "Reintentar conexión"
     }
   }
 }

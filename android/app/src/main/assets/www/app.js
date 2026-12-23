@@ -2936,6 +2936,7 @@
 
     hideBanner();
     setConnVisual("online", state.activeHostLabel || found.transportLabel);
+    syncZeroDeviceOnboarding();
     applyDeviceAppearance(found.device);
     renderDeviceList();
     renderHostDropdown();
@@ -3063,8 +3064,15 @@
       state.activeBaseUrl = "";
       state.activeTransport = "offline";
       state.health = null;
-      setConnVisual("offline", `${state.activeHostLabel || t("net.this_pc")} · ${t("common.disconnected")}`);
-      showBanner(t("net.offline_banner_title"), t("net.offline_banner_sub"), true);
+      if (!hasAnyPairedDevice()) {
+        setConnVisual("idle", t("onboard.pill_unpaired"));
+        hideBanner();
+        syncZeroDeviceOnboarding();
+      } else {
+        setConnVisual("offline", `${state.activeHostLabel || t("net.this_pc")} · ${t("common.disconnected")}`);
+        showBanner(t("net.offline_banner_title"), t("net.offline_banner_sub"), true);
+        syncZeroDeviceOnboarding();
+      }
       renderDeviceList();
       renderHostDropdown();
       updateSettingsMeta();
@@ -3181,12 +3189,23 @@
     if (extraCount > 0) rows.push([t("pair.row_backup"), t("pair.row_backup_val", { n: extraCount })]);
     rows.push([t("pair.row_sec"), dev.token ? t("pair.sec_token") : t("pair.sec_lan")]);
 
+    const troubleHtml = !connected ? `
+      <div class="pair-trouble-box">
+        <div class="pair-trouble-title">${escapeHtml(t("onboard.trouble_title", { host: activeAddr }))}</div>
+        <ul class="pair-trouble-list">
+          <li>${escapeHtml(t("onboard.trouble_tip1"))}</li>
+          <li>${escapeHtml(t("onboard.trouble_tip2"))}</li>
+          <li>${escapeHtml(t("onboard.trouble_tip3"))}</li>
+        </ul>
+      </div>
+    ` : "";
+
     details.innerHTML = rows.map(([k, v]) => `
       <div class="modal-detail-row">
         <span class="modal-detail-k">${escapeHtml(k)}</span>
         <span class="modal-detail-v mono">${escapeHtml(v)}</span>
       </div>
-    `).join("");
+    `).join("") + troubleHtml;
 
     closeHostDropdown();
     modal.hidden = false;
@@ -3456,6 +3475,7 @@
     const visible = getVisibleDevices();
     if (!visible.length) {
       container.innerHTML = `<div class="device-empty-state">${t("settings.no_devices")}</div>`;
+      syncZeroDeviceOnboarding();
       return;
     }
     container.innerHTML = visible.map((dev) => {
@@ -4601,6 +4621,12 @@
   }
 
   function renderActivityView() {
+    if (!hasAnyPairedDevice()) {
+      const badge = $("navActivityBadge");
+      if (badge) badge.hidden = true;
+      syncZeroDeviceOnboarding();
+      return;
+    }
     const bundle = getAllDevicesSessionsBundle();
     const listEl = $("activitySessionList");
     const sum = bundle.summary;
@@ -7094,6 +7120,7 @@
     if ($("replyReaderDrawer") && !$("replyReaderDrawer").hidden) { closeReplyReader(); return true; }
     if (state.composeTrayOpen) { closeSkillPicker(); return true; }
     if ($("historyDrawer") && !$("historyDrawer").hidden) { closeHistoryDrawer(); return true; }
+    if ($("desktopDownloadModal") && !$("desktopDownloadModal").hidden) { closeDesktopDownloadModal(); return true; }
     if ($("pairSuccessModal") && !$("pairSuccessModal").hidden) { closePairResultModal(); return true; }
     if ($("renameDeviceModal") && !$("renameDeviceModal").hidden) { closeRenameModal(); return true; }
     if ($("hostDropdown") && !$("hostDropdown").hidden) { closeHostDropdown(); return true; }
@@ -7104,6 +7131,122 @@
     showSnack("再按一次返回退出 VoPort");
     return true;
   };
+
+  function hasAnyPairedDevice() {
+    return getVisibleDevices().length > 0 || !!state.activeBaseUrl;
+  }
+
+  function hasNativeQrScanner() {
+    return !!(native && typeof native.startQrScan === "function");
+  }
+
+  function openManualDeviceAdd() {
+    switchTab("settings");
+    switchSettingsCat("devices", true);
+    const form = $("addDeviceForm");
+    if (form) {
+      form.hidden = false;
+      const hostInput = $("devHostInput");
+      if (hostInput) setTimeout(() => { try { hostInput.focus(); } catch (_) {} }, 60);
+    }
+  }
+
+  function openDesktopDownloadModal() {
+    const modal = $("desktopDownloadModal");
+    if (modal) modal.hidden = false;
+  }
+
+  function closeDesktopDownloadModal() {
+    const modal = $("desktopDownloadModal");
+    if (modal) modal.hidden = true;
+  }
+
+  function renderOnboardingCardHtml(tabKey) {
+    const titleKey = tabKey === "activity"
+      ? "onboard.title_activity"
+      : (tabKey === "voice" ? "onboard.title_voice" : "onboard.title_quota");
+    const subKey = tabKey === "activity"
+      ? "onboard.sub_activity"
+      : (tabKey === "voice" ? "onboard.sub_voice" : "onboard.sub_quota");
+    const canScan = hasNativeQrScanner();
+    const primaryAction = canScan ? "scan" : "manual";
+    const primaryLabel = canScan ? t("onboard.scan_cta") : t("onboard.web_cta");
+    const webHintHtml = canScan ? "" : `<div class="onboard-web-hint">${escapeHtml(t("onboard.web_hint"))}</div>`;
+    return `
+      <div class="onboard-card">
+        <div class="onboard-hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M8 20h8M12 16v4"></path>
+          </svg>
+        </div>
+        <h2 class="onboard-title">${escapeHtml(t(titleKey))}</h2>
+        <p class="onboard-sub">${escapeHtml(t(subKey))}</p>
+        <div class="onboard-steps">
+          <div class="onboard-step">
+            <span class="onboard-step-num">1</span>
+            <div class="onboard-step-body">
+              <strong>${escapeHtml(t("onboard.step1_title"))}</strong>
+              <span>${escapeHtml(t("onboard.step1_sub"))}</span>
+            </div>
+          </div>
+          <div class="onboard-step">
+            <span class="onboard-step-num">2</span>
+            <div class="onboard-step-body">
+              <strong>${escapeHtml(t("onboard.step2_title"))}</strong>
+              <span>${escapeHtml(t("onboard.step2_sub"))}</span>
+            </div>
+          </div>
+          <div class="onboard-step">
+            <span class="onboard-step-num">3</span>
+            <div class="onboard-step-body">
+              <strong>${escapeHtml(t("onboard.step3_title"))}</strong>
+              <span>${escapeHtml(t("onboard.step3_sub"))}</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="onboard-cta" data-onboard-action="${primaryAction}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"></path>
+          </svg>
+          <span>${escapeHtml(primaryLabel)}</span>
+        </button>
+        ${webHintHtml}
+        <div class="onboard-links">
+          ${canScan ? `<button type="button" class="onboard-link" data-onboard-action="manual">${escapeHtml(t("onboard.manual_link"))}</button><span class="onboard-link-sep" aria-hidden="true">·</span>` : ""}
+          <button type="button" class="onboard-link" data-onboard-action="desktop-dl">${escapeHtml(t("onboard.get_desktop_link"))}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function syncZeroDeviceOnboarding() {
+    const isZero = !hasAnyPairedDevice();
+    const vQuotas = $("viewQuotas");
+    const vActivity = $("viewActivity");
+    const vVoice = $("viewVoice");
+    const vVoiceHost = $("voiceOnboardHost");
+    if (vQuotas) vQuotas.classList.toggle("is-zero-device", isZero);
+    if (vActivity) vActivity.classList.toggle("is-zero-device", isZero);
+    if (vVoice) vVoice.classList.toggle("is-zero-device", isZero);
+    if (isZero) {
+      const qCanvas = $("quotaCanvas");
+      if (qCanvas) qCanvas.innerHTML = renderOnboardingCardHtml("quota");
+      const aList = $("activitySessionList");
+      if (aList) aList.innerHTML = renderOnboardingCardHtml("activity");
+      if (vVoiceHost) {
+        vVoiceHost.hidden = false;
+        vVoiceHost.innerHTML = renderOnboardingCardHtml("voice");
+      }
+      if (!state.activeBaseUrl && $("connPill") && $("connPill").dataset.state !== "connecting") {
+        setConnVisual("idle", t("onboard.pill_unpaired"));
+        hideBanner();
+      }
+    } else if (vVoiceHost) {
+      vVoiceHost.hidden = true;
+      vVoiceHost.innerHTML = "";
+    }
+  }
 
   function launchQrScanner() {
     if (!native || typeof native.startQrScan !== "function") {
@@ -7299,6 +7442,7 @@
             if (state.quotas) renderQuotas(state.quotas);
             renderActivityView();
             renderAgentSessionsPanel();
+            syncZeroDeviceOnboarding();
             renderAgentToggleList();
             renderDeviceList();
             updateTalkHud();
@@ -7361,6 +7505,35 @@
       });
     }
     $("pairSuccessOkBtn").addEventListener("click", () => { haptic("click"); closePairResultModal(); });
+    if ($("desktopDownloadCloseBtn")) {
+      $("desktopDownloadCloseBtn").addEventListener("click", () => { haptic("click"); closeDesktopDownloadModal(); });
+    }
+    if ($("desktopDownloadModal")) {
+      $("desktopDownloadModal").addEventListener("click", (e) => {
+        if (e.target === $("desktopDownloadModal")) { haptic("click"); closeDesktopDownloadModal(); }
+      });
+    }
+    if ($("desktopDownloadCopyBtn")) {
+      $("desktopDownloadCopyBtn").addEventListener("click", () => {
+        haptic("click");
+        const url = ($("desktopDownloadUrl") && $("desktopDownloadUrl").textContent.trim()) || "https://github.com/Voport/voport-ai/releases/latest";
+        if (native && typeof native.copyToClipboard === "function") {
+          try { native.copyToClipboard(url); } catch (_) {}
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).catch(() => {});
+        }
+        showSnack(t("onboard.dl_copied"), 3000);
+      });
+    }
+    document.addEventListener("click", (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest("[data-onboard-action]") : null;
+      if (!btn) return;
+      haptic("click");
+      const act = btn.dataset.onboardAction;
+      if (act === "scan") launchQrScanner();
+      else if (act === "manual") openManualDeviceAdd();
+      else if (act === "desktop-dl") openDesktopDownloadModal();
+    });
     $("renameCancelBtn").addEventListener("click", () => { haptic("click"); closeRenameModal(); });
     $("renameResetBtn").addEventListener("click", () => { haptic("click"); applyRenameDevice(""); });
     $("renameDeviceForm").addEventListener("submit", (e) => {

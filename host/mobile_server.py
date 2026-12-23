@@ -955,6 +955,9 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     uri_esc = html.escape(str(info.get("uri") or ""))
     svg_raw = str(info.get("svg") or "")
     web_svg_raw = str(info.get("web_svg") or "")
+    apk_url = str(info.get("apk_url") or "https://github.com/Voport/voport-ai/releases/latest")
+    apk_url_esc = html.escape(apk_url)
+    apk_svg_raw = str(info.get("apk_svg") or "") or pairing.render_svg_qr(apk_url)
     auth_required = bool(info.get("auth_required"))
     token_esc = html.escape(str(info.get("token") or ""))
 
@@ -1482,7 +1485,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
           <div class="qr-mat">
             <div id="qr-box">{svg_raw}</div>
           </div>
-          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort AI</strong><br>设置 → 电脑设备管理 → <strong>扫码配对</strong></div>
+          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）</div>
         </div>
         <div class="qr-footer">
           <div class="uri-box">
@@ -1495,6 +1498,23 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
             <button type="button" id="refresh-btn">刷新</button>
           </div>
         </div>
+        <details class="apk-dl-drawer" style="margin-top:12px;width:100%;border:1px dashed rgba(100,116,139,0.35);border-radius:12px;padding:8px 10px;background:rgba(15,23,42,0.03);">
+          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#475569;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span>还没装 Android App？扫码下载最新版 APK</span>
+            <span style="font-size:11px;font-weight:600;color:#0284c7;">GitHub Latest ▾</span>
+          </summary>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(100,116,139,0.18);display:flex;align-items:center;gap:12px;">
+            <div style="width:96px;height:96px;flex:0 0 96px;background:#fff;padding:6px;border-radius:8px;border:1px solid rgba(15,23,42,0.08);" id="apk-qr-box">{apk_svg_raw}</div>
+            <div style="flex:1;min-width:0;text-align:left;font-size:12px;line-height:1.45;color:#475569;">
+              <div style="font-weight:700;color:#0f172a;margin-bottom:3px;">Android 正式版安装包</div>
+              <div style="margin-bottom:8px;">用安卓手机相机/浏览器扫码，直达 GitHub Releases 下载最新 <code>.apk</code>，装完后切回上方「App 扫码」绑定。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a href="{apk_url_esc}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#0284c7;text-decoration:none;padding:4px 8px;border-radius:6px;border:1px solid rgba(2,132,199,0.35);">打开 Releases ↗</a>
+                <button type="button" id="copy-apk-url-btn" data-url="{apk_url_esc}" style="font-size:11px;padding:4px 8px;">复制下载链接</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
 
       <div class="right-col">
@@ -1621,7 +1641,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     if (qrHint) {{
       qrHint.innerHTML = isWeb
         ? '用 <strong>iPhone 相机 / Safari</strong> 扫码直达网页版<br>点击分享 → <strong>添加到主屏幕</strong> 即像 App 运行'
-        : '打开手机 <strong>VoPort AI</strong><br>设置 → 电脑设备管理 → <strong>扫码配对</strong>';
+        : '打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）';
     }}
     if (qrTabApp && qrTabWeb) {{
       qrTabApp.style.background = isWeb ? '' : '#1e293b';
@@ -1631,6 +1651,15 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       qrTabWeb.style.color = isWeb ? '#fff' : '';
       qrTabWeb.style.borderColor = isWeb ? '#1e293b' : '';
     }}
+  }}
+  const copyApkBtn = document.getElementById('copy-apk-url-btn');
+  if (copyApkBtn) {{
+    copyApkBtn.addEventListener('click', function() {{
+      const u = copyApkBtn.getAttribute('data-url') || '';
+      if (u && navigator.clipboard && navigator.clipboard.writeText) {{
+        navigator.clipboard.writeText(u).then(function() {{ showToast('已复制最新版 APK 下载地址'); }}).catch(function() {{ showToast('复制失败，请手动打开链接'); }});
+      }}
+    }});
   }}
   if (qrTabApp) qrTabApp.addEventListener('click', function() {{ qrMode = 'app'; renderQrMode(); }});
   if (qrTabWeb) qrTabWeb.addEventListener('click', function() {{ qrMode = 'web'; renderQrMode(); }});
@@ -2322,12 +2351,16 @@ class MobileCompanionState:
             frag_parts.append(f"name={quote(self.hostname, safe='')}")
         web_url = f"http://{primary_host}:{port}/m/" + ("#" + "&".join(frag_parts) if frag_parts else "")
         web_svg = pairing.render_svg_qr(web_url)
+        apk_url = "https://github.com/Voport/voport-ai/releases/latest"
+        apk_svg = pairing.render_svg_qr(apk_url)
         return {
             "ok": True,
             "uri": uri,
             "svg": svg,
             "web_url": web_url,
             "web_svg": web_svg,
+            "apk_url": apk_url,
+            "apk_svg": apk_svg,
             "name": self.hostname,
             "os": self.os_name,
             "port": port,
