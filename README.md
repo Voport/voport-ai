@@ -2,6 +2,7 @@
 
 <p align="center">
   <strong>Code from the couch. Keep your AI agents on your desk.</strong><br/>
+  <strong>躺在沙发上写代码，把 AI 编程助手留在电脑桌面。</strong><br/>
   A warm, local-first companion for macOS, Windows, Android, and iOS — live quotas, offline voice input, remote prompts, and 4 playful built-in skins.
 </p>
 
@@ -21,6 +22,8 @@
 </p>
 
 VoPort turns your phone into a tactile mission control &amp; offline voice console for the AI coding agents running on your computers — **zero cloud middleman, zero audio upload, instant QR pairing, and automatic LAN / USB / Tailscale failover**.
+
+> **简体中文简介**：**VoPort AI** 是一款**本地优先、零云端中转**的多设备 AI 编程伴侣，把你的手机变成电脑端 AI Agent（Codex、Antigravity、Claude Code、WorkBuddy 等 18 款）的远程控制台——支持**实时额度监控、本机离线语音转写、会话队列与远程多题弹窗确认、全屏桌面看板**以及 **4 套深/浅色皮肤**；支持 **macOS / Windows / Android** 客户端，以及 **iPhone 免安装 Safari 网页版（添加到主屏幕即可全屏运行）**。👉 **[阅读完整简体中文文档 (`README.zh-CN.md`)](README.zh-CN.md)**
 
 ---
 
