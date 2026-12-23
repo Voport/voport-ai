@@ -7512,6 +7512,53 @@
         else if (state.toolboxTab !== "media") fetchSkillsForActiveAgent(false);
       });
     });
+    if ($("attachFileInput")) {
+      $("attachFileInput").addEventListener("change", async (e) => {
+        const input = e.target;
+        const files = input && input.files ? Array.from(input.files) : [];
+        if (!files.length) return;
+        if (!state.activeBaseUrl) {
+          showSnack("当前电脑未连接，无法上传附件");
+          return;
+        }
+        for (const file of files) {
+          const fname = (file && file.name) ? file.name : `photo_${Date.now()}.jpg`;
+          showSnack(`正在上传：${fname}…`, 2500);
+          try {
+            const headers = {
+              "Content-Type": file.type || "application/octet-stream",
+              "X-VoPort-Client-Id": getWebClientId(),
+              "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
+            };
+            if (state.activeToken) headers["X-VoPort-Token"] = state.activeToken;
+            const resp = await fetch(
+              `${state.activeBaseUrl}/api/attachments/upload-raw?filename=${encodeURIComponent(fname)}`,
+              { method: "POST", headers, body: file }
+            );
+            const res = await resp.json().catch(() => ({}));
+            if (resp.ok && res && res.ok && res.path) {
+              const isImg = /^image\//i.test(file.type || "") || /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(fname);
+              const thumb = isImg && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
+              state.selectedAttachments.push({
+                id: "web_att_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8),
+                name: res.filename || fname,
+                path: res.path,
+                thumb,
+              });
+              renderSelectedSkillsBar();
+              if (state.composeTrayOpen) renderComposeTray();
+              haptic("success");
+              showSnack(`已添加附件：${res.filename || fname}`);
+            } else {
+              showSnack((res && res.error) || `附件上传失败 (HTTP ${resp.status})`);
+            }
+          } catch (err) {
+            showSnack("上传失败：" + ((err && err.message) ? err.message : String(err)));
+          }
+        }
+        try { input.value = ""; } catch (_) {}
+      });
+    }
     if ($("composeTrayBody")) {
       $("composeTrayBody").addEventListener("click", (e) => {
         const actBtn = e.target && e.target.closest ? e.target.closest("[data-tray-act]") : null;
