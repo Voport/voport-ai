@@ -632,8 +632,9 @@
 }
 
 .reply-reader-card {
-  max-height: 86vh;
-  height: 82vh;
+  max-height: 90vh;
+  height: 88vh;
+  padding-bottom: 0 !important;
   display: flex;
   flex-direction: column;
 }
@@ -775,7 +776,7 @@
 }
 
 .reply-reader-foot {
-  padding: 10px 14px calc(12px + var(--inset-bottom));
+  padding: 8px 0 calc(var(--inset-bottom) + 4px);
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
