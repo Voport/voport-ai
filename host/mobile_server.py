@@ -4542,6 +4542,8 @@ class MobileCompanionState:
             skill_kwargs["new_session"] = True
             if clean_proj and clean_proj != "未归类对话":
                 skill_kwargs["window_title"] = clean_proj
+                if get_adapter(agent_key).requires_strict_project_new_session():
+                    skill_kwargs["strict_project_new_session"] = True
         was_busy_before_send = False
         if auto_send and not interrupt_first and not new_session and not bypass_queue:
             try:

@@ -20,6 +20,7 @@ class WorkBuddyAdapter(AgentAdapter):
         has_desktop_queue_feedback=False,
         skill_trigger="/",
         supports_project_new_session=True,
+        strict_project_new_session=True,
         has_quota=True,
         quota_protocol="wbipc_local",
     )
@@ -43,6 +44,7 @@ class CodeBuddyAdapter(AgentAdapter):
         has_desktop_queue_feedback=False,
         skill_trigger="/",
         supports_project_new_session=True,
+        strict_project_new_session=True,
         has_quota=False,
         quota_protocol="none",
     )

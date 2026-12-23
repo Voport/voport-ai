@@ -37,6 +37,7 @@ class AgentCapabilities:
     has_desktop_queue_feedback: bool = False
     skill_trigger: str = "/"
     supports_project_new_session: bool = True
+    strict_project_new_session: bool = False
     has_quota: bool = False
     quota_protocol: str = "none"
 
@@ -70,6 +71,12 @@ class AgentAdapter:
 
     def can_use_sidebar_switch(self) -> bool:
         return bool(self.capabilities.sidebar_switchable)
+
+    def requires_strict_project_new_session(self) -> bool:
+        """Whether creating a project-scoped new session must strictly locate that project
+        in the sidebar and abort rather than falling back to global Cmd+N (e.g. single-window
+        multi-project desktop apps like Codex Desktop / WorkBuddy)."""
+        return bool(self.capabilities.strict_project_new_session)
 
     def should_fallback_to_cli(self, *, desktop_running: bool, auto_send: bool) -> bool:
         if not auto_send:

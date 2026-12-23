@@ -271,6 +271,12 @@ class TestAgentAdapters(unittest.TestCase):
                 )
             )
 
+    def test_strict_project_new_session_policy_per_agent(self):
+        self.assertTrue(get_adapter("codex").requires_strict_project_new_session())
+        self.assertTrue(get_adapter("workbuddy").requires_strict_project_new_session())
+        self.assertTrue(get_adapter("codebuddy").requires_strict_project_new_session())
+        self.assertFalse(get_adapter("antigravity").requires_strict_project_new_session())
+
 
 if __name__ == "__main__":
     unittest.main()

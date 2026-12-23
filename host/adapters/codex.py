@@ -246,6 +246,7 @@ class CodexAdapter(AgentAdapter):
         has_desktop_queue_feedback=False,
         skill_trigger="$",
         supports_project_new_session=True,
+        strict_project_new_session=True,
         has_quota=True,
         quota_protocol="jsonrpc_app_server",
     )

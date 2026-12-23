@@ -188,6 +188,7 @@ class MacChatInjector:
         skills=None,
         interrupt_first=False,
         new_session=False,
+        strict_project_new_session=False,
         deeplink_url=None,
         project_hint=None,
     ):
@@ -205,6 +206,8 @@ class MacChatInjector:
             args.append('--interrupt-first')
         if new_session:
             args.append('--new-session')
+        if strict_project_new_session:
+            args.append('--strict-project-new-session')
         if prompt_permission:
             args.append('--prompt')
         if session_id:

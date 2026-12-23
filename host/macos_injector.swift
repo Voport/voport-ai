@@ -1415,7 +1415,12 @@ struct NewSessionResult {
     let errorMessage: String?
 }
 
-func triggerNewSessionInWindow(win: AXUIElement, projectHint: String, matchedWindowTitle: String = "") -> NewSessionResult {
+func triggerNewSessionInWindow(
+    win: AXUIElement,
+    projectHint: String,
+    matchedWindowTitle: String = "",
+    strictProject: Bool = false
+) -> NewSessionResult {
     let cleanHint = projectHint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     let winFrame = axFrame(win)
     let sidebarMaxX = winFrame.map { $0.minX + max(360.0, $0.width * 0.42) } ?? 480.0
@@ -1596,7 +1601,7 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String, matchedWin
         // would create the thread in the wrong default project!
         let windowAlreadyMatchesProject = !matchedWindowTitle.isEmpty
             && windowMatchScore(windowTitle: matchedWindowTitle, hint: cleanHint) >= 50
-        if !windowAlreadyMatchesProject {
+        if strictProject || !windowAlreadyMatchesProject {
             return NewSessionResult(
                 strategy: "",
                 errorCode: "project_new_session_not_found",
@@ -2626,6 +2631,7 @@ if !submitOnly && !switchOnly && text.isEmpty && skillsArg.isEmpty {
 let autoSend = args["--auto-send"] == "true"
 let interruptFirst = args["--interrupt-first"] != nil
 let newSessionFlag = args["--new-session"] != nil
+let strictProjectNewSession = args["--strict-project-new-session"] != nil
 let promptPerm = args["--prompt"] == "true"
 let sessionIdArg = (args["--session-id"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 let deeplinkArg = (args["--deeplink"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2754,7 +2760,12 @@ if !sessionIdArg.isEmpty {
 let wf = win.flatMap { axFrame($0) }
 
 if newSessionFlag, let w = win {
-    let newRes = triggerNewSessionInWindow(win: w, projectHint: windowTitleHint, matchedWindowTitle: matchedWindowTitle)
+    let newRes = triggerNewSessionInWindow(
+        win: w,
+        projectHint: windowTitleHint,
+        matchedWindowTitle: matchedWindowTitle,
+        strictProject: strictProjectNewSession
+    )
     if let errCode = newRes.errorCode {
         emitJSON(InjectorOutput(
             ok: false,
