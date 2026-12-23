@@ -190,4 +190,6 @@ test("3-level blue unread indicator covers Agent rail, Project header, Session c
   assert.match(appJs, /function bootstrapWebModeDevice\(/, "Web/PWA mode must auto-pair from #token= hash and scrub URL");
   assert.match(appJs, /"X-VoPort-Client-Id": getWebClientId\(\)/, "Web/PWA fetch must send X-VoPort-Client-Id for server-side revoke");
   assert.match(appJs, /\/api\/attachments\/upload-raw\?filename=/, "Web/iOS Safari file input must upload via /api/attachments/upload-raw");
+  const idxHtml = fs.readFileSync(path.join(wwwDir, "index.html"), "utf8");
+  assert.match(idxHtml, /maximum-scale=1,\s*user-scalable=no/, "Viewport meta must prevent iOS Safari form focus auto-zoom");
 });
