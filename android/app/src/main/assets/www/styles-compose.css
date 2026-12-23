@@ -658,6 +658,7 @@
 .reply-reader-body {
   flex: 1;
   min-height: 0;
+  max-height: none !important;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -776,6 +777,8 @@
 }
 
 .reply-reader-foot {
+  flex-shrink: 0;
+  margin-top: auto;
   padding: 8px 0 calc(var(--inset-bottom) + 4px);
   border-top: 1px solid var(--line);
   background: var(--surface);
