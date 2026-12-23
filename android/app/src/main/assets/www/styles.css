@@ -119,8 +119,8 @@
 
 /* ==================== CLASSIC: PRECISION INSTRUMENT ==================== */
 :root {
-  --inset-top: 32px;
-  --inset-bottom: 18px;
+  --inset-top: max(12px, env(safe-area-inset-top, 32px));
+  --inset-bottom: max(14px, env(safe-area-inset-bottom, 18px));
   --ime-bottom: 0px;
   --font-sans: "Manrope", "HarmonyOS Sans SC", "Noto Sans CJK SC", "PingFang SC", Roboto, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -480,7 +480,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   background: var(--bg);
 }
 
-/* iOS Safari / Standalone PWA: prevent auto-zoom on input focus (<16px) */
+/* iOS Safari / Standalone PWA: prevent auto-zoom on input focus (<16px) & fill full physical height */
 @supports (-webkit-touch-callout: none) {
   textarea,
   input[type="text"],
@@ -492,8 +492,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   .compose-ghost-text {
     font-size: 16px !important;
   }
+  @media all and (display-mode: standalone) {
+    :root:not([data-ime="open"]) .app-shell {
+      height: 100vh;
+      height: 100lvh;
+      bottom: auto;
+    }
+  }
 }
 
+:root[data-skin="taste"],
+:root[data-skin="taste"] body,
 :root[data-skin="taste"] .app-shell {
   background-color: var(--bg);
   background-image: radial-gradient(var(--line) 1px, transparent 1px);
