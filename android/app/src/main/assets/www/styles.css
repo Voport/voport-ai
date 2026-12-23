@@ -493,7 +493,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
     font-size: 16px !important;
   }
   @media all and (display-mode: standalone) {
-    :root:not([data-ime="open"]) .app-shell {
+    :root:not([data-ime="open"]) .app-shell,
+    .sheet-modal {
       height: 100vh;
       height: 100lvh;
       bottom: auto;
@@ -3496,7 +3497,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   background: var(--surface);
   border-top: 1px solid var(--line-strong);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding: 14px 14px calc(var(--inset-bottom) + 14px);
+  padding: 14px 14px calc(var(--inset-bottom) + 6px);
   display: flex;
   flex-direction: column;
   gap: 10px;
