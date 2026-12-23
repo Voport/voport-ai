@@ -317,6 +317,29 @@ func allAppWindows(_ appEl: AXUIElement) -> [AXUIElement] {
     return wins
 }
 
+func extractSessionTitleOnly(_ hint: String) -> String {
+    let trimmed = hint.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let range = trimmed.range(of: "·") {
+        let after = trimmed[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        if after.count >= 2 {
+            return String(after)
+        }
+    }
+    return trimmed
+}
+
+func stripTrailingEllipsis(_ text: String) -> String {
+    var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    while s.hasSuffix("...") || s.hasSuffix("…") {
+        if s.hasSuffix("...") {
+            s = String(s.dropLast(3)).trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            s = String(s.dropLast(1)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+    return s
+}
+
 func windowMatchScore(windowTitle: String, hint: String) -> Int {
     let wt = windowTitle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     let ht = hint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -324,7 +347,16 @@ func windowMatchScore(windowTitle: String, hint: String) -> Int {
     if wt == ht { return 200 }
     if wt.contains(ht) || ht.contains(wt) { return 140 }
 
-    // Split hint on "·" / "|" / "—" / "/" to match project name or prompt snippet against window title
+    // Handle truncated desktop window/sidebar titles like "Little White Duck IP Trad..."
+    // or "Little White Duck IP Trad... - 发发鸭-FaFaYa"
+    let wtHead = wt.components(separatedBy: " - ").first ?? wt
+    let wtClean = stripTrailingEllipsis(wtHead)
+    let htClean = stripTrailingEllipsis(ht)
+    if wtClean.count >= 6 && (htClean.hasPrefix(wtClean) || wtClean.hasPrefix(htClean)) {
+        return 125
+    }
+
+    // Split hint on "·" / "|" / "—" / "/" to match segments against window title
     let segments = ht
         .components(separatedBy: CharacterSet(charactersIn: "·|—–/\n"))
         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -332,14 +364,18 @@ func windowMatchScore(windowTitle: String, hint: String) -> Int {
 
     var best = 0
     for seg in segments {
-        if wt.contains(seg) {
-            best = max(best, 80 + min(seg.count, 30))
+        let segClean = stripTrailingEllipsis(seg)
+        if wt.contains(segClean) {
+            best = max(best, 85 + min(segClean.count, 30))
+        }
+        if wtClean.count >= 6 && (segClean.hasPrefix(wtClean) || wtClean.hasPrefix(segClean)) {
+            best = max(best, 120)
         }
         // Also compare first 12 chars of segment (for truncated titles like "Install Android On Pixel ...")
-        if seg.count >= 6 {
-            let prefix = String(seg.prefix(12))
+        if segClean.count >= 8 {
+            let prefix = String(segClean.prefix(12))
             if wt.contains(prefix) {
-                best = max(best, 75)
+                best = max(best, 95)
             }
         }
     }
@@ -349,7 +385,7 @@ func windowMatchScore(windowTitle: String, hint: String) -> Int {
         let htWords = Set(ht.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count >= 3 })
         let overlap = wtWords.intersection(htWords)
         if overlap.count >= 2 {
-            best = 50 + overlap.count * 12
+            best = 55 + overlap.count * 12
         }
     }
     return best
@@ -441,14 +477,15 @@ func findSidebarSessionLink(_ win: AXUIElement, sessionId: String, titleHint: St
             if !titleHint.isEmpty {
                 let desc = axString(node, kAXDescriptionAttribute)
                 let title = axString(node, kAXTitleAttribute)
-                let label = !title.isEmpty ? title : desc
-                if !label.isEmpty {
+                if !title.isEmpty || !desc.isEmpty {
                     let isLeftSide: Bool = {
                         guard let wf = wf, wf.width > 0, let f = axFrame(node) else { return true }
                         return (f.minX - wf.minX) / wf.width < 0.45
                     }()
                     if isLeftSide {
-                        let sc = windowMatchScore(windowTitle: label, hint: titleHint)
+                        let sc1 = !title.isEmpty ? windowMatchScore(windowTitle: title, hint: titleHint) : 0
+                        let sc2 = !desc.isEmpty ? windowMatchScore(windowTitle: desc, hint: titleHint) : 0
+                        let sc = max(sc1, sc2)
                         if sc > fallbackScore {
                             fallbackScore = sc
                             fallbackLink = node
@@ -475,6 +512,10 @@ func switchSidebarSession(
     deeplinkUrl: String = "",
     projectHint: String = ""
 ) -> (window: AXUIElement?, strategy: String, windowTitle: String, errorCode: String?, errorMessage: String?) {
+    // Strip "<Project> · " prefix when matching a specific session so we never
+    // mistakenly click the project folder header or false-match another session in the same project.
+    let sessionTitleOnly = extractSessionTitleOnly(titleHint)
+
     // 1. Check if any already-open window is currently displaying this exact session URL or matching title
     for w in allAppWindows(appEl) {
         let url = activeWebAreaURL(w)
@@ -486,8 +527,8 @@ func switchSidebarSession(
             return (w, "session_already_open", axString(w, kAXTitleAttribute), nil, nil)
         }
     }
-    if !titleHint.isEmpty {
-        let (mWin, mTitle, mScore) = findMatchingWindow(appEl, titleHint: titleHint)
+    if !sessionTitleOnly.isEmpty {
+        let (mWin, mTitle, mScore) = findMatchingWindow(appEl, titleHint: sessionTitleOnly)
         if mScore >= 80, let w = mWin {
             _ = activateApp(app)
             _ = AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)
@@ -513,7 +554,7 @@ func switchSidebarSession(
                     let curUrl = activeWebAreaURL(w)
                     let curTitle = axString(w, kAXTitleAttribute)
                     if (!sessionId.isEmpty && urlMatchesSessionId(curUrl, sessionId: sessionId))
-                        || (!titleHint.isEmpty && windowMatchScore(windowTitle: curTitle, hint: titleHint) >= 80)
+                        || (!sessionTitleOnly.isEmpty && windowMatchScore(windowTitle: curTitle, hint: sessionTitleOnly) >= 80)
                     {
                         _ = AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)
                         AXUIElementPerformAction(w, kAXRaiseAction as CFString)
@@ -543,7 +584,7 @@ func switchSidebarSession(
     AXUIElementPerformAction(win, kAXRaiseAction as CFString)
     usleep(80_000)
 
-    var targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: titleHint)
+    var targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: sessionTitleOnly)
     if targetLink == nil && !projectHint.isEmpty {
         // Fallback: if the session's project folder is collapsed in the sidebar, expand it and re-scan
         if let projEl = findSidebarSessionLink(win, sessionId: "", titleHint: projectHint) {
@@ -554,18 +595,18 @@ func switchSidebarSession(
                 syntheticClick(at: CGPoint(x: f.midX, y: f.midY))
             }
             usleep(260_000)
-            targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: titleHint)
+            targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: sessionTitleOnly)
             if targetLink == nil, let f = axFrame(projEl), f.width >= 10, f.height >= 8 {
                 // Electron disclosure buttons sometimes ignore AXPress even when returning .success
                 syntheticClick(at: CGPoint(x: f.midX, y: f.midY))
                 usleep(280_000)
-                targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: titleHint)
+                targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: sessionTitleOnly)
             }
         }
     }
     if targetLink == nil {
         usleep(200_000)
-        targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: titleHint)
+        targetLink = findSidebarSessionLink(win, sessionId: sessionId, titleHint: sessionTitleOnly)
     }
 
     guard let link = targetLink else {
@@ -583,7 +624,7 @@ func switchSidebarSession(
     let preTitle = axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
     let genericFixedTitles: Set<String> = ["workbuddy", "codebuddy", "claude", "codex", "antigravity", "chatgpt", ""]
     let canVerifyByUrl = !sessionId.isEmpty && !preUrl.isEmpty
-    let canVerifyByTitle = !titleHint.isEmpty && !genericFixedTitles.contains(preTitle.lowercased())
+    let canVerifyByTitle = !sessionTitleOnly.isEmpty && !genericFixedTitles.contains(preTitle.lowercased())
     let canVerifySwitch = canVerifyByUrl || canVerifyByTitle
 
     _ = AXUIElementPerformAction(link, "AXScrollToVisible" as CFString)
@@ -616,7 +657,7 @@ func switchSidebarSession(
             switched = true
             break
         }
-        if canVerifyByTitle && windowMatchScore(windowTitle: curTitle, hint: titleHint) >= 80 {
+        if canVerifyByTitle && windowMatchScore(windowTitle: curTitle, hint: sessionTitleOnly) >= 80 {
             switched = true
             break
         }
