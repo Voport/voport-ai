@@ -293,36 +293,36 @@
 }
 
 :root[data-skin="taste"][data-theme="dark"] {
-  --bg: #0F1F10;
-  --surface: #162A17;
-  --surface-2: #1E3720;
-  --surface-3: #28462A;
-  --ink: #FFFFFF;
-  --ink-2: #B3C2B4;
-  --ink-3: #8FA190;
-  --line: rgba(198, 241, 157, 0.13);
-  --line-strong: rgba(198, 241, 157, 0.24);
+  --bg: #0B0D11;
+  --surface: #14171E;
+  --surface-2: #1C2029;
+  --surface-3: #262B36;
+  --ink: #F5F7FA;
+  --ink-2: #A9B2C0;
+  --ink-3: #7B8596;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
 
-  --accent-codex: #C6F19D;
-  --accent-codex-soft: rgba(198, 241, 157, 0.16);
-  --accent-codex-ink: #C6F19D;
-  --accent-gemini: #7EE8C7;
-  --accent-gemini-soft: rgba(126, 232, 199, 0.15);
-  --accent-gemini-ink: #9AF0D4;
+  --accent-codex: #5FA8FF;
+  --accent-codex-soft: rgba(95, 168, 255, 0.16);
+  --accent-codex-ink: #8AC0FF;
+  --accent-gemini: #5CE1B8;
+  --accent-gemini-soft: rgba(92, 225, 184, 0.15);
+  --accent-gemini-ink: #86EBD0;
   --accent-claude: #F4CA64;
   --accent-claude-soft: rgba(244, 202, 100, 0.16);
   --accent-claude-ink: #F8D882;
 
-  --ok: #C6F19D;
-  --ok-soft: rgba(198, 241, 157, 0.15);
+  --ok: #4ADE80;
+  --ok-soft: rgba(74, 222, 128, 0.15);
   --warn: #F4CA64;
   --warn-soft: rgba(244, 202, 100, 0.16);
   --crit: #FF7B89;
   --crit-soft: rgba(255, 123, 137, 0.18);
-  --primary-btn-bg: #C6F19D;
-  --primary-btn-ink: #0F1F10;
-  --shadow-sm: 0 2px 14px rgba(0, 0, 0, 0.26);
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --primary-btn-bg: #F5F7FA;
+  --primary-btn-ink: #0B0D11;
+  --shadow-sm: 0 2px 14px rgba(0, 0, 0, 0.36);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.56);
 }
 
 /* ==================== SKIN 4: AGENTPAGER · OLED PIXEL TERMINAL MATRIX ==================== */
@@ -1866,13 +1866,13 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 }
 
 :root[data-skin="taste"][data-theme="dark"] .send-plane-btn {
-  background: #C6F19D;
-  color: #0F1F10;
+  background: #3B82F6;
+  color: #FFFFFF;
 }
 
 :root[data-skin="taste"][data-theme="dark"] .send-plane-btn[data-agent="antigravity"] {
-  background: #7EE8C7;
-  color: #0F1F10;
+  background: #2DD4BF;
+  color: #0B0D11;
 }
 
 /* ==================== TAB 3: SETTINGS VIEW ==================== */
@@ -2173,9 +2173,9 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 }
 
 :root[data-skin="taste"][data-theme="dark"] .agent-toggle-item.enabled .agent-check-dot {
-  background: #C6F19D;
-  border-color: #C6F19D;
-  color: #0F1F10;
+  background: #3B82F6;
+  border-color: #3B82F6;
+  color: #FFFFFF;
 }
 
 /* Quick-Launch Extra Agents Strip on Quotas Screen */
@@ -2277,8 +2277,8 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .pv-swiss i:first-child { width: 55%; background: #C84B31; }
 .pv-swiss i:last-child { width: 80%; background: #0F766E; }
 
-.preview-taste { background: #0F1F10; border-radius: 14px; }
-.pv-ring { width: 15px; height: 15px; border-radius: 50%; border: 3px solid #C6F19D; border-bottom-color: rgba(198,241,157,0.2); }
+.preview-taste { background: #0B0D11; border-radius: 14px; }
+.pv-ring { width: 15px; height: 15px; border-radius: 50%; border: 3px solid #5FA8FF; border-bottom-color: rgba(95,168,255,0.22); }
 .pv-ring-2 { border-color: #7EE8C7; border-bottom-color: rgba(126,232,199,0.2); }
 
 .preview-classic { background: #F3F4F0; }
