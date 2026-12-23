@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **macOS Codex Project-Targeted New Session**: Switched project-scoped new-session lookup in `macos_injector.swift` to sidebar-first DFS with right-pane spatial pruning so huge open chat transcripts no longer exhaust the AX node budget, and added a strict `project_new_session_not_found` guard so multi-project windows never silently fall back to global `Cmd+N` into the wrong default project.
+- **Codex Full-Reply User Attachment Cleanup**: Stripped Codex Desktop's internal `# Files mentioned by the user: ... ## My request:` wrapper and raw `<image ...></image>` tags in `host/adapters/codex.py` (condensing non-image attachments to a compact `📎 <filename>` line while keeping inline rendered images intact).
 
 ## [1.4.2] - 2026-12-23
 

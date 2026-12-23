@@ -215,14 +215,68 @@ _CODEX_HARNESS_TAIL_RE = re.compile(
     re.IGNORECASE,
 )
 _CODEX_SKILL_LINK_RE = re.compile(r"\[(\$[a-zA-Z0-9_:\-]+)\]\([^)\n]*SKILL\.md[^)\n]*\)", re.IGNORECASE)
+_CODEX_FILES_MENTIONED_RE = re.compile(
+    r"^[ \t]*#[ \t]*Files mentioned by the user:[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*##[ \t]*My request:[ \t]*(?:\r?\n|$)",
+    re.IGNORECASE,
+)
+_CODEX_MENTIONED_ENTRY_RE = re.compile(
+    r"^[ \t]*##[ \t]+([^\r\n]+?):?[ \t]*\r?\n([\s\S]*?)(?=^[ \t]*##[ \t]+|^[ \t]*Distinguish instructions|\Z)",
+    re.IGNORECASE | re.MULTILINE,
+)
+_CODEX_IMAGE_TAG_RE = re.compile(
+    r"\n*<image\b[^>]*>(?:[\s\S]*?</image>)?[ \t]*\n*|\n*<image\b[^>]*/>[ \t]*\n*",
+    re.IGNORECASE,
+)
+_IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".bmp", ".svg")
+
+
+def _strip_codex_files_mentioned_header(text: str) -> str:
+    """Strip Codex Desktop's `# Files mentioned by the user: ... ## My request:` prompt wrapper.
+
+    Image attachments are omitted because the Reader already renders the actual images below;
+    non-image file attachments are condensed into a compact `📎 <filename>` line.
+    """
+    m = _CODEX_FILES_MENTIONED_RE.match(text)
+    if not m:
+        return text
+    header_body = m.group(1) or ""
+    rest = text[m.end():].lstrip()
+    non_image_names: list[str] = []
+    for em in _CODEX_MENTIONED_ENTRY_RE.finditer(header_body):
+        raw_name = (em.group(1) or "").strip().rstrip(":").strip()
+        entry_body = em.group(2) or ""
+        is_img = bool(re.search(r"\bImage attachment\s*:\s*true\b", entry_body, re.IGNORECASE))
+        if not is_img and raw_name.lower().endswith(_IMAGE_EXTS):
+            is_img = True
+        if not is_img and raw_name:
+            display = Path(raw_name).name or raw_name
+            if display not in non_image_names:
+                non_image_names.append(display)
+    if non_image_names:
+        prefix = "📎 " + "、".join(non_image_names)
+        return f"{prefix}\n\n{rest}".strip() if rest else prefix
+    return rest
+
+
+def _strip_codex_image_tags(text: str) -> str:
+    """Strip raw `<image name=... path="...">...</image>` tags outside fenced code blocks."""
+    if not text or "<image" not in text.lower():
+        return text
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        if "<image" in parts[i].lower():
+            parts[i] = _CODEX_IMAGE_TAG_RE.sub("\n", parts[i])
+    return "".join(parts)
 
 
 def _strip_codex_harness_injections(text: str) -> str:
-    """Remove Codex harness-injected mode/skill/context blocks (Goal, Plan, Skills, Instructions, etc.)."""
+    """Remove Codex harness-injected mode/skill/context/attachment blocks."""
     if not text:
         return text
     out = _CODEX_HARNESS_BLOCK_RE.sub("\n", text)
     out = _CODEX_HARNESS_TAIL_RE.sub("", out)
+    out = _strip_codex_files_mentioned_header(out.lstrip())
+    out = _strip_codex_image_tags(out)
     out = _CODEX_SKILL_LINK_RE.sub(r"\1", out)
     return re.sub(r"\n{3,}", "\n\n", out).strip()
 
