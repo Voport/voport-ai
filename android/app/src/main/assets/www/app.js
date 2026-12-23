@@ -4654,6 +4654,17 @@
     return m.length > 22 ? m.slice(0, 21) + "…" : m;
   }
 
+  function stripProjectPrefixFromTitle(title, projectName) {
+    const raw = String(title || "").trim();
+    const proj = String(projectName || "").trim();
+    if (!raw || !proj) return raw;
+    const rawLow = raw.toLowerCase();
+    const projLow = proj.toLowerCase();
+    if (!rawLow.startsWith(projLow)) return raw;
+    const rest = raw.slice(proj.length).replace(/^\s*[·|—–\-/:]\s*/, "").trim();
+    return rest || raw;
+  }
+
   function miniSessionRowHtml(sess, opts) {
     const selectable = !!(opts && opts.selectable);
     const selected = !!(opts && opts.selected);
@@ -4751,13 +4762,17 @@
 
     const unread = !selected && isSessionUnread(sess);
     const rowCls = unread ? `${cls} is-unread` : cls;
+    const groupProj = (opts && opts.groupProject) ? String(opts.groupProject) : "";
+    const displayTitle = groupProj
+      ? stripProjectPrefixFromTitle(sess.title || "", groupProj)
+      : (sess.title || "");
     return `
       <div class="${rowCls}"${attrStr}>
         <canvas class="px-core-canvas xs" data-core-key="mini:${escapeHtml(sess.id)}" data-lc="${escapeHtml(sess.lifecycle || "idle")}" data-act="${escapeHtml(sess.activity || "thinking")}" aria-hidden="true"></canvas>
         <div class="mini-sess-body">
           <div class="mini-sess-top">
             ${unread ? `<span class="sess-unread-dot" aria-hidden="true"></span>` : ""}
-            <span class="mini-sess-title">${escapeHtml(sess.title || t("common.unnamed_session"))}</span>
+            <span class="mini-sess-title">${escapeHtml(displayTitle || t("common.unnamed_session"))}</span>
             ${selected ? `<span class="mini-sess-target-tag">${escapeHtml(t("sessions.selected_tag"))}</span>` : `<span class="mini-sess-right mono" data-tone="${tone}">${escapeHtml(statusTxt)} · ${escapeHtml(timeBadge)}</span>`}
           </div>
           ${detailHtml}
@@ -4906,7 +4921,7 @@
             : `<button type="button" class="proj-group-more is-expanded" data-proj-more="${escapeHtml(g.key)}">${escapeHtml(t("sessions.collapse", { n: defaultPerGroup }))} ▴</button>`;
         }
         const rowsHtml = isOpen
-          ? `<div class="proj-group-items">${visibleList.map((s) => miniSessionRowHtml(s, { selectable: true, selected: !!(sel && sel.id === s.id) })).join("")}${moreBtnHtml}</div>`
+          ? `<div class="proj-group-items">${visibleList.map((s) => miniSessionRowHtml(s, { selectable: true, selected: !!(sel && sel.id === s.id), groupProject: g.isUngrouped ? "" : g.proj })).join("")}${moreBtnHtml}</div>`
           : "";
         return `
           <div class="proj-group-block${isOpen ? " is-open" : ""}">

@@ -186,4 +186,5 @@ test("3-level blue unread indicator covers Agent rail, Project header, Session c
   assert.match(appJs, /function resolveReplyMediaSrc\(/, "Reader must resolve local and remote image URLs via /api/reply-media");
   assert.match(appJs, /data-ext-url=/, "Reader must render clickable external links instead of stripping URLs");
   assert.match(appJs, /function openImageLightbox\(/, "Reader must support full-screen image lightbox preview");
+  assert.match(appJs, /function stripProjectPrefixFromTitle\(/, "Grouped session cards must strip redundant project name prefix");
 });
