@@ -233,7 +233,13 @@ class MacChatInjector:
             )
 
         code = payload.get('code') or 'error'
-        if code in ('window_not_matched', 'session_not_found_in_sidebar', 'session_switch_unverified', 'window_not_found'):
+        if code in (
+            'window_not_matched',
+            'session_not_found_in_sidebar',
+            'session_switch_unverified',
+            'window_not_found',
+            'project_new_session_not_found',
+        ):
             raise ChatInjectionError(
                 payload.get('message') or f'未找到匹配的 {agent_name} 桌面会话',
                 code=code,

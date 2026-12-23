@@ -465,9 +465,15 @@ func findSidebarGroup(_ win: AXUIElement) -> AXUIElement? {
     return nil
 }
 
+func isStrictlyRightOfSidebar(_ el: AXUIElement, sidebarMaxX: CGFloat) -> Bool {
+    guard let f = axFrame(el), f.width > 1, f.height > 1 else { return false }
+    return f.minX > sidebarMaxX
+}
+
 func findSidebarSessionLink(_ win: AXUIElement, sessionId: String, titleHint: String) -> AXUIElement? {
     let root = findSidebarGroup(win) ?? win
     let wf = axFrame(win)
+    let sidebarMaxX = wf.map { $0.minX + max(360.0, $0.width * 0.45) } ?? 520.0
     var stack: [(AXUIElement, Int)] = [(root, 0)]
     var visited = 0
     var fallbackLink: AXUIElement? = nil
@@ -475,6 +481,9 @@ func findSidebarSessionLink(_ win: AXUIElement, sessionId: String, titleHint: St
 
     while let (node, depth) = stack.popLast(), visited < 6000 {
         visited += 1
+        if depth > 0 && isStrictlyRightOfSidebar(node, sidebarMaxX: sidebarMaxX) {
+            continue
+        }
         let role = axString(node, kAXRoleAttribute)
         if role == "AXLink" || role == "AXButton" {
             if role == "AXLink" {
@@ -1400,23 +1409,33 @@ func expandModelSubmenuIfPresent(appEl: AXUIElement) -> Bool {
     return false
 }
 
-func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String {
+struct NewSessionResult {
+    let strategy: String
+    let errorCode: String?
+    let errorMessage: String?
+}
+
+func triggerNewSessionInWindow(win: AXUIElement, projectHint: String, matchedWindowTitle: String = "") -> NewSessionResult {
     let cleanHint = projectHint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     let winFrame = axFrame(win)
-    let sidebarMaxX = winFrame.map { $0.minX + max(320.0, $0.width * 0.42) } ?? 480.0
+    let sidebarMaxX = winFrame.map { $0.minX + max(360.0, $0.width * 0.42) } ?? 480.0
+    let searchRoot = findSidebarGroup(win) ?? win
 
-    // 1. If a target project name was specified (e.g. "Office" or "AI-Passport"):
-    //    First look directly for an explicit project-scoped "New chat/thread in <project>" button
-    //    (e.g. Codex Desktop exposes AXButton "在 Office 中开始新聊天" / "Start new chat in Office").
+    // 1. If a target project name was specified (e.g. "Office" or "设备维护"):
+    //    Use sidebar-first DFS with spatial pruning so a huge open chat transcript in the
+    //    right-hand pane (thousands of AX nodes) can never exhaust the visit budget before
+    //    reaching the left sidebar's project buttons.
     if !cleanHint.isEmpty {
         var directBtn: AXUIElement? = nil
         var directScore = -1
-        var dq: [(AXUIElement, Int)] = [(win, 0)]
+        var dStack: [(AXUIElement, Int)] = [(searchRoot, 0)]
         var dVisited = 0
-        while !dq.isEmpty && dVisited < 5000 {
-            let (el, depth) = dq.removeFirst()
+        while let (el, depth) = dStack.popLast(), dVisited < 6000 {
             dVisited += 1
-            if depth > 40 { continue }
+            if depth > 42 { continue }
+            if depth > 0 && isStrictlyRightOfSidebar(el, sidebarMaxX: sidebarMaxX) {
+                continue
+            }
             let role = axString(el, kAXRoleAttribute)
             if role == kAXButtonRole as String || role == "AXLink" {
                 let allTexts = [
@@ -1426,13 +1445,18 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                 ].map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
                 for txt in allTexts {
                     let hasProj = txt.contains(cleanHint)
-                    let isNewAction = txt.contains("开始新聊天") || txt.contains("新聊天")
+                    let isNewAction = txt.contains("开始新聊天") || txt.contains("创建新聊天") || txt.contains("新聊天")
                         || txt.contains("新建会话") || txt.contains("新线程")
                         || txt.contains("new chat") || txt.contains("new thread")
                         || txt.contains("new conversation")
                     if hasProj && isNewAction {
                         var sc = 100
-                        if txt == "在 \(cleanHint) 中开始新聊天" || txt == "start new chat in \(cleanHint)" || txt == "new thread in \(cleanHint)" {
+                        if txt == "在 \(cleanHint) 中开始新聊天"
+                            || txt == "在 \(cleanHint) 中创建新聊天"
+                            || txt == "start new chat in \(cleanHint)"
+                            || txt == "new chat in \(cleanHint)"
+                            || txt == "new thread in \(cleanHint)"
+                        {
                             sc = 120
                         }
                         if sc > directScore {
@@ -1444,12 +1468,18 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                 }
                 if directScore >= 120 { break }
             }
-            for c in axChildren(el) { dq.append((c, depth + 1)) }
+            for c in axChildren(el).reversed() { dStack.append((c, depth + 1)) }
         }
 
         if let btn = directBtn {
-            _ = AXUIElementPerformAction(btn, "AXScrollToVisible" as CFString)
-            usleep(100_000)
+            let initialFrame = axFrame(btn)
+            if initialFrame == nil || (initialFrame!.height <= 4 || initialFrame!.width <= 4) {
+                _ = AXUIElementPerformAction(btn, "AXScrollToVisible" as CFString)
+                usleep(180_000)
+            } else {
+                _ = AXUIElementPerformAction(btn, "AXScrollToVisible" as CFString)
+                usleep(100_000)
+            }
             if let f = axFrame(btn), f.width > 4, f.height > 4 {
                 if let src = CGEventSource(stateID: .hidSystemState) {
                     let pt = CGPoint(x: f.midX, y: f.midY)
@@ -1459,23 +1489,26 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                 // Prefer real synthetic click on the revealed project "+" button (Electron/React ignores AXPress on some hover buttons)
                 syntheticClick(at: CGPoint(x: f.midX, y: f.midY))
                 usleep(420_000)
-                return "ax_project_direct_new_session"
+                return NewSessionResult(strategy: "ax_project_direct_new_session", errorCode: nil, errorMessage: nil)
             } else if pressElementOrClick(btn) {
                 usleep(420_000)
-                return "ax_project_direct_new_session"
+                return NewSessionResult(strategy: "ax_project_direct_new_session", errorCode: nil, errorMessage: nil)
             }
         }
 
-        // 2. Fallback: locate the project row in the left sidebar, hover it to reveal any hover-only "+" button
+        // 2. Fallback: locate the project row in the left sidebar (DFS + spatial pruning),
+        //    hover it to reveal any hover-only "+" button.
         var projEl: AXUIElement? = nil
         var projFrame: CGRect? = nil
         var projScore = -1
-        var pq: [(AXUIElement, Int)] = [(win, 0)]
+        var pStack: [(AXUIElement, Int)] = [(searchRoot, 0)]
         var pVisited = 0
-        while !pq.isEmpty && pVisited < 4500 {
-            let (el, depth) = pq.removeFirst()
+        while let (el, depth) = pStack.popLast(), pVisited < 5000 {
             pVisited += 1
-            if depth > 28 { continue }
+            if depth > 36 { continue }
+            if depth > 0 && isStrictlyRightOfSidebar(el, sidebarMaxX: sidebarMaxX) {
+                continue
+            }
             if let f = axFrame(el), f.width > 8, f.height > 8, f.midX <= sidebarMaxX {
                 let texts = [
                     axString(el, kAXTitleAttribute),
@@ -1498,12 +1531,12 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                 }
                 if projScore >= 100 { break }
             }
-            for c in axChildren(el) { pq.append((c, depth + 1)) }
+            for c in axChildren(el).reversed() { pStack.append((c, depth + 1)) }
         }
 
         if let pEl = projEl, let pf = projFrame {
             _ = AXUIElementPerformAction(pEl, "AXScrollToVisible" as CFString)
-            usleep(80_000)
+            usleep(100_000)
             let updatedFrame = axFrame(pEl) ?? pf
             if let src = CGEventSource(stateID: .hidSystemState) {
                 let hoverPt = CGPoint(x: updatedFrame.midX, y: updatedFrame.midY)
@@ -1516,12 +1549,14 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
             ]
             var rowBtn: AXUIElement? = nil
             var rowBtnScore = -1
-            var rq: [(AXUIElement, Int)] = [(win, 0)]
+            var rStack: [(AXUIElement, Int)] = [(searchRoot, 0)]
             var rVisited = 0
-            while !rq.isEmpty && rVisited < 4500 {
-                let (el, depth) = rq.removeFirst()
+            while let (el, depth) = rStack.popLast(), rVisited < 5000 {
                 rVisited += 1
-                if depth > 28 { continue }
+                if depth > 36 { continue }
+                if depth > 0 && isStrictlyRightOfSidebar(el, sidebarMaxX: sidebarMaxX) {
+                    continue
+                }
                 let role = axString(el, kAXRoleAttribute)
                 if role == kAXButtonRole as String || role == "AXLink" {
                     if let f = axFrame(el), f.width > 6, f.height > 6, f.width <= 120,
@@ -1534,7 +1569,7 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                         var sc = -1
                         if all.contains(where: { rowNewLabels.contains($0) }) {
                             sc = 100
-                        } else if all.contains(where: { $0.contains("开始新聊天") || $0.contains("new thread") || $0.contains("new chat") || $0.contains("新线程") || $0.contains("新建") }) {
+                        } else if all.contains(where: { $0.contains("开始新聊天") || $0.contains("创建新聊天") || $0.contains("new thread") || $0.contains("new chat") || $0.contains("新线程") || $0.contains("新建") }) {
                             sc = 90
                         } else if f.minX >= updatedFrame.maxX - 40 && f.width <= 36 && f.height <= 36 {
                             sc = 60
@@ -1546,15 +1581,27 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
                         }
                     }
                 }
-                for c in axChildren(el) { rq.append((c, depth + 1)) }
+                for c in axChildren(el).reversed() { rStack.append((c, depth + 1)) }
             }
             if let btn = rowBtn, let bf = axFrame(btn) {
                 syntheticClick(at: CGPoint(x: bf.midX, y: bf.midY))
                 usleep(400_000)
-                return "ax_project_new_session"
+                return NewSessionResult(strategy: "ax_project_new_session", errorCode: nil, errorMessage: nil)
             }
-            _ = pressElementOrClick(pEl)
-            usleep(220_000)
+        }
+
+        // Safety guard: if the user explicitly requested a project, and this window itself
+        // does NOT already belong to that project (e.g. Codex Desktop's single "ChatGPT"
+        // window holding multiple projects), NEVER silently fall back to global Cmd+N which
+        // would create the thread in the wrong default project!
+        let windowAlreadyMatchesProject = !matchedWindowTitle.isEmpty
+            && windowMatchScore(windowTitle: matchedWindowTitle, hint: cleanHint) >= 50
+        if !windowAlreadyMatchesProject {
+            return NewSessionResult(
+                strategy: "",
+                errorCode: "project_new_session_not_found",
+                errorMessage: "未在桌面端侧边栏找到项目「\(projectHint)」的新建会话按钮，已中止发送以免误发到其他项目（请确认左侧边栏已展开）"
+            )
         }
     }
 
@@ -1602,13 +1649,13 @@ func triggerNewSessionInWindow(win: AXUIElement, projectHint: String) -> String 
     if let btn = bestBtn {
         if pressElementOrClick(btn) {
             usleep(280_000)
-            return "ax_new_session"
+            return NewSessionResult(strategy: "ax_new_session", errorCode: nil, errorMessage: nil)
         }
     }
     // Fallback: Cmd+N (kVK_ANSI_N = 0x2D)
     sendKey(keyCode: 0x2D, flags: .maskCommand)
     usleep(280_000)
-    return "cmd_n_new_session"
+    return NewSessionResult(strategy: "cmd_n_new_session", errorCode: nil, errorMessage: nil)
 }
 
 func pressElementOrClick(_ el: AXUIElement) -> Bool {
@@ -2707,7 +2754,22 @@ if !sessionIdArg.isEmpty {
 let wf = win.flatMap { axFrame($0) }
 
 if newSessionFlag, let w = win {
-    let newStrat = triggerNewSessionInWindow(win: w, projectHint: windowTitleHint)
+    let newRes = triggerNewSessionInWindow(win: w, projectHint: windowTitleHint, matchedWindowTitle: matchedWindowTitle)
+    if let errCode = newRes.errorCode {
+        emitJSON(InjectorOutput(
+            ok: false,
+            code: errCode,
+            message: newRes.errorMessage ?? "Failed to start new session in project '\(windowTitleHint)'",
+            bundleId: bundleId,
+            appName: appName,
+            focusStrategy: nil,
+            focusedRole: nil,
+            focusedLabel: nil,
+            trusted: true,
+            windowTitle: matchedWindowTitle.isEmpty ? nil : matchedWindowTitle
+        ), exitCode: 5)
+    }
+    let newStrat = newRes.strategy
     switchPrefix = switchPrefix.isEmpty ? newStrat : "\(switchPrefix):\(newStrat)"
     forceRefocusComposer = true
 }

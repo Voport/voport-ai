@@ -393,4 +393,26 @@ class AsrTests(unittest.TestCase):
   with self.assertRaises(RuntimeError):sv.transcribe(bytes(16000*2*2))
   self.assertIsInstance(create_asr(root,'whisper'),WhisperASR)
 
+class ChatInjectorTests(unittest.TestCase):
+ def test_project_new_session_not_found_aborts_without_clipboard_fallback(self):
+  from chat_injector import MacChatInjector,ChatInjectionError
+  inj=MacChatInjector()
+  inj._run_helper=lambda args,stdin_text=None,timeout=22:{
+   'ok':False,
+   'code':'project_new_session_not_found',
+   'message':'未在桌面端侧边栏找到项目「设备维护」的新建会话按钮',
+  }
+  with self.assertRaises(ChatInjectionError) as ctx:
+   inj.inject_target(
+    bundle_id='com.openai.codex',
+    agent_name='Codex',
+    text='排查路由器监控',
+    auto_send=True,
+    new_session=True,
+    window_title='设备维护',
+   )
+  self.assertEqual(ctx.exception.code,'project_new_session_not_found')
+  self.assertFalse(ctx.exception.copied_to_clipboard)
+  self.assertIn('设备维护',str(ctx.exception))
+
 if __name__=='__main__':unittest.main()
