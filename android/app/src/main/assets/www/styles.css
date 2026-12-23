@@ -493,11 +493,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
     font-size: 16px !important;
   }
   @media all and (display-mode: standalone) {
+    html,
+    body {
+      height: 100lvh;
+      min-height: 100lvh;
+      overflow: visible;
+    }
     :root:not([data-ime="open"]) .app-shell,
     .sheet-modal {
-      height: 100vh;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       height: 100lvh;
-      bottom: auto;
+      min-height: 100lvh;
     }
     :root[data-ime="open"] .app-shell {
       min-height: 0;
