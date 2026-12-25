@@ -1548,7 +1548,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   padding: 10px 14px 12px;
 }
 #replyReaderDrawer.is-immersive-chat .sheet-head {
-  padding-top: max(8px, calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 4px));
+  padding-top: max(8px, calc(max(var(--inset-top, 0px), var(--safe-top, env(safe-area-inset-top, 0px))) + 6px));
   padding-bottom: 8px;
   padding-left: 10px;
   padding-right: 10px;
@@ -1594,7 +1594,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   min-height: 0 !important;
 }
 #replyReaderDrawer.is-immersive-chat .dc-composer-wrap {
-  padding-bottom: calc(10px + max(var(--ime-bottom, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px))));
+  padding-bottom: calc(10px + max(var(--ime-bottom, 0px), var(--inset-bottom, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px))));
 }
 #replyReaderDrawer.is-immersive-chat.kb-open .dc-composer-wrap {
   padding-bottom: calc(8px + var(--ime-bottom, 0px));
