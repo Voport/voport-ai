@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const wwwDir = path.join(__dirname, "app", "src", "main", "assets", "www");
@@ -192,4 +193,86 @@ test("3-level blue unread indicator covers Agent rail, Project header, Session c
   assert.match(appJs, /\/api\/attachments\/upload-raw\?filename=/, "Web/iOS Safari file input must upload via /api/attachments/upload-raw");
   const idxHtml = fs.readFileSync(path.join(wwwDir, "index.html"), "utf8");
   assert.match(idxHtml, /maximum-scale=1,\s*user-scalable=no/, "Viewport meta must prevent iOS Safari form focus auto-zoom");
+});
+
+test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and inline formats", () => {
+  const styles = fs.readFileSync(path.join(wwwDir, "styles.css"), "utf8");
+  assert.match(styles, /\.md-table-wrap\s*\{[\s\S]*overflow-x:\s*auto/, "GFM tables must be horizontally scrollable");
+  assert.match(styles, /\.md-code-head\s*\{/, "Code blocks must have a header bar");
+  assert.match(styles, /\.md-diff-add\s*\{/, "Diff code blocks must highlight additions");
+  assert.match(styles, /\.md-task-box\.is-checked\s*\{/, "Task checkboxes must have checked styling");
+
+  // Extract and execute the actual Markdown renderer functions in an isolated VM
+  const extractFn = (name) => {
+    const start = appJs.indexOf(`function ${name}(`);
+    assert.ok(start >= 0, `Missing ${name}`);
+    let depth = 0;
+    let inBrace = false;
+    for (let i = start; i < appJs.length; i++) {
+      if (appJs[i] === "{") { depth++; inBrace = true; }
+      else if (appJs[i] === "}") {
+        depth--;
+        if (inBrace && depth === 0) return appJs.slice(start, i + 1);
+      }
+    }
+    throw new Error(`Unclosed ${name}`);
+  };
+
+  const sandbox = {
+    escapeHtml: (s) => String(s || "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;"),
+    resolveReplyMediaSrc: (u) => u,
+  };
+  const code = [
+    extractFn("formatInlineMd"),
+    extractFn("splitMdTableRow"),
+    extractFn("parseMdTableAligns"),
+    extractFn("renderCodeBlockHtml"),
+    extractFn("renderSimpleMarkdown"),
+  ].join("\n") + "\nthis.renderSimpleMarkdown = renderSimpleMarkdown;";
+  vm.runInNewContext(code, sandbox);
+
+  const md = [
+    "#### 四级标题",
+    "",
+    "---",
+    "",
+    "| 项目 | 状态 | 进度 |",
+    "| :--- | :---: | ---: |",
+    "| **表格** | `OK` | 100% |",
+    "| ~~旧方案~~ | *斜体* | [报告](</Users/ava/report.md>) |",
+    "",
+    "1. 第一步",
+    "2. 第二步",
+    "",
+    "- [x] 已完成任务",
+    "- [ ] 待办任务",
+    "  - 缩进子项",
+    "",
+    "> [!WARNING]",
+    "> 注意事项第一行",
+    "> 注意事项第二行",
+    "",
+    "```diff",
+    "@@ -1,2 +1,2 @@",
+    "-old line",
+    "+new line",
+    "```",
+  ].join("\n");
+
+  const out = sandbox.renderSimpleMarkdown(md);
+  assert.match(out, /<div class="md-h md-h4">四级标题<\/div>/);
+  assert.match(out, /<hr class="md-hr" \/>/);
+  assert.match(out, /<div class="md-table-wrap"><table class="md-table"><thead><tr><th style="text-align:left">项目<\/th><th style="text-align:center">状态<\/th><th style="text-align:right">进度<\/th><\/tr><\/thead>/);
+  assert.match(out, /<del class="md-del">旧方案<\/del>/);
+  assert.match(out, /<em>斜体<\/em>/);
+  assert.match(out, /data-copy-path="\/Users\/ava\/report\.md"/);
+  assert.match(out, /<ol class="md-ol"><li>第一步<\/li><li>第二步<\/li><\/ol>/);
+  assert.match(out, /md-task-box is-checked/);
+  assert.match(out, /class="md-li-sub"/);
+  assert.match(out, /md-callout-warning[\s\S]*注意事项第一行<br>注意事项第二行/);
+  assert.match(out, /data-copy-code="1"/);
+  assert.match(out, /md-diff-add[\s\S]*\+new line/);
+  assert.match(out, /md-diff-del[\s\S]*-old line/);
 });

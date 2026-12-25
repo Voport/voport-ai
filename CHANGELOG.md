@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Rich GFM Markdown rendering in Full Reply Reader**: Added horizontally scrollable GFM tables with column alignment, code block header bars with language labels + one-tap Copy + diff `+`/`-` line highlighting, `h1`–`h6` headings, `<hr>` dividers, distinct ordered (`<ol>`) / unordered (`<ul>`) / nested / task-checkbox (`- [x]`) lists, merged multi-line blockquotes with GitHub-style `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` callouts, strikethrough (`~~`), italics (`*`), and angle-bracket local path links (`[title](</path/to/file>)`) styled consistently across all 4 skins in light and dark modes.
+
 ### Fixed
 - **Claude Desktop (`claude-desktop`) session discovery**: Scan both `Claude` and `Claude-3p` data directories (`local-agent-mode-sessions` + `claude-code-sessions`), merge `local_<uuid>.json` metadata (titles, `userSelectedFolders` project grouping, canonical session IDs) with `<short8>/audit.jsonl`, handle `command_lifecycle` / `result` completion events, and support full-reply expansion for `audit.jsonl`.
 - **DeepSeek Harness (`dsh`) session discovery**: Read `~/.dsh/storages/session_projcache/sessions/session-*.json` and `workspace.json` (in addition to plain `*.jsonl` fallback) so DeepSeek Harness desktop sessions, titles, project grouping, live running/waiting states, and full-reply turns appear on mobile.

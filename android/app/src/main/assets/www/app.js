@@ -1423,8 +1423,20 @@
       }
     );
 
-    // 5. Markdown links: [label](https://... | file:///...)
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, (_m, label, url) => {
+    // 5a. Markdown angle-bracket links: [label](<https://... | file:///... | /abs/path>)
+    s = s.replace(/\[([^\]]+)\]\(&lt;([^&]+?)&gt;\)/g, (_m, label, rawUrl) => {
+      const cleanUrl = rawUrl.replace(/&amp;/g, "&").trim();
+      if (/^https?:\/\//i.test(cleanUrl)) {
+        const safeUrl = escapeHtml(cleanUrl);
+        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label}</a>`);
+      }
+      const cleanPath = cleanUrl.replace(/^file:\/\//i, "");
+      const safePath = escapeHtml(cleanPath);
+      return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${label}</span>`);
+    });
+
+    // 5b. Markdown links: [label](https://... | file:///... | /abs/path)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+|\/[^\s)]+)\)/g, (_m, label, url) => {
       const cleanUrl = url.replace(/&amp;/g, "&");
       if (/^https?:\/\//i.test(cleanUrl)) {
         const safeUrl = escapeHtml(cleanUrl);
@@ -1444,12 +1456,91 @@
       return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${trimmed}</a>`) + trail;
     });
 
-    // 7. Bold text
+    // 7. Strikethrough, Bold, Italic
+    s = s.replace(/~~([^~\n]+)~~/g, '<del class="md-del">$1</del>');
     s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^*])\*([^*\s][^*\n]*?[^*\s]|[^*\s])\*(?!\*)/g, "$1<em>$2</em>");
 
     // 8. Restore protected tokens
     s = s.replace(/\u0000MDTOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || "");
     return s;
+  }
+
+  function splitMdTableRow(line) {
+    let s = String(line || "").trim();
+    if (s.charAt(0) === "|") s = s.slice(1);
+    if (s.length && s.charAt(s.length - 1) === "|" && s.charAt(s.length - 2) !== "\\") {
+      s = s.slice(0, -1);
+    }
+    const cells = [];
+    let cur = "";
+    let inCode = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s.charAt(i);
+      if (ch === "\\" && i + 1 < s.length && s.charAt(i + 1) === "|") {
+        cur += "|";
+        i++;
+        continue;
+      }
+      if (ch === "`") {
+        inCode = !inCode;
+        cur += ch;
+        continue;
+      }
+      if (ch === "|" && !inCode) {
+        cells.push(cur.trim());
+        cur = "";
+        continue;
+      }
+      cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+
+  function parseMdTableAligns(sepLine) {
+    const trimmed = String(sepLine || "").trim();
+    if (!trimmed.includes("|") || !/^\|?[\s:\-|]+\|?$/.test(trimmed)) return null;
+    const rawCells = splitMdTableRow(trimmed);
+    if (!rawCells.length) return null;
+    const aligns = [];
+    for (let i = 0; i < rawCells.length; i++) {
+      const c = rawCells[i].trim();
+      if (!/^:?-{3,}:?$/.test(c)) return null;
+      const left = c.charAt(0) === ":";
+      const right = c.charAt(c.length - 1) === ":";
+      aligns.push(left && right ? "center" : (right ? "right" : "left"));
+    }
+    return aligns;
+  }
+
+  function renderCodeBlockHtml(rawBlock) {
+    let code = String(rawBlock || "");
+    let lang = "";
+    const firstNl = code.indexOf("\n");
+    if (firstNl >= 0 && firstNl < 28) {
+      const cand = code.slice(0, firstNl).trim();
+      if (/^[a-zA-Z0-9_+#.-]+$/.test(cand)) {
+        lang = cand;
+        code = code.slice(firstNl + 1);
+      }
+    }
+    const cleanCode = code.replace(/\n$/, "");
+    const langLow = lang.toLowerCase();
+    let codeInnerHtml = "";
+    if (langLow === "diff" || langLow === "patch") {
+      codeInnerHtml = cleanCode.split("\n").map((ln) => {
+        const esc = escapeHtml(ln);
+        if (ln.indexOf("@@") === 0) return `<span class="md-diff-line md-diff-hunk">${esc}</span>`;
+        if (ln.charAt(0) === "+" && ln.indexOf("+++") !== 0) return `<span class="md-diff-line md-diff-add">${esc}</span>`;
+        if (ln.charAt(0) === "-" && ln.indexOf("---") !== 0) return `<span class="md-diff-line md-diff-del">${esc}</span>`;
+        return `<span class="md-diff-line">${esc}</span>`;
+      }).join("\n");
+    } else {
+      codeInnerHtml = escapeHtml(cleanCode);
+    }
+    const langLabel = escapeHtml(lang || "code");
+    return `<div class="md-code-wrap"><div class="md-code-head"><span class="md-code-lang">${langLabel}</span><button type="button" class="md-code-copy" data-copy-code="1">复制</button></div><pre class="md-pre"><code>${codeInnerHtml}</code></pre></div>`;
   }
 
   function renderSimpleMarkdown(rawText) {
@@ -1459,33 +1550,67 @@
     const html = [];
     for (let i = 0; i < parts.length; i++) {
       if (i % 2 === 1) {
-        let code = parts[i];
-        const firstNl = code.indexOf("\n");
-        if (firstNl >= 0 && firstNl < 24 && /^[a-zA-Z0-9_+-]+$/.test(code.slice(0, firstNl).trim())) {
-          code = code.slice(firstNl + 1);
-        }
-        html.push(`<pre class="md-pre"><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`);
+        html.push(renderCodeBlockHtml(parts[i]));
         continue;
       }
       const lines = parts[i].split("\n");
-      let inList = false;
+      let listTag = "";
       let paraBuf = [];
+      let quoteBuf = [];
       const flushPara = () => {
         if (!paraBuf.length) return;
         html.push(`<p class="md-p">${formatInlineMd(escapeHtml(paraBuf.join("\n"))).replace(/\n/g, "<br>")}</p>`);
         paraBuf = [];
       };
       const closeList = () => {
-        if (inList) { html.push("</ul>"); inList = false; }
+        if (listTag) { html.push(`</${listTag}>`); listTag = ""; }
       };
-      for (const rawLine of lines) {
+      const flushQuote = () => {
+        if (!quoteBuf.length) return;
+        const first = quoteBuf[0];
+        const calloutMatch = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i.exec(first);
+        if (calloutMatch) {
+          const kind = calloutMatch[1].toLowerCase();
+          const restFirst = calloutMatch[2].trim();
+          const bodyLines = (restFirst ? [restFirst] : []).concat(quoteBuf.slice(1));
+          const labelMap = { note: "NOTE", tip: "TIP", important: "IMPORTANT", warning: "WARNING", caution: "CAUTION" };
+          const bodyHtml = bodyLines.length
+            ? `<div class="md-callout-body">${formatInlineMd(escapeHtml(bodyLines.join("\n"))).replace(/\n/g, "<br>")}</div>`
+            : "";
+          html.push(`<blockquote class="md-quote md-callout md-callout-${kind}"><div class="md-callout-title">${labelMap[kind] || kind.toUpperCase()}</div>${bodyHtml}</blockquote>`);
+        } else {
+          html.push(`<blockquote class="md-quote">${formatInlineMd(escapeHtml(quoteBuf.join("\n"))).replace(/\n/g, "<br>")}</blockquote>`);
+        }
+        quoteBuf = [];
+      };
+
+      for (let li = 0; li < lines.length; li++) {
+        const rawLine = lines[li];
         const st = rawLine.trim();
         if (!st) {
           flushPara();
           closeList();
+          flushQuote();
           continue;
         }
-        const hMatch = /^(#{1,3})\s+(.*)$/.exec(st);
+        if (/^>\s?/.test(st)) {
+          flushPara();
+          closeList();
+          quoteBuf.push(st.replace(/^>\s?/, ""));
+          continue;
+        }
+        flushQuote();
+
+        // Horizontal rule: ---, ***, ___
+        if (/^([-*_])(?:\s*\1){2,}\s*$/.test(st)) {
+          flushPara();
+          closeList();
+          html.push('<hr class="md-hr" />');
+          continue;
+        }
+
+        // Headings h1 - h6
+        const hMatch = /^(#{1,6})\s+(.*)$/.exec(st);
         if (hMatch) {
           flushPara();
           closeList();
@@ -1493,23 +1618,75 @@
           html.push(`<div class="md-h md-h${lvl}">${formatInlineMd(escapeHtml(hMatch[2]))}</div>`);
           continue;
         }
-        if (/^>\s?/.test(st)) {
+
+        // GFM Table: header row + separator row (| --- | :---: |) + body rows
+        if (st.includes("|") && li + 1 < lines.length) {
+          const aligns = parseMdTableAligns(lines[li + 1]);
+          if (aligns) {
+            flushPara();
+            closeList();
+            const headers = splitMdTableRow(rawLine);
+            const colCount = Math.max(headers.length, aligns.length);
+            let thHtml = "<tr>";
+            for (let c = 0; c < colCount; c++) {
+              const al = aligns[c] || "left";
+              thHtml += `<th style="text-align:${al}">${formatInlineMd(escapeHtml(headers[c] || ""))}</th>`;
+            }
+            thHtml += "</tr>";
+            li += 2;
+            const bodyRows = [];
+            while (li < lines.length) {
+              const rowStr = lines[li].trim();
+              if (!rowStr || !rowStr.includes("|") || /^#{1,6}\s/.test(rowStr) || /^>\s?/.test(rowStr)) {
+                li--;
+                break;
+              }
+              const cells = splitMdTableRow(lines[li]);
+              let trHtml = "<tr>";
+              for (let c = 0; c < colCount; c++) {
+                const al = aligns[c] || "left";
+                trHtml += `<td style="text-align:${al}">${formatInlineMd(escapeHtml(cells[c] || ""))}</td>`;
+              }
+              trHtml += "</tr>";
+              bodyRows.push(trHtml);
+              li++;
+            }
+            html.push(`<div class="md-table-wrap"><table class="md-table"><thead>${thHtml}</thead><tbody>${bodyRows.join("")}</tbody></table></div>`);
+            continue;
+          }
+        }
+
+        // Ordered & unordered lists (with optional 2+ space nesting & task checkboxes)
+        const ulMatch = /^(\s*)([-*•])\s+(.*)$/.exec(rawLine);
+        const olMatch = /^(\s*)(\d+)\.\s+(.*)$/.exec(rawLine);
+        if (ulMatch || olMatch) {
           flushPara();
-          closeList();
-          html.push(`<div class="md-quote">${formatInlineMd(escapeHtml(st.replace(/^>\s?/, "")))}</div>`);
+          const wantTag = olMatch ? "ol" : "ul";
+          const indent = (ulMatch ? ulMatch[1] : olMatch[1]).length;
+          const itemText = ulMatch ? ulMatch[3] : olMatch[3];
+          if (listTag && listTag !== wantTag) closeList();
+          if (!listTag) {
+            const startAttr = (olMatch && Number(olMatch[2]) > 1) ? ` start="${Number(olMatch[2])}"` : "";
+            html.push(`<${wantTag} class="md-${wantTag}"${startAttr}>`);
+            listTag = wantTag;
+          }
+          const subCls = indent >= 2 ? " md-li-sub" : "";
+          const taskMatch = ulMatch ? /^\[(x|X| )\]\s+(.*)$/.exec(itemText) : null;
+          if (taskMatch) {
+            const checked = taskMatch[1].toLowerCase() === "x";
+            html.push(`<li class="md-task-item${subCls}"><span class="md-task-box${checked ? " is-checked" : ""}" aria-hidden="true">${checked ? "✓" : ""}</span><span>${formatInlineMd(escapeHtml(taskMatch[2]))}</span></li>`);
+          } else {
+            html.push(`<li${subCls ? ` class="${subCls.trim()}"` : ""}>${formatInlineMd(escapeHtml(itemText))}</li>`);
+          }
           continue;
         }
-        if (/^([-*•]|\d+\.)\s+/.test(st)) {
-          flushPara();
-          if (!inList) { html.push('<ul class="md-ul">'); inList = true; }
-          html.push(`<li>${formatInlineMd(escapeHtml(st.replace(/^([-*•]|\d+\.)\s+/, "")))}</li>`);
-          continue;
-        }
+
         closeList();
         paraBuf.push(rawLine);
       }
       flushPara();
       closeList();
+      flushQuote();
     }
     return html.join("");
   }
@@ -1646,6 +1823,30 @@
           }
         } catch (_) {}
         showSnack(`已复制路径：${p.split(/[\\/]/).pop() || p}`);
+      });
+    });
+    body.querySelectorAll("[data-copy-code]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        haptic("click");
+        const wrap = btn.closest(".md-code-wrap");
+        const codeEl = wrap ? wrap.querySelector("code") : null;
+        const text = codeEl ? (codeEl.textContent || "") : "";
+        if (!text) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text);
+          }
+        } catch (_) {}
+        const prev = btn.textContent;
+        btn.textContent = "已复制";
+        btn.classList.add("is-copied");
+        showSnack("已复制代码块");
+        setTimeout(() => {
+          btn.textContent = prev || "复制";
+          btn.classList.remove("is-copied");
+        }, 1600);
       });
     });
     body.querySelectorAll("[data-preview-img]").forEach((img) => {
