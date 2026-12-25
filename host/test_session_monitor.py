@@ -16,7 +16,7 @@ class TestSessionMonitor(unittest.TestCase):
             from unittest import mock
             with mock.patch.object(ms, "AGENTS_CONFIG_FILE", Path(tmp) / "agents.json"):
                 catalog_ids = [a["id"] for a in ms.load_agent_catalog()]
-        self.assertEqual(len(sm.SUPPORTED_SESSION_AGENTS), 18)
+        self.assertEqual(len(sm.SUPPORTED_SESSION_AGENTS), 20)
         self.assertEqual(set(sm.SUPPORTED_SESSION_AGENTS), set(catalog_ids))
 
     def test_collects_codex_antigravity_and_claude_sessions(self):

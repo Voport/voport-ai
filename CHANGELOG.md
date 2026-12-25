@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Dynamic Agent Discovery & Manual Rescan**: The desktop bridge now passively rescans installed Agents every 60 seconds (covering both `/Applications` and `~/Applications` on macOS plus Windows paths/Registry/processes, no login required), exposes `POST /api/agents/rescan`, and adds a one-tap **Rescan** button in Mobile Settings → Agent Management.
+- **Expanded Desktop Agent Detection**: Added independent detection for **WorkBuddy AI** (international, `com.workbuddy.workbuddy-ai`, #7), **Muse** (`com.meta.endo`), and **Grok Bot** (`com.anysphere.sand`).
 - **Zero-Device First-Launch Onboarding**: When no paired computer exists yet, the mobile UI now shows a clean neutral `No device paired` status pill and a dedicated onboarding card (3-step guide, prominent `Scan to Connect Computer` CTA, manual address entry, desktop download guide modal, and actionable Wi-Fi/firewall troubleshooting on connection failure) across all 4 skins, light/dark modes, and 6 languages.
 - **Desktop `/pair` Android APK Download QR**: Added a subtle collapsible "Download latest Android APK" QR drawer beneath the main Web/App QR card pointing directly to GitHub Latest Releases so new Android users can grab the APK without cluttering the primary pairing QR.
 

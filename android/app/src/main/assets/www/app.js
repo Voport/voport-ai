@@ -13,7 +13,8 @@
     { id: "claude", name: "Claude Code", vendor: "Anthropic", icon: "claude", has_quota: false, installed: false, default_enabled: false },
     { id: "claude-desktop", name: "Claude Desktop", vendor: "Anthropic", icon: "claude-desktop", has_quota: false, installed: false, default_enabled: false },
     { id: "gemini", name: "Gemini CLI", vendor: "Google", icon: "gemini", has_quota: false, installed: false, default_enabled: false },
-    { id: "grokbuild", name: "Grok Build", vendor: "xAI", icon: "grok", has_quota: false, installed: false, default_enabled: false },
+    { id: "grokbuild", name: "Grok Bot", vendor: "xAI", icon: "grok", has_quota: false, installed: false, default_enabled: false },
+    { id: "muse", name: "Muse", vendor: "Meta", icon: "terminal", has_quota: false, installed: false, default_enabled: false },
     { id: "opencode", name: "OpenCode", vendor: "OpenCode", icon: "opencode", has_quota: false, installed: false, default_enabled: false },
     { id: "openclaw", name: "OpenClaw", vendor: "OpenClaw", icon: "openclaw", has_quota: false, installed: false, default_enabled: false },
     { id: "hermes", name: "Hermes", vendor: "Nous Research", icon: "hermes", has_quota: false, installed: false, default_enabled: false },
@@ -24,6 +25,7 @@
     { id: "omp", name: "Oh My Pi", vendor: "Oh My Pi", icon: "omp", has_quota: false, installed: false, default_enabled: false },
     { id: "copilot", name: "Copilot CLI", vendor: "GitHub", icon: "copilot", has_quota: false, installed: false, default_enabled: false },
     { id: "workbuddy", name: "WorkBuddy", vendor: "Tencent", icon: "workbuddy", has_quota: true, installed: false, default_enabled: false },
+    { id: "workbuddy-ai", name: "WorkBuddy AI", vendor: "WorkBuddy (Intl)", icon: "workbuddy", has_quota: false, installed: false, default_enabled: false },
     { id: "codebuddy", name: "CodeBuddy", vendor: "Tencent", icon: "codebuddy", has_quota: false, installed: false, default_enabled: false },
     { id: "zcode", name: "ZCode", vendor: "Z.ai", icon: "zcode", has_quota: false, installed: false, default_enabled: false },
   ];
@@ -939,7 +941,7 @@
     { id: "teamwork", icon: "🤝", nameKey: "mode.teamwork.name", cmd: "/teamwork", descKey: "mode.teamwork.desc", agents: ["antigravity"] },
     { id: "browser", icon: "🌐", nameKey: "mode.browser.name", cmd: "/browser", descKey: "mode.browser.desc", agents: ["antigravity"] },
     { id: "schedule", icon: "⏰", nameKey: "mode.schedule.name", cmd: "/schedule", descKey: "mode.schedule.desc", agents: ["antigravity"] },
-    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "claude-desktop"] },
+    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "workbuddy-ai", "claude-desktop"] },
     { id: "learn", icon: "🧠", nameKey: "mode.learn.name", cmd: "/learn", descKey: "mode.learn.desc", agents: ["antigravity"] },
   ];
 
@@ -8094,6 +8096,39 @@
       $("scanQrBtn").addEventListener("click", () => {
         haptic("click");
         launchQrScanner();
+      });
+    }
+    if ($("rescanAgentsBtn")) {
+      $("rescanAgentsBtn").addEventListener("click", async () => {
+        haptic("click");
+        const btn = $("rescanAgentsBtn");
+        if (!state.activeBaseUrl) {
+          showSnack(t("set.rescan_agents_fail"), 2600);
+          return;
+        }
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = t("set.rescanning_agents");
+        }
+        try {
+          const res = await apiJson("/api/agents/rescan", { method: "POST", body: {} });
+          if (res && res.ok && Array.isArray(res.agents)) {
+            if (state.health) state.health.agents = res.agents;
+            applyDeviceAgentRoster(state.activeDeviceId || "_default", res.agents);
+            renderAgentToggleList();
+            renderAgentSwitcher();
+            showSnack(t("set.rescan_agents_ok", { n: res.installed_count ?? res.agents.filter((a) => a.installed).length }), 2800);
+          } else {
+            showSnack(t("set.rescan_agents_fail"), 2600);
+          }
+        } catch (_) {
+          showSnack(t("set.rescan_agents_fail"), 2600);
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = t("set.rescan_agents");
+          }
+        }
       });
     }
 

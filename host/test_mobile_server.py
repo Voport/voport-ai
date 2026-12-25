@@ -117,11 +117,13 @@ class TestMobileServerParsing(unittest.TestCase):
                     "omp",
                     "copilot",
                     "workbuddy",
+                    "workbuddy-ai",
                     "codebuddy",
+                    "muse",
                     "zcode",
                 ):
                     self.assertIn(expected, ids)
-                self.assertEqual(len(ids), 18)
+                self.assertEqual(len(ids), 20)
 
                 cfg.write_text(
                     json.dumps(

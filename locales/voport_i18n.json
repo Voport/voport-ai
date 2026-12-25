@@ -3945,6 +3945,38 @@
       "ja": "再接続",
       "ko": "다시 연결",
       "es": "Reintentar conexión"
+    },
+    "set.rescan_agents": {
+      "en": "Rescan",
+      "zh-CN": "重新扫描",
+      "zh-TW": "重新掃描",
+      "ja": "再スキャン",
+      "ko": "다시 스캔",
+      "es": "Reescanear"
+    },
+    "set.rescanning_agents": {
+      "en": "Scanning…",
+      "zh-CN": "扫描中…",
+      "zh-TW": "掃描中…",
+      "ja": "スキャン中…",
+      "ko": "스캔 중…",
+      "es": "Escaneando…"
+    },
+    "set.rescan_agents_ok": {
+      "en": "Scan complete: {n} installed Agent(s) detected",
+      "zh-CN": "扫描完成：已发现 {n} 个本机已安装 Agent",
+      "zh-TW": "掃描完成：已發現 {n} 個本機已安裝 Agent",
+      "ja": "スキャン完了：{n} 個のエージェントを検出",
+      "ko": "스캔 완료: 설치된 에이전트 {n}개 발견",
+      "es": "Escaneo listo: {n} agente(s) detectado(s)"
+    },
+    "set.rescan_agents_fail": {
+      "en": "Rescan failed: please connect to a computer first",
+      "zh-CN": "重新扫描失败：请先连接电脑",
+      "zh-TW": "重新掃描失敗：請先連線電腦",
+      "ja": "再スキャン失敗：先にPCへ接続してください",
+      "ko": "스캔 실패: 먼저 컴퓨터에 연결하세요",
+      "es": "Error al reescanear: conecta primero una PC"
     }
   }
 }

@@ -21,8 +21,11 @@ _WIN_REGISTRY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "antigravity": ("antigravity",),
     "claude-desktop": ("claude",),
     "workbuddy": ("workbuddy",),
+    "workbuddy-ai": ("workbuddy ai",),
     "codebuddy": ("codebuddy",),
     "dsh": ("deepseek harness", "deepseek"),
+    "grokbuild": ("grok bot", "grok"),
+    "muse": ("muse",),
 }
 
 _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
@@ -30,8 +33,11 @@ _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
     "antigravity": ("antigravity.exe",),
     "claude-desktop": ("claude.exe",),
     "workbuddy": ("workbuddy.exe",),
+    "workbuddy-ai": ("workbuddy ai.exe", "workbuddy-ai.exe"),
     "codebuddy": ("codebuddy.exe",),
     "dsh": ("deepseek harness.exe", "deepseek-harness.exe", "deepseek.exe", "dsh.exe"),
+    "grokbuild": ("grok bot.exe", "grok.exe"),
+    "muse": ("muse.exe",),
 }
 
 
@@ -220,6 +226,26 @@ def is_windows_app_installed(agent_id: str) -> bool:
             (local_app / "Programs" / "WorkBuddy").is_dir()
             or (prog_files / "WorkBuddy").is_dir()
             or (prog_files_x86 / "WorkBuddy").is_dir()
+        ):
+            return True
+    elif agent_id == "workbuddy-ai":
+        if (
+            (local_app / "Programs" / "WorkBuddy AI").is_dir()
+            or (prog_files / "WorkBuddy AI").is_dir()
+            or (prog_files_x86 / "WorkBuddy AI").is_dir()
+        ):
+            return True
+    elif agent_id == "grokbuild":
+        if (
+            (local_app / "Programs" / "Grok Bot").is_dir()
+            or (local_app / "Programs" / "Grok").is_dir()
+            or (prog_files / "Grok Bot").is_dir()
+        ):
+            return True
+    elif agent_id == "muse":
+        if (
+            (local_app / "Programs" / "Muse").is_dir()
+            or (prog_files / "Muse").is_dir()
         ):
             return True
     elif agent_id == "codebuddy":

@@ -287,12 +287,23 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
     },
     {
         "id": "grokbuild",
-        "name": "Grok Build",
+        "name": "Grok Bot",
         "vendor": "xAI",
         "icon": "grok",
-        "bundle_id": _env_first("VOPORT_TERMINAL_BUNDLE_ID", "PASSPORT_TERMINAL_BUNDLE_ID", default="com.apple.Terminal"),
+        "bundle_id": _env_first("VOPORT_GROK_BUNDLE_ID", "PASSPORT_GROK_BUNDLE_ID", default="com.anysphere.sand"),
         "cli": "grok",
-        "app_paths": [],
+        "app_paths": ["/Applications/Grok Bot.app", "/Applications/Grok.app"],
+        "has_quota": False,
+        "default_enabled": False,
+    },
+    {
+        "id": "muse",
+        "name": "Muse",
+        "vendor": "Meta",
+        "icon": "muse",
+        "bundle_id": _env_first("VOPORT_MUSE_BUNDLE_ID", "PASSPORT_MUSE_BUNDLE_ID", default="com.meta.endo"),
+        "cli": "muse",
+        "app_paths": ["/Applications/Muse.app"],
         "has_quota": False,
         "default_enabled": False,
     },
@@ -404,6 +415,17 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
         "cli": "workbuddy",
         "app_paths": ["/Applications/WorkBuddy.app"],
         "has_quota": True,
+        "default_enabled": False,
+    },
+    {
+        "id": "workbuddy-ai",
+        "name": "WorkBuddy AI",
+        "vendor": "WorkBuddy (Intl)",
+        "icon": "workbuddy",
+        "bundle_id": _env_first("VOPORT_WORKBUDDY_AI_BUNDLE_ID", default="com.workbuddy.workbuddy-ai"),
+        "cli": "workbuddy-ai",
+        "app_paths": ["/Applications/WorkBuddy AI.app"],
+        "has_quota": False,
         "default_enabled": False,
     },
     {
@@ -580,6 +602,11 @@ def load_agent_catalog() -> list[dict[str, Any]]:
             if cand.exists():
                 existing_app = cand
                 break
+            if sys.platform == "darwin" and str(p).startswith("/Applications/"):
+                user_cand = Path.home() / "Applications" / str(p)[len("/Applications/"):]
+                if user_cand.exists():
+                    existing_app = user_cand
+                    break
         app_found = (existing_app is not None) or _win_app_installed(item["id"])
         bundle_id = item.get("bundle_id") or ""
         if existing_app is not None and sys.platform == "darwin":
@@ -2288,8 +2315,10 @@ class MobileCompanionState:
         self._perm_checked_at = 0.0
         self._ips_cached: list[str] = local_lan_ips()
         self._ips_checked_at = time.monotonic()
+        self._agents_lock = threading.Lock()
         self.agents_catalog: list[dict[str, Any]] = load_agent_catalog()
         self.agents_by_id: dict[str, dict[str, Any]] = {a["id"]: a for a in self.agents_catalog}
+        self._agents_checked_at = time.monotonic()
 
         self._asr_engine_pref = asr_engine
         self._hotwords_path = hotwords_path
@@ -2445,7 +2474,9 @@ class MobileCompanionState:
             "mcode": ("minimax.svg", False),
             "dsh": ("deepseek.svg", False),
             "workbuddy": ("workbuddy.svg", False),
+            "workbuddy-ai": ("workbuddy.svg", False),
             "codebuddy": ("codebuddy.svg", False),
+            "muse": ("ui-terminal.svg", True),
             "zcode": ("zcode.svg", True),
         }
         installed_items = []
@@ -2621,6 +2652,15 @@ class MobileCompanionState:
         with self.drafts_lock:
             return {k: [dict(x) for x in v] for k, v in self.history.items()}
 
+    def refresh_agents_catalog(self) -> list[dict[str, Any]]:
+        """Re-scan locally installed Agents (no login required) and update in-memory catalog."""
+        fresh = load_agent_catalog()
+        with self._agents_lock:
+            self.agents_catalog = fresh
+            self.agents_by_id = {a["id"]: a for a in fresh}
+            self._agents_checked_at = time.monotonic()
+            return [dict(a) for a in self.agents_catalog]
+
     def _refresh_host_meta_async(self) -> None:
         def _run() -> None:
             if self.injector is not None:
@@ -2634,6 +2674,11 @@ class MobileCompanionState:
             self._perm_checked_at = time.monotonic()
             self._ips_cached = local_lan_ips()
             self._ips_checked_at = time.monotonic()
+            try:
+                if (time.monotonic() - float(getattr(self, "_agents_checked_at", 0.0) or 0.0)) >= 55.0:
+                    self.refresh_agents_catalog()
+            except Exception:
+                pass
 
         threading.Thread(target=_run, daemon=True).start()
 
@@ -5588,6 +5633,10 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self._send_json(state.health(http_port))
             elif parsed.path == "/api/agents":
                 self._send_json({"ok": True, "agents": state.agents_catalog})
+            elif parsed.path == "/api/agents/rescan":
+                fresh = state.refresh_agents_catalog()
+                installed_count = sum(1 for a in fresh if a.get("installed"))
+                self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
             elif parsed.path == "/api/skills":
                 agent_q = qs.get("agent", ["codex"])[0]
                 try:
@@ -5922,6 +5971,10 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         project_cwd=str(data.get("project_cwd") or "").strip() or None,
                     )
                     self._send_json(res)
+                elif parsed.path == "/api/agents/rescan":
+                    fresh = state.refresh_agents_catalog()
+                    installed_count = sum(1 for a in fresh if a.get("installed"))
+                    self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
                 elif parsed.path == "/api/composer/model":
                     res = state.switch_composer_model(
                         agent_key=agent_key,

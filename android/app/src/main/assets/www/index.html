@@ -438,7 +438,10 @@
           <div class="settings-card-head">
             <div class="settings-title-bar">
               <h2 class="settings-heading" data-i18n="set.agents_title">Agent 入口管理</h2>
-              <span id="agentEnabledBadge" class="settings-count-badge mono">已启用 2</span>
+              <div style="display:inline-flex;align-items:center;gap:8px;">
+                <span id="agentEnabledBadge" class="settings-count-badge mono">已启用 2</span>
+                <button id="rescanAgentsBtn" class="btn-tonal" type="button" style="padding:5px 10px;font-size:0.76rem;min-height:28px;" data-i18n="set.rescan_agents">重新扫描</button>
+              </div>
             </div>
             <span id="agentRosterSub" class="settings-sub" data-i18n="set.agents_sub">按当前连接的电脑自动区分本机已安装的 Agent，也可单独勾选调整</span>
           </div>
@@ -1071,8 +1074,8 @@
       } catch (_) {}
     }, 5200);
   </script>
-  <script src="assets/loading/voport-loader.js?v=239"></script>
-  <script src="i18n.js?v=239"></script>
-  <script src="app.js?v=239"></script>
+  <script src="assets/loading/voport-loader.js?v=240"></script>
+  <script src="i18n.js?v=240"></script>
+  <script src="app.js?v=240"></script>
 </body>
 </html>

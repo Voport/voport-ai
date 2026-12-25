@@ -62,7 +62,9 @@ AGENT_SPECS: dict[str, dict[str, str]] = {
     "omp": {"name": "Oh My Pi", "origin": "Oh My Pi", "parser": "pi"},
     "copilot": {"name": "GitHub Copilot CLI", "origin": "Copilot CLI", "parser": "generic_jsonl"},
     "workbuddy": {"name": "WorkBuddy", "origin": "WorkBuddy", "parser": "generic_jsonl"},
+    "workbuddy-ai": {"name": "WorkBuddy AI", "origin": "WorkBuddy AI", "parser": "generic_jsonl"},
     "codebuddy": {"name": "CodeBuddy", "origin": "CodeBuddy", "parser": "generic_jsonl"},
+    "muse": {"name": "Muse", "origin": "Muse", "parser": "generic_jsonl"},
     "zcode": {"name": "ZCode", "origin": "ZCode", "parser": "generic_jsonl"},
 }
 
@@ -72,7 +74,11 @@ DESKTOP_AGENT_IDS: frozenset[str] = frozenset({
     "antigravity",
     "claude-desktop",
     "workbuddy",
+    "workbuddy-ai",
     "codebuddy",
+    "grokbuild",
+    "muse",
+    "dsh",
 })
 TARGETABLE_SESSION_AGENTS: frozenset[str] = frozenset({
     "codex",
