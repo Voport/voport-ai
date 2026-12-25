@@ -4490,7 +4490,7 @@ class MobileCompanionState:
             "agent": aid,
             "agent_name": agent_info["name"],
             "session_id": sid,
-            "current_model": str(ax_res.get("currentModel") or "").strip(),
+            "current_model": self._clean_current_model_name(ax_res.get("currentModel") or ""),
             "has_model_picker": bool(ax_res.get("hasModelPicker", False)),
             "is_busy": is_busy,
             "can_steer_now": bool(ax_res.get("canSteerNow", False)),
@@ -4563,6 +4563,20 @@ class MobileCompanionState:
             if kept:
                 out.setdefault(aid, {})[item_sid] = [self._public_queue_item(x) for x in kept]
         return {"ok": True, "agent": "all", "queues_by_agent": out}
+
+    @staticmethod
+    def _clean_current_model_name(raw: Any) -> str:
+        """Strip transient desktop accessibility tooltip suffixes appended to the model label
+        (e.g. 'Gemini Neon 中. 适用于 /btw 和此轮次之后发送的消息' -> 'Gemini Neon 中').
+        """
+        s = str(raw or "").strip()
+        if not s:
+            return ""
+        # Keep only first line if multi-line description leaked in
+        s = s.splitlines()[0].strip()
+        # Strip '. 适用于...' / '。适用于...' / '. Applies to...' / '. Used for...'
+        s = re.split(r"(?:\.\s*(?:适用于|Applies to|Used for|Will apply)|。\s*适用于)", s, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+        return s
 
     @staticmethod
     def _model_names_match(option_name: str, current_model: str) -> bool:
