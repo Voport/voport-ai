@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-25
+
 ### Added
+- **Redesigned Desktop `/pair` Console (v2 Left-Sidebar Layout)**: Reorganized the desktop companion console into 3 calm sidebar views (`Connect Phone`, `Devices & Queue`, `Host Settings`) with pure adaptive VoPort vector branding, real installed Agent icons, Telegram-style rounded QR codes, and a dedicated Android APK download bar.
 - **Dynamic Agent Discovery & Manual Rescan**: The desktop bridge now passively rescans installed Agents every 60 seconds (covering both `/Applications` and `~/Applications` on macOS plus Windows paths/Registry/processes, no login required), exposes `POST /api/agents/rescan`, and adds a one-tap **Rescan** button in Mobile Settings → Agent Management.
 - **Expanded Desktop Agent Detection**: Added independent detection for **WorkBuddy AI** (international, `com.workbuddy.workbuddy-ai`, #7), **Muse** (`com.meta.endo`), and **Grok Bot** (`com.anysphere.sand`).
 - **Zero-Device First-Launch Onboarding**: When no paired computer exists yet, the mobile UI now shows a clean neutral `No device paired` status pill and a dedicated onboarding card (3-step guide, prominent `Scan to Connect Computer` CTA, manual address entry, desktop download guide modal, and actionable Wi-Fi/firewall troubleshooting on connection failure) across all 4 skins, light/dark modes, and 6 languages.
 - **Desktop `/pair` Android APK Download QR**: Added a subtle collapsible "Download latest Android APK" QR drawer beneath the main Web/App QR card pointing directly to GitHub Latest Releases so new Android users can grab the APK without cluttering the primary pairing QR.
 
 ### Fixed
+- **Mobile In-App Update Button**: Fixed `$("#btnCheckUpdate")` selector typo in `app.js` (where `$` is `document.getElementById`) that prevented the Check/Install Update buttons from responding to taps.
 - **Android WebView 83 Compatibility (#1)**: Replaced `String.prototype.replaceAll` in `i18n.js` (with a safe polyfill) and registered an early boot-splash fail-safe timer so older Android System WebView builds never freeze on the blue splash screen.
 - **macOS Packaged `VoPort.app` Injector Lookup (#2)**: Resolved bundled `voport-injector` under `sys._MEIPASS/host/bin/` (and `Contents/Frameworks/host/bin/`) in `host/chat_injector.py` instead of looking only in `Contents/Frameworks/bin/`, and retained transient hosted-queue dispatch failures with bounded retries instead of silently dropping items.
 - **Windows Targeted Session Routing Signature (#4)**: Accepted `deeplink_url` and `project_hint` in `WindowsChatInjector.inject_target()` (opening valid `codex://` deep links safely on Windows) to eliminate `unexpected keyword argument 'deeplink_url'` errors.

@@ -8494,7 +8494,7 @@
         if (info.versionName) return String(info.versionName).replace(/^v/i, "");
       }
     } catch (_) {}
-    return "1.4.2";
+    return "1.4.3";
   })();
 
   let latestUpdateInfo = null;
@@ -8514,11 +8514,11 @@
   }
 
   window.onAppUpdateProgress = function (status, pct, detail) {
-    const subEl = $("#appUpdateSub");
-    const wrapEl = $("#appUpdateProgressWrap");
-    const barEl = $("#appUpdateProgressBar");
-    const applyBtn = $("#btnApplyUpdate");
-    const checkBtn = $("#btnCheckUpdate");
+    const subEl = $("appUpdateSub");
+    const wrapEl = $("appUpdateProgressWrap");
+    const barEl = $("appUpdateProgressBar");
+    const applyBtn = $("btnApplyUpdate");
+    const checkBtn = $("btnCheckUpdate");
     const safePct = Math.max(0, Math.min(100, Number(pct || 0)));
     if (status === "downloading") {
       if (wrapEl) wrapEl.hidden = false;
@@ -8545,9 +8545,9 @@
   };
 
   async function checkForAppUpdate(force) {
-    const subEl = $("#appUpdateSub");
-    const applyBtn = $("#btnApplyUpdate");
-    const checkBtn = $("#btnCheckUpdate");
+    const subEl = $("appUpdateSub");
+    const applyBtn = $("btnApplyUpdate");
+    const checkBtn = $("btnCheckUpdate");
     if (checkBtn) checkBtn.disabled = true;
     if (subEl) subEl.textContent = t("update.checking");
     try {
@@ -8624,9 +8624,9 @@
   }
 
   function bindAppUpdateUi() {
-    const checkBtn = $("#btnCheckUpdate");
-    const applyBtn = $("#btnApplyUpdate");
-    const openBtn = $("#btnOpenRelease");
+    const checkBtn = $("btnCheckUpdate");
+    const applyBtn = $("btnApplyUpdate");
+    const openBtn = $("btnOpenRelease");
     if (checkBtn) {
       checkBtn.addEventListener("click", () => {
         haptic("click");

@@ -1011,649 +1011,490 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     status_text = "已开启访问令牌认证" if auth_required else "未开启令牌（兼容模式）"
     token_display = token_esc if auth_required else "（未启用，局域网设备可直接连接）"
 
+    apk_svg_blue = pairing.render_svg_qr(apk_url, dark="#0284c7", light="#ffffff", logo=False)
+    sys_fix_label = "放行局域网防火墙" if os_esc == "Windows" else ("检查辅助功能权限" if os_esc == "macOS" else "检测环境")
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VoPort AI 配对二维码 — {name_esc}</title>
+<title>VoPort AI — {name_esc}</title>
 <style>
   :root {{
     color-scheme: light dark;
-    --bg: #f3f5f8;
+    --sidebar-bg: #f3f4f6;
+    --canvas: #ffffff;
     --surface: #ffffff;
-    --surface-2: #f8fafc;
-    --ink: #0f172a;
-    --ink-2: #334155;
-    --muted: #64748b;
-    --border: rgba(15, 23, 42, 0.10);
-    --border-strong: rgba(15, 23, 42, 0.16);
+    --surface-subtle: #f5f6f8;
+    --surface-inset: #f0f2f5;
+    --ink: #111318;
+    --ink-2: #4b5262;
+    --ink-3: #7a8394;
+    --muted: #7a8394;
+    --line: rgba(17, 19, 24, 0.08);
+    --line-strong: rgba(17, 19, 24, 0.14);
     --accent: #0284c7;
     --accent-hover: #0369a1;
-    --accent-ink: #ffffff;
-    --btn-bg: #ffffff;
-    --btn-hover: #f1f5f9;
-    --ok-bg: #e7f8ef;
-    --ok-ink: #047857;
-    --warn-bg: #fef6e4;
-    --warn-ink: #b45309;
-    --danger-bg: #fef2f2;
-    --danger-border: #fecaca;
-    --danger-ink: #b91c1c;
-    --danger-hover: #fee2e2;
-    --lan-bg: #e0f2fe;
-    --lan-ink: #0369a1;
-    --ts-bg: #e6fffa;
-    --ts-ink: #0f766e;
-    --pill-bg: #eef2f6;
-    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --accent-soft: rgba(2, 132, 199, 0.10);
+    --ok: #15803d;
+    --ok-ink: #15803d;
+    --ok-dot: #22c55e;
+    --ok-soft: rgba(21, 128, 61, 0.10);
+    --warn: #b45309;
+    --warn-soft: rgba(180, 83, 9, 0.10);
+    --danger: #be123c;
+    --danger-soft: rgba(190, 18, 60, 0.09);
+    --card-shadow: 0 0 0 1px rgba(17, 19, 24, 0.07), 0 1px 2px rgba(17, 19, 24, 0.04);
+    --seg-shadow: 0 1px 2px rgba(17, 19, 24, 0.08), 0 0 0 1px rgba(17, 19, 24, 0.04);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }}
   @media (prefers-color-scheme: dark) {{
-    :root {{
-      --bg: #111418;
-      --surface: #191e25;
-      --surface-2: #14181e;
-      --ink: #f1f5f9;
-      --ink-2: #cbd5e1;
-      --muted: #94a3b8;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --accent: #0ea5e9;
-      --accent-hover: #38bdf8;
-      --accent-ink: #07131d;
-      --btn-bg: #222933;
-      --btn-hover: #2b3441;
-      --ok-bg: rgba(16, 185, 129, 0.16);
-      --ok-ink: #34d399;
-      --warn-bg: rgba(245, 158, 11, 0.16);
-      --warn-ink: #fbbf24;
-      --danger-bg: rgba(239, 68, 68, 0.14);
-      --danger-border: rgba(248, 113, 113, 0.30);
-      --danger-ink: #fca5a5;
-      --danger-hover: rgba(239, 68, 68, 0.24);
-      --lan-bg: rgba(56, 189, 248, 0.16);
-      --lan-ink: #7dd3fc;
-      --ts-bg: rgba(45, 212, 191, 0.16);
-      --ts-ink: #5eead4;
-      --pill-bg: #232a35;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    :root:not([data-theme="light"]) {{
+      --sidebar-bg: #0f1218;
+      --canvas: #141820;
+      --surface: #1a1f29;
+      --surface-subtle: #1f2532;
+      --surface-inset: #10131a;
+      --ink: #f2f4f8;
+      --ink-2: #9aa3b2;
+      --ink-3: #6c7585;
+      --muted: #6c7585;
+      --line: rgba(255, 255, 255, 0.07);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #4ade80;
+      --ok-ink: #4ade80;
+      --ok-dot: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.12);
+      --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --seg-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.35);
     }}
   }}
-  * {{ box-sizing: border-box; }}
-  html, body {{
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: var(--bg);
+  :root[data-theme="dark"] {{
+    --sidebar-bg: #0f1218;
+    --canvas: #141820;
+    --surface: #1a1f29;
+    --surface-subtle: #1f2532;
+    --surface-inset: #10131a;
+    --ink: #f2f4f8;
+    --ink-2: #9aa3b2;
+    --ink-3: #6c7585;
+    --muted: #6c7585;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --ok: #4ade80;
+    --ok-ink: #4ade80;
+    --ok-dot: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.12);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.12);
+    --danger: #fb7185;
+    --danger-soft: rgba(251, 113, 133, 0.12);
+    --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --seg-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.35);
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    background: var(--canvas);
     color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
     -webkit-font-smoothing: antialiased;
-    user-select: none;
   }}
-  .app-shell {{
-    width: 100%;
-    height: 100%;
+  .app-layout {{ display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }}
+  .sidebar {{
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--line);
+    padding: 20px 14px 16px;
     display: flex;
     flex-direction: column;
-    padding: 14px 18px 12px;
-    gap: 12px;
-    overflow: hidden;
+    position: sticky;
+    top: 0;
+    height: 100vh;
   }}
-  /* Top Header */
-  .topbar {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-shrink: 0;
+  .brand {{ display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }}
+  .brand-svg {{ width: 26px; height: 26px; color: var(--ink); flex-shrink: 0; display: block; }}
+  .brand-meta {{ min-width: 0; }}
+  .brand-name {{ font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; display: flex; align-items: center; gap: 6px; }}
+  .live-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--ok-dot); flex-shrink: 0; }}
+  .brand-host {{ font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }}
+  .side-nav {{ display: flex; flex-direction: column; gap: 3px; flex: 1; }}
+  .nav-item {{
+    width: 100%; border: none; background: transparent; color: var(--ink-2);
+    font-family: inherit; font-size: 13.5px; font-weight: 500;
+    padding: 9px 10px; border-radius: 9px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    transition: background 0.14s ease, color 0.14s ease;
   }}
-  .brand {{
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+  .nav-item svg {{ width: 17px; height: 17px; flex-shrink: 0; opacity: 0.72; }}
+  .nav-item:hover {{ background: rgba(128, 138, 156, 0.09); color: var(--ink); }}
+  .nav-item.active {{ background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--seg-shadow); }}
+  .nav-item.active svg {{ opacity: 1; color: var(--accent); }}
+  .side-footer {{ border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }}
+  .ready-agents {{ padding: 0 6px; }}
+  .ready-label {{ font-size: 11px; font-weight: 600; color: var(--ink-3); margin-bottom: 8px; }}
+  .agent-chips {{ display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }}
+  .agent-icon-pill {{
+    width: 28px; height: 28px; border-radius: 8px; background: var(--surface);
+    border: 1px solid var(--line); display: grid; place-items: center; position: relative;
   }}
-  .brand-mark {{
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #38bdf8, #2563eb);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  .agent-icon-pill img {{ width: 17px; height: 17px; object-fit: contain; display: block; }}
+  @media (prefers-color-scheme: dark) {{
+    :root:not([data-theme="light"]) .agent-icon-pill img.mono-icon {{ filter: invert(1) brightness(1.15); }}
   }}
-  .brand-text {{
-    min-width: 0;
-  }}
-  .title {{
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
-  }}
-  .subtitle {{
-    margin: 2px 0 0;
-    font-size: 11.5px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }}
-  .topbar-right {{
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }}
-  .pill {{
-    background: var(--pill-bg);
-    color: var(--ink-2);
-    border-radius: 7px;
-    padding: 4px 8px;
-    font-size: 11.5px;
-    font-weight: 600;
-    white-space: nowrap;
-  }}
-  .badge {{
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 600;
-    white-space: nowrap;
-  }}
-  .badge-ok {{ background: var(--ok-bg); color: var(--ok-ink); }}
-  .badge-warn {{ background: var(--warn-bg); color: var(--warn-ink); }}
+  :root[data-theme="dark"] .agent-icon-pill img.mono-icon {{ filter: invert(1) brightness(1.15); }}
+  .side-meta-row {{ display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }}
+  .ver-btn {{ border: none; background: transparent; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }}
+  .ver-btn:hover {{ background: rgba(128, 138, 156, 0.1); color: var(--ink); }}
+  .theme-btn {{ width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }}
+  .theme-btn:hover {{ color: var(--ink); border-color: var(--line-strong); }}
 
-  /* Main 2-Column Workspace */
-  .workspace {{
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 274px 1fr;
-    gap: 14px;
-    align-items: stretch;
+  .main-stage {{ padding: 36px 40px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }}
+  .main-stage.top-align {{ justify-content: flex-start; }}
+  .view {{ display: none; width: 100%; max-width: 680px; margin: 0 auto; }}
+  .view.active {{ display: block; }}
+
+  .connect-shell {{ max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }}
+  .mode-pill {{ display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--surface-subtle); padding: 3px; border-radius: 10px; gap: 3px; margin-bottom: 22px; }}
+  .mode-btn {{
+    border: none; background: transparent; color: var(--ink-2); font-family: inherit;
+    font-size: 13px; font-weight: 600; padding: 7px 18px; border-radius: 7px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   }}
-  .panel {{
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    box-shadow: var(--shadow);
-  }}
-  /* Left Column: QR & Pairing */
-  .qr-col {{
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 0;
-  }}
+  .mode-btn.active {{ background: var(--surface); color: var(--ink); box-shadow: var(--seg-shadow); }}
+  .mode-rec {{ font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }}
+
   .qr-stage {{
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
+    background: var(--surface); border-radius: 22px; box-shadow: var(--card-shadow);
+    padding: 20px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 340px;
   }}
-  .qr-mat {{
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 12px;
-    padding: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }}
-  #qr-box svg {{
-    display: block;
-    width: 184px;
-    height: 184px;
-  }}
-  .qr-hint {{
-    font-size: 11.5px;
-    color: var(--muted);
-    text-align: center;
-    line-height: 1.45;
-  }}
-  .qr-hint strong {{ color: var(--ink-2); }}
-  .qr-footer {{
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }}
+  .qr-mat {{ background: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid rgba(17, 19, 24, 0.06); width: 240px; height: 240px; display: grid; place-items: center; }}
+  #qr-box, #qr-box svg {{ width: 100%; height: 100%; display: block; }}
+  .qr-hint {{ margin-top: 14px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.5; }}
+  .qr-hint strong {{ color: var(--ink); font-weight: 600; }}
   .uri-box {{
-    display: flex;
-    gap: 6px;
-    align-items: stretch;
+    margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 6px;
+    background: var(--surface-inset); border: 1px solid var(--line); border-radius: 9px; padding: 4px 4px 4px 10px;
   }}
   .uri-input {{
-    flex: 1;
-    min-width: 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    background: var(--surface-2);
-    color: var(--ink);
-    user-select: text;
-  }}
-  .actions {{
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 6px;
+    flex: 1; min-width: 0; border: none; background: transparent; color: var(--ink-3);
+    font-family: var(--mono); font-size: 11.5px; outline: none;
   }}
 
-  /* Right Column: 3 Compact Setting Cards */
-  .right-col {{
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
-    min-height: 0;
+  .apk-install-bar {{
+    margin-top: 18px; width: 100%; max-width: 340px; background: var(--surface-subtle);
+    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }}
-  .card-block {{
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
+  .apk-left {{ display: flex; align-items: center; gap: 10px; min-width: 0; }}
+  .apk-icon {{ width: 32px; height: 32px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); color: var(--ok); display: grid; place-items: center; flex-shrink: 0; }}
+  .apk-title {{ font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.25; }}
+  .apk-sub {{ font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }}
+  .apk-actions {{ display: flex; align-items: center; gap: 6px; flex-shrink: 0; }}
+  .apk-qr-panel {{
+    display: none; margin-top: 10px; width: 100%; max-width: 340px; background: var(--surface);
+    border-radius: 16px; box-shadow: var(--card-shadow); padding: 14px; align-items: center; gap: 12px;
   }}
-  .card-head {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+  .apk-qr-panel.open {{ display: flex; }}
+  .apk-qr-box {{ width: 104px; height: 104px; flex: 0 0 104px; background: #fff; border-radius: 10px; padding: 5px; border: 1px solid rgba(2, 132, 199, 0.22); }}
+  .apk-qr-box svg {{ width: 100%; height: 100%; display: block; }}
+  .apk-qr-info {{ flex: 1; min-width: 0; }}
+  .apk-qr-info h4 {{ font-size: 13px; font-weight: 700; margin-bottom: 4px; }}
+  .apk-qr-info p {{ font-size: 12px; color: var(--ink-2); margin-bottom: 8px; line-height: 1.45; }}
+
+  .page-heading {{ font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 20px; }}
+  .section-group {{ margin-bottom: 24px; }}
+  .group-head {{ display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px 8px; }}
+  .group-title {{ font-size: 12px; font-weight: 600; color: var(--ink-3); }}
+  .list-card {{ background: var(--surface); border-radius: 14px; box-shadow: var(--card-shadow); overflow: hidden; }}
+  .list-row {{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }}
+  .list-row:last-child {{ border-bottom: none; }}
+  .row-main {{ min-width: 0; flex: 1; }}
+  .row-title {{ font-size: 13.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .row-desc {{ font-size: 12px; color: var(--ink-2); margin-top: 2px; }}
+  .row-actions {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+  .list-body-pad {{ padding: 12px 16px 14px; }}
+
+  button, .btn, .link-btn {{
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 7px;
+    cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
   }}
-  .card-title {{
-    margin: 0;
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--ink);
-  }}
-  .card-desc {{
-    margin: 0;
-    font-size: 11.5px;
-    color: var(--muted);
-    line-height: 1.45;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }}
-  .host-list {{
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }}
-  .host-row {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 4px 8px;
-    font-size: 12px;
-  }}
-  code {{
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11.5px;
-    color: var(--ink);
-    user-select: text;
-  }}
-  .tag {{
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--pill-bg);
-    color: var(--ink-2);
-    flex-shrink: 0;
-  }}
-  .tag-lan {{ background: var(--lan-bg); color: var(--lan-ink); }}
-  .tag-ts {{ background: var(--ts-bg); color: var(--ts-ink); }}
-  .token-row {{
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    padding: 5px 9px;
-    min-width: 0;
-  }}
-  .token-lbl {{
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    flex-shrink: 0;
-  }}
-  #token-val {{
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }}
-  .controls-row {{
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-  }}
+  button:hover, .btn:hover {{ background: var(--surface-subtle); }}
+  button.primary, .btn-primary {{ border-color: transparent; background: var(--accent); color: #fff; }}
+  button.primary:hover, .btn-primary:hover {{ background: var(--accent-hover); }}
+  button.danger {{ border-color: transparent; background: var(--danger-soft); color: var(--danger); }}
   select.mirror-select {{
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--btn-bg);
-    color: var(--ink);
-    min-width: 0;
+    font-family: inherit; font-size: 12px; color: var(--ink); background: var(--surface-inset);
+    border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 9px;
   }}
-  button {{
-    appearance: none;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 6px 11px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    background: var(--btn-bg);
-    color: var(--ink);
-    white-space: nowrap;
-    transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  .badge {{ font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-2); }}
+  .badge-ok {{ background: var(--ok-soft); color: var(--ok); }}
+  .badge-warn {{ background: var(--warn-soft); color: var(--warn); }}
+  .host-list {{ display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }}
+  .host-row {{
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-subtle); font-size: 12px;
   }}
-  button:hover {{ background: var(--btn-hover); border-color: var(--border-strong); }}
-  button.primary {{
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
-  }}
-  button.primary:hover {{ background: var(--accent-hover); border-color: var(--accent-hover); }}
-  button.danger {{
-    background: var(--danger-bg);
-    border-color: var(--danger-border);
-    color: var(--danger-ink);
-  }}
-  button.danger:hover {{ background: var(--danger-hover); }}
-  button:disabled {{ opacity: 0.55; cursor: wait; }}
-  .muted {{ color: var(--muted); font-size: 12px; }}
-  .progress-wrap {{
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }}
-  .progress-track {{
-    width: 100%;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--pill-bg);
-    overflow: hidden;
-  }}
-  .progress-fill {{
-    height: 100%;
-    width: 0%;
-    border-radius: 999px;
-    background: var(--accent);
-    transition: width 0.25s ease;
-  }}
-  .progress-meta {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--muted);
-  }}
-
-  /* Bottom Status Strip */
-  .footer-strip {{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-    flex-shrink: 0;
-    font-size: 11.5px;
-    color: var(--muted);
-  }}
-  .footer-left {{
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-  }}
-  .agent-chips {{
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }}
-  .agent-icon-pill {{
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
-    background: var(--pill-bg);
-    border: 1px solid var(--border);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: transform 0.12s ease, border-color 0.12s ease;
-  }}
-  .agent-icon-pill:hover {{
-    transform: translateY(-1px);
-    border-color: var(--border-strong);
-  }}
-  .agent-icon-pill img {{
-    width: 15px;
-    height: 15px;
-    object-fit: contain;
-    display: block;
-  }}
-  @media (prefers-color-scheme: dark) {{
-    .agent-icon-pill img.mono-icon {{
-      filter: invert(1) brightness(1.15);
-    }}
-  }}
+  .host-row code {{ font-family: var(--mono); color: var(--ink); }}
+  .tag {{ font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); }}
+  .tag-lan {{ color: var(--ok); }}
+  .tag-ts {{ color: var(--accent); }}
+  .progress-wrap {{ width: 100%; margin-top: 8px; }}
+  .progress-track {{ height: 6px; border-radius: 99px; background: var(--surface-inset); overflow: hidden; }}
+  .progress-fill {{ height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }}
+  .progress-meta {{ display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); margin-top: 4px; }}
   .toast {{
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--ok-ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--surface); padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.16s ease;
   }}
-  .link-btn {{
-    padding: 5px 10px;
-    font-size: 11.5px;
-    border-radius: 7px;
-    flex-shrink: 0;
+  .toast:not(:empty) {{ opacity: 1; }}
+  @media (max-width: 760px) {{
+    .app-layout {{ grid-template-columns: 1fr; }}
+    .sidebar {{ height: auto; position: static; border-right: none; border-bottom: 1px solid var(--line); padding: 14px; }}
+    .side-nav {{ flex-direction: row; }}
+    .nav-item {{ justify-content: center; }}
+    .side-footer {{ flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; }}
+    .ready-label {{ display: none; }}
+    .main-stage {{ padding: 24px 16px; }}
   }}
 </style>
 </head>
 <body>
-  <main class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 36 36" fill="none">
-            <rect x="3" y="15" width="4" height="10" rx="2" fill="#fff"/>
-            <rect x="9" y="10" width="4" height="18" rx="2" fill="#fff"/>
-            <rect x="15" y="7" width="4" height="24" rx="2" fill="#fff"/>
-            <rect x="21" y="11" width="4" height="17" rx="2" fill="#fff"/>
-            <rect x="27" y="17" width="4" height="10" rx="2" fill="#fff"/>
-            <path d="M34 3L22 8.5L27.6 10.7L29.8 16L34 3Z" fill="#fff"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <h1 class="title">VoPort AI <span style="font-size:11.5px;font-weight:600;color:var(--muted);margin-left:4px;">v{html.escape(APP_VERSION)}</span></h1>
-          <p class="subtitle">手机扫码一键配对 · 关闭窗口后常驻菜单栏并在后台保持桥接</p>
-        </div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="3" y="15" width="4" height="10" rx="2" fill="currentColor"/>
+        <rect x="9" y="10" width="4" height="18" rx="2" fill="currentColor"/>
+        <rect x="15" y="7" width="4" height="24" rx="2" fill="currentColor"/>
+        <rect x="21" y="11" width="4" height="17" rx="2" fill="currentColor"/>
+        <rect x="27" y="17" width="4" height="10" rx="2" fill="currentColor"/>
+        <path d="M34 3L22 8.5L27.6 10.7L29.8 16L34 3Z" fill="currentColor"/>
+      </svg>
+      <div class="brand-meta">
+        <div class="brand-name"><span>VoPort AI</span><span class="live-dot" title="运行中"></span></div>
+        <div class="brand-host" id="host-name">{name_esc} · :{port_int}</div>
       </div>
-      <div class="topbar-right">
-        <span class="pill" id="host-name">{name_esc}</span>
-        <span class="pill" id="host-os">{os_esc} · :{port_int}</span>
-        <span id="auth-badge" class="badge {status_class}">{status_text}</span>
-      </div>
-    </header>
+    </div>
 
-    <div class="workspace">
-      <section class="panel qr-col" aria-label="扫码配对">
-        <div class="qr-mode-tabs" style="display:flex;gap:6px;margin-bottom:10px;width:100%;">
-          <button type="button" id="qr-tab-app" class="btn-secondary" style="flex:1;padding:6px 8px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;border-color:#1e293b;">App 扫码</button>
-          <button type="button" id="qr-tab-web" class="btn-secondary" style="flex:1;padding:6px 8px;font-size:12px;font-weight:700;">iOS / 浏览器免安装</button>
+    <nav class="side-nav" role="tablist" aria-orientation="vertical">
+      <button type="button" class="nav-item active" data-pair-nav="connect" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/>
+        </svg>
+        <span>连接手机</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="devices" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>
+        </svg>
+        <span>设备与队列</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="settings" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>本机设置</span>
+      </button>
+    </nav>
+
+    <div class="side-footer">
+      <div class="ready-agents">
+        <div class="ready-label">本机已就绪</div>
+        <div class="agent-chips" id="installed-agents-bar"></div>
+      </div>
+      <div class="side-meta-row">
+        <button type="button" class="ver-btn" id="side-ver-btn">v{html.escape(APP_VERSION)}</button>
+        <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-stage" id="pair-main-stage">
+    <section id="view-connect" class="view active" aria-label="扫码配对">
+      <div class="connect-shell">
+        <div class="mode-pill" role="tablist">
+          <button type="button" id="qr-tab-web" class="mode-btn"><span>浏览器直连</span><span class="mode-rec">iOS</span></button>
+          <button type="button" id="qr-tab-app" class="mode-btn active"><span>App 扫码</span></button>
         </div>
         <div class="qr-stage">
-          <div class="qr-mat">
-            <div id="qr-box">{svg_raw}</div>
-          </div>
-          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）</div>
-        </div>
-        <div class="qr-footer">
+          <div class="qr-mat"><div id="qr-box">{svg_raw}</div></div>
+          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort App</strong> → 扫码连接电脑</div>
           <div class="uri-box">
             <input id="pair-uri" class="uri-input" type="text" readonly value="{uri_esc}" aria-label="配对链接">
             <button type="button" id="copy-btn">复制</button>
           </div>
-          <div class="actions">
-            <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌">轮换令牌</button>
-            <button type="button" class="danger" id="disable-btn" title="关闭令牌认证">关闭认证</button>
-            <button type="button" id="refresh-btn">刷新</button>
+        </div>
+
+        <div class="apk-install-bar">
+          <div class="apk-left">
+            <div class="apk-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="apk-title">Android 客户端</div>
+              <div class="apk-sub">GitHub Latest · v{html.escape(APP_VERSION)}</div>
+            </div>
+          </div>
+          <div class="apk-actions">
+            <a class="btn" href="{apk_url_esc}" target="_blank" rel="noopener">下载</a>
+            <button type="button" class="btn primary" id="apk-qr-toggle-btn">扫码装</button>
           </div>
         </div>
-        <details class="apk-dl-drawer" style="margin-top:12px;width:100%;border:1px dashed rgba(100,116,139,0.35);border-radius:12px;padding:8px 10px;background:rgba(15,23,42,0.03);">
-          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#475569;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span>还没装 Android App？扫码下载最新版 APK</span>
-            <span style="font-size:11px;font-weight:600;color:#0284c7;">GitHub Latest ▾</span>
-          </summary>
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(100,116,139,0.18);display:flex;align-items:center;gap:12px;">
-            <div style="width:96px;height:96px;flex:0 0 96px;background:#fff;padding:6px;border-radius:8px;border:1px solid rgba(15,23,42,0.08);" id="apk-qr-box">{apk_svg_raw}</div>
-            <div style="flex:1;min-width:0;text-align:left;font-size:12px;line-height:1.45;color:#475569;">
-              <div style="font-weight:700;color:#0f172a;margin-bottom:3px;">Android 正式版安装包</div>
-              <div style="margin-bottom:8px;">用安卓手机相机/浏览器扫码，直达 GitHub Releases 下载最新 <code>.apk</code>，装完后切回上方「App 扫码」绑定。</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <a href="{apk_url_esc}" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#0284c7;text-decoration:none;padding:4px 8px;border-radius:6px;border:1px solid rgba(2,132,199,0.35);">打开 Releases ↗</a>
-                <button type="button" id="copy-apk-url-btn" data-url="{apk_url_esc}" style="font-size:11px;padding:4px 8px;">复制下载链接</button>
+        <div class="apk-qr-panel" id="apk-qr-panel">
+          <div class="apk-qr-box" id="apk-qr-box">{apk_svg_blue}</div>
+          <div class="apk-qr-info">
+            <h4>扫码获取最新 APK</h4>
+            <p>安卓浏览器扫此蓝色码，直达 GitHub Releases 下载安装。</p>
+            <button type="button" id="copy-apk-url-btn" data-url="{apk_url_esc}">复制链接</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-devices" class="view" aria-label="设备与队列">
+      <h1 class="page-heading">设备与队列</h1>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title">已关联手机</span>
+          <span id="local-clients-badge" class="badge">0 台在线</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="local-clients-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);">暂无手机连接记录</span>
+          </div>
+        </div>
+      </div>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title">待发任务队列</span>
+          <span id="local-queue-badge" class="badge">0 条待发</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="local-queue-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);">当前没有待发队列</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view" aria-label="本机设置">
+      <h1 class="page-heading">本机设置</h1>
+      <div class="section-group">
+        <div class="group-head"><span class="group-title">语音与存储</span></div>
+        <div class="list-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>离线语音识别</span><span id="voice-badge" class="badge badge-warn">检测中…</span></div>
+              <div id="voice-desc" class="row-desc">约 230 MB 离线模型，手机语音本机转写，零云端上传。</div>
+            </div>
+            <div id="voice-controls" class="row-actions">
+              <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
+                <option value="cn" selected>国内镜像优先</option>
+                <option value="auto">自动选源</option>
+                <option value="github">GitHub 官方源</option>
+              </select>
+              <button type="button" class="primary" id="download-models-btn">一键下载</button>
+            </div>
+            <div id="voice-progress" class="progress-wrap" style="display:none;">
+              <div class="progress-track"><div id="voice-progress-fill" class="progress-fill"></div></div>
+              <div class="progress-meta"><span id="voice-progress-msg">正在准备下载…</span><span id="voice-progress-pct">0%</span></div>
+            </div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span></div>
+              <div id="upload-cleanup-desc" class="row-desc">自动清理 uploads 目录过期图片与文件。</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="upload-cleanup-toggle">关闭自动清理</button>
+              <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理天数">
+                <option value="7" selected>超过 7 天</option>
+                <option value="30">超过 30 天</option>
+              </select>
+              <button type="button" id="upload-cleanup-now">立即清理</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-group">
+        <div class="group-head"><span class="group-title">网络与安全（点击地址可切换网页直连码 IP）</span></div>
+        <div class="list-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title">本机监听地址</div>
+              <div class="host-list" id="host-list">{hosts_html}</div>
+            </div>
+            <div class="row-actions"><button type="button" id="refresh-btn">刷新</button></div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>访问令牌认证</span><span id="auth-badge" class="badge {status_class}">{status_text}</span></div>
+              <div class="row-desc">Token：<code id="token-val" style="font-family:var(--mono)">{token_display}</code></div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌">轮换令牌</button>
+              <button type="button" class="danger" id="disable-btn" title="关闭令牌认证">关闭认证</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-group">
+        <div class="group-head"><span class="group-title">系统与版本</span></div>
+        <div class="list-card" id="update-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>VoPort 桌面端版本</span><span id="update-ver-badge" class="badge">v{html.escape(APP_VERSION)}</span></div>
+              <div class="row-desc" id="update-status-desc">当前运行 VoPort AI v{html.escape(APP_VERSION)}，从 GitHub Releases 自动校验 SHA-256。</div>
+              <div id="update-progress-wrap" class="progress-wrap" style="display:none;">
+                <div class="progress-track"><div id="update-progress-bar" class="progress-fill"></div></div>
               </div>
             </div>
-          </div>
-        </details>
-      </section>
-
-      <div class="right-col">
-        <section class="panel card-block" aria-label="本机网络与访问令牌">
-          <div class="card-head">
-            <h2 class="card-title">本机网络地址与令牌</h2>
-            <span class="muted">自动优先局域网，次选 Tailscale</span>
-          </div>
-          <div class="host-list" id="host-list">{hosts_html}</div>
-          <div class="token-row">
-            <span class="token-lbl">Token</span>
-            <code id="token-val">{token_display}</code>
-          </div>
-        </section>
-
-        <section class="panel card-block" aria-label="本地离线语音识别">
-          <div class="card-head">
-            <h2 class="card-title">本地离线语音识别（SenseVoice + Silero VAD）</h2>
-            <span id="voice-badge" class="badge badge-warn">检测中…</span>
-          </div>
-          <p id="voice-desc" class="card-desc">下载约 230 MB 离线模型后，手机语音将在本机免费离线转写，下完即用无需重启。</p>
-          <div id="voice-controls" class="controls-row">
-            <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
-              <option value="cn" selected>国内镜像优先（推荐）</option>
-              <option value="auto">自动选源</option>
-              <option value="github">GitHub 官方源</option>
-            </select>
-            <button type="button" class="primary" id="download-models-btn">一键下载离线语音模型</button>
-          </div>
-          <div id="voice-progress" class="progress-wrap" style="display:none;">
-            <div class="progress-track"><div id="voice-progress-fill" class="progress-fill"></div></div>
-            <div class="progress-meta">
-              <span id="voice-progress-msg">正在准备下载…</span>
-              <span id="voice-progress-pct">0%</span>
+            <div class="row-actions">
+              <button type="button" id="check-update-btn">检查更新</button>
+              <button type="button" class="primary" id="apply-update-btn" style="display:none;">升级到最新版本</button>
+              <a id="release-page-link" href="{apk_url_esc}" target="_blank" rel="noopener" class="link-btn">Releases ↗</a>
             </div>
           </div>
-        </section>
-
-        <section class="panel card-block" aria-label="手机上传附件自动清理">
-          <div class="card-head">
-            <h2 class="card-title">手机上传附件自动清理</h2>
-            <span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span>
-          </div>
-          <p id="upload-cleanup-desc" class="card-desc">手机发送的图片与文件暂存在本机 uploads 目录，默认自动清理超过 7 天的旧附件。</p>
-          <div class="controls-row">
-            <button type="button" id="upload-cleanup-toggle">关闭自动清理</button>
-            <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理天数">
-              <option value="7" selected>超过 7 天清理（默认）</option>
-              <option value="30">超过 30 天清理</option>
-            </select>
-            <button type="button" id="upload-cleanup-now">立即清理</button>
-          </div>
-        </section>
-
-        <section class="panel card-block" aria-label="待发任务队列">
-          <div class="card-head">
-            <h2 class="card-title">待发任务队列</h2>
-            <span id="local-queue-badge" class="badge">0 条待发</span>
-          </div>
-          <p class="card-desc">目标会话执行中时，手机发来的排队消息会暂存在本机服务端，上一轮结束后自动按序发出（手机熄屏/断网不受影响）；点击「取消」将彻底撤销。</p>
-          <div id="local-queue-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
-            <span style="font-size:12px;color:#64748b;">当前没有待发队列</span>
-          </div>
-        </section>
-
-        <section class="panel card-block" aria-label="已关联手机">
-          <div class="card-head">
-            <h2 class="card-title">已关联手机</h2>
-            <span id="local-clients-badge" class="badge">0 台在线</span>
-          </div>
-          <p class="card-desc">展示近期连接本机的手机设备；点击「踢下线」可立即取消该手机关联（重启后仍生效，重新扫码即可恢复）。</p>
-          <div id="local-clients-list" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
-            <span style="font-size:12px;color:#64748b;">暂无手机连接记录</span>
-          </div>
-        </section>
-
-        <section class="panel card-block" id="update-card" aria-label="软件版本与更新">
-          <div class="card-head">
-            <h2 class="card-title">软件版本与更新</h2>
-            <span id="update-ver-badge" class="badge">v{html.escape(APP_VERSION)}</span>
-          </div>
-          <p class="card-desc" id="update-status-desc">当前运行 VoPort AI v{html.escape(APP_VERSION)}，更新包直接从 GitHub Releases（Voport/voport-ai）拉取并校验 SHA-256。</p>
-          <div id="update-progress-wrap" style="display:none;margin:6px 0 8px;">
-            <div style="height:6px;border-radius:99px;background:#e2e8f0;overflow:hidden;">
-              <div id="update-progress-bar" style="height:100%;width:0%;background:#2563eb;transition:width .25s ease;"></div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title">系统权限与环境</div>
+              <div class="row-desc">{os_esc} · :{port_int}</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="sys-fix-btn">{sys_fix_label}</button>
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-            <button type="button" class="btn-secondary" id="check-update-btn">检查更新</button>
-            <button type="button" class="btn-primary" id="apply-update-btn" style="display:none;">升级到最新版本</button>
-            <a id="release-page-link" href="https://github.com/Voport/voport-ai/releases/latest" target="_blank" rel="noopener" class="link-btn" style="align-self:center;font-size:12px;text-decoration:none;">GitHub Releases ↗</a>
-          </div>
-        </section>
+        </div>
       </div>
-    </div>
-
-    <footer class="footer-strip">
-      <div class="footer-left">
-        <div class="agent-chips" id="installed-agents-bar"></div>
-        <span class="toast" id="toast" role="status" aria-live="polite"></span>
-      </div>
-      <button type="button" class="link-btn" id="sys-fix-btn">{'放行局域网防火墙' if os_esc == 'Windows' else ('检查辅助功能权限' if os_esc == 'macOS' else '检测环境')}</button>
-    </footer>
+    </section>
   </main>
-
+</div>
+<span class="toast" id="toast" role="status" aria-live="polite"></span>
 <script>
 (function() {{
   const qrBox = document.getElementById('qr-box');
@@ -1708,12 +1549,8 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
         : '打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）';
     }}
     if (qrTabApp && qrTabWeb) {{
-      qrTabApp.style.background = isWeb ? '' : '#1e293b';
-      qrTabApp.style.color = isWeb ? '' : '#fff';
-      qrTabApp.style.borderColor = isWeb ? '' : '#1e293b';
-      qrTabWeb.style.background = isWeb ? '#1e293b' : '';
-      qrTabWeb.style.color = isWeb ? '#fff' : '';
-      qrTabWeb.style.borderColor = isWeb ? '#1e293b' : '';
+      qrTabApp.classList.toggle('active', !isWeb);
+      qrTabWeb.classList.toggle('active', isWeb);
     }}
   }}
   const copyApkBtn = document.getElementById('copy-apk-url-btn');
@@ -1725,6 +1562,38 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       }}
     }});
   }}
+  document.querySelectorAll('[data-pair-nav]').forEach(function(btn) {{
+    btn.addEventListener('click', function() {{
+      const id = btn.getAttribute('data-pair-nav') || 'connect';
+      document.querySelectorAll('.view').forEach(function(v) {{ v.classList.remove('active'); }});
+      const target = document.getElementById('view-' + id);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('[data-pair-nav]').forEach(function(b) {{
+        const on = (b === btn);
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      }});
+      const stage = document.getElementById('pair-main-stage');
+      if (stage) stage.classList.toggle('top-align', id !== 'connect');
+    }});
+  }});
+  const sideVerBtn = document.getElementById('side-ver-btn');
+  if (sideVerBtn) sideVerBtn.addEventListener('click', function() {{
+    const s = document.querySelector('[data-pair-nav="settings"]');
+    if (s) s.click();
+  }});
+  const themeBtn = document.getElementById('pair-theme-btn');
+  if (themeBtn) themeBtn.addEventListener('click', function() {{
+    const r = document.documentElement;
+    const isDark = r.getAttribute('data-theme') === 'dark' || (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    r.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  }});
+  const apkToggleBtn = document.getElementById('apk-qr-toggle-btn');
+  const apkPanel = document.getElementById('apk-qr-panel');
+  if (apkToggleBtn && apkPanel) apkToggleBtn.addEventListener('click', function() {{
+    const open = apkPanel.classList.toggle('open');
+    apkToggleBtn.textContent = open ? '收起' : '扫码装';
+  }});
   if (qrTabApp) qrTabApp.addEventListener('click', function() {{ qrMode = 'app'; renderQrMode(); }});
   if (qrTabWeb) qrTabWeb.addEventListener('click', function() {{ qrMode = 'web'; renderQrMode(); }});
   const tokenVal = document.getElementById('token-val');
