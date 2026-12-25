@@ -1403,9 +1403,9 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   flex-shrink: 0;
 }
 .reader-back-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   border: none;
   background: transparent;
   color: var(--ink);
@@ -1414,7 +1414,14 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  margin-right: 4px;
+  margin-left: -6px;
+  margin-right: 2px;
+  position: relative;
+  z-index: 5;
+  -webkit-tap-highlight-color: transparent;
+}
+.reader-back-btn:active {
+  background: rgba(148, 163, 184, 0.18);
 }
 .reader-back-btn[hidden] { display: none; }
 .reader-model-pill {
@@ -1428,17 +1435,31 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 130px;
+  max-width: 124px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
 }
 .reader-model-pill[hidden] { display: none; }
+#replyReaderDrawer.is-immersive-chat {
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+}
 #replyReaderDrawer.is-immersive-chat .reply-reader-card {
+  width: 100%;
   height: 100%;
   max-height: 100%;
   border-radius: 0;
+  border: none;
+}
+#replyReaderDrawer.is-immersive-chat .sheet-head {
+  padding-top: max(12px, calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 10px));
+  padding-bottom: 10px;
+  padding-left: 12px;
+  padding-right: 12px;
+  min-height: 54px;
 }
 #replyReaderDrawer.is-immersive-chat #closeReplyReaderBtn {
   display: none;
@@ -1448,12 +1469,16 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 }
 .dc-composer-wrap {
   position: relative;
-  padding: 8px 12px calc(10px + var(--safe-bottom, 0px));
+  padding: 8px 12px calc(10px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
   background: var(--surface);
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
+}
+#replyReaderDrawer.is-immersive-chat.kb-open .dc-composer-wrap {
+  padding-bottom: 8px;
 }
 .dc-composer-wrap[hidden] { display: none; }
 .dc-selected-bar {
@@ -1464,25 +1489,19 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   padding-bottom: 2px;
 }
 .dc-selected-bar[hidden] { display: none; }
-.dc-plus-menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
+.dc-tray-slot:empty { display: none; }
+.dc-tray-slot .compose-tray {
+  margin-top: 0;
   border-radius: 14px;
-  background: var(--surface-2, var(--bg));
   border: 1px solid var(--line);
+  max-height: 44vh;
+  overflow-y: auto;
 }
-.dc-plus-menu[hidden] { display: none; }
-.dc-plus-item {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
+.dc-plus-btn[data-open="true"] {
+  background: var(--accent, #2563eb);
+  color: #ffffff;
+  transform: rotate(45deg);
+  transition: transform 160ms ease, background 160ms ease;
 }
 .dc-composer-pill {
   display: flex;

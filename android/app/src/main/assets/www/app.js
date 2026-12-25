@@ -2281,6 +2281,43 @@
     }
   }
 
+  function syncImmersiveViewport() {
+    const drawer = $("replyReaderDrawer");
+    if (!drawer || drawer.hidden || !state.readerImmersive) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const kbOpen = (window.innerHeight - vv.height) > 90;
+    drawer.classList.toggle("kb-open", kbOpen);
+    drawer.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+    drawer.style.height = `${Math.max(240, Math.round(vv.height))}px`;
+    drawer.style.bottom = "auto";
+    if (kbOpen) {
+      const body = $("replyReaderBody");
+      if (body) body.scrollTop = body.scrollHeight;
+    }
+  }
+
+  function resetImmersiveViewport() {
+    const drawer = $("replyReaderDrawer");
+    if (!drawer) return;
+    drawer.classList.remove("kb-open");
+    drawer.style.top = "";
+    drawer.style.height = "";
+    drawer.style.bottom = "";
+  }
+
+  function mountComposeTrayTo(inImmersive) {
+    const tray = $("composeTray");
+    const slot = $("immersiveTraySlot");
+    const box = $("composeBox");
+    if (!tray) return;
+    if (inImmersive && slot) {
+      if (tray.parentNode !== slot) slot.appendChild(tray);
+    } else if (box) {
+      if (tray.parentNode !== box) box.appendChild(tray);
+    }
+  }
+
   function syncImmersiveComposerUi() {
     const ta = $("immersiveDraftInput");
     const idleActs = $("immersiveIdleActions");
@@ -2288,6 +2325,7 @@
     const modelBtn = $("readerModelBtn");
     const modelLbl = $("readerModelLabel");
     const micBtn = $("immersiveMicBtn");
+    const plusBtn = $("immersivePlusBtn");
     if (ta) {
       ta.style.height = "auto";
       ta.style.height = Math.max(34, Math.min(120, ta.scrollHeight)) + "px";
@@ -2308,6 +2346,9 @@
     }
     if (micBtn) {
       micBtn.classList.toggle("is-recording", !!state.recording);
+    }
+    if (plusBtn) {
+      plusBtn.dataset.open = String(!!state.composeTrayOpen);
     }
     if (modelBtn && modelLbl && state.readerImmersive) {
       const curModel = (state.composerState && state.composerState.current_model) || "";
@@ -2331,15 +2372,19 @@
     if (!drawer || !body) return;
     const isImmersive = Boolean(opts && opts.immersive);
     state.readerImmersive = isImmersive;
+    if (state.composeTrayOpen) closeSkillPicker();
+    mountComposeTrayTo(isImmersive);
     drawer.classList.toggle("is-immersive-chat", isImmersive);
     if ($("readerBackBtn")) $("readerBackBtn").hidden = !isImmersive;
     if ($("readerModelBtn")) $("readerModelBtn").hidden = !isImmersive;
     if ($("immersiveComposerWrap")) $("immersiveComposerWrap").hidden = !isImmersive;
-    if ($("immersivePlusMenu")) $("immersivePlusMenu").hidden = true;
     if (isImmersive && $("immersiveDraftInput")) {
       $("immersiveDraftInput").placeholder = `发消息给 ${title || "当前会话"}…`;
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
       syncImmersiveComposerUi();
+      setTimeout(syncImmersiveViewport, 30);
+    } else {
+      resetImmersiveViewport();
     }
     const targetDevId = deviceId || state.activeDeviceId;
     const poolEntry = targetDevId ? state.hostPool.get(targetDevId) : null;
@@ -2378,16 +2423,18 @@
   }
 
   function closeReplyReader() {
+    if (state.composeTrayOpen) closeSkillPicker();
+    mountComposeTrayTo(false);
     if (state.readerImmersive) {
       saveActiveSessionDraft();
       state.readerImmersive = false;
     }
+    resetImmersiveViewport();
     const drawer = $("replyReaderDrawer");
     if (drawer) {
       drawer.classList.remove("is-immersive-chat");
       drawer.hidden = true;
     }
-    if ($("immersivePlusMenu")) $("immersivePlusMenu").hidden = true;
     renderAgentSessionsPanel();
   }
 
@@ -8840,6 +8887,18 @@
         if (immSaveTimer) clearTimeout(immSaveTimer);
         immSaveTimer = setTimeout(() => { saveActiveSessionDraft(); }, 250);
       });
+      $("immersiveDraftInput").addEventListener("focus", () => {
+        if (state.composeTrayOpen) closeSkillPicker();
+        setTimeout(syncImmersiveViewport, 60);
+        setTimeout(syncImmersiveViewport, 280);
+      });
+      $("immersiveDraftInput").addEventListener("blur", () => {
+        setTimeout(syncImmersiveViewport, 120);
+      });
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncImmersiveViewport);
+      window.visualViewport.addEventListener("scroll", syncImmersiveViewport);
     }
     if ($("immersiveSelectedBar")) {
       $("immersiveSelectedBar").addEventListener("click", (e) => {
@@ -8871,26 +8930,14 @@
     if ($("immersivePlusBtn")) {
       $("immersivePlusBtn").addEventListener("click", () => {
         haptic("click");
-        const menu = $("immersivePlusMenu");
-        if (menu) menu.hidden = !menu.hidden;
-      });
-    }
-    if ($("immersivePlusMenu")) {
-      $("immersivePlusMenu").addEventListener("click", (e) => {
-        const item = e.target && e.target.closest ? e.target.closest("[data-imm-plus]") : null;
-        if (!item) return;
-        $("immersivePlusMenu").hidden = true;
-        haptic("click");
-        const act = item.dataset.immPlus;
-        if (act === "photo") {
-          const fi = $("attachFileInput");
-          if (fi) { fi.value = ""; fi.click(); }
-        } else if (act === "skill") {
-          closeReplyReader();
-          setTimeout(() => openSkillPicker(), 80);
-        } else if (act === "copy") {
-          copyReaderFullReply();
+        if (state.composeTrayOpen) {
+          closeSkillPicker();
+        } else {
+          if ($("immersiveDraftInput")) $("immersiveDraftInput").blur();
+          mountComposeTrayTo(true);
+          openSkillPicker();
         }
+        syncImmersiveComposerUi();
       });
     }
     if ($("immersiveHistoryBtn")) {
