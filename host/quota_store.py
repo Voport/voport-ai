@@ -440,6 +440,14 @@ class QuotaStore:
                     );
                     CREATE INDEX IF NOT EXISTS idx_qsnap_pid_time
                         ON quota_snapshots(provider_id, fetched_at DESC);
+                    CREATE TABLE IF NOT EXISTS upload_hashes (
+                        sha256 TEXT PRIMARY KEY,
+                        path TEXT NOT NULL,
+                        filename TEXT NOT NULL,
+                        size INTEGER NOT NULL DEFAULT 0,
+                        mime TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    );
                     """
                 )
                 conn.commit()
@@ -650,3 +658,54 @@ class QuotaStore:
             return [_run_one(providers[0])]
         with ThreadPoolExecutor(max_workers=min(6, len(providers))) as pool:
             return list(pool.map(_run_one, providers))
+
+    # ---- Upload SHA-256 deduplication index ----
+
+    def lookup_upload_hash(self, sha256: str) -> dict[str, Any] | None:
+        h = str(sha256 or "").strip().lower()
+        if len(h) != 64:
+            return None
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT sha256, path, filename, size, mime, created_at FROM upload_hashes WHERE sha256 = ?",
+                    (h,),
+                ).fetchone()
+                if not row:
+                    return None
+                p = Path(str(row["path"]))
+                if not p.is_file():
+                    conn.execute("DELETE FROM upload_hashes WHERE sha256 = ?", (h,))
+                    conn.commit()
+                    return None
+                return {
+                    "sha256": str(row["sha256"]),
+                    "path": str(p),
+                    "filename": str(row["filename"]),
+                    "size": int(row["size"] or p.stat().st_size),
+                    "mime": str(row["mime"] or ""),
+                    "created_at": int(row["created_at"] or 0),
+                }
+            finally:
+                conn.close()
+
+    def record_upload_hash(self, sha256: str, path: str, filename: str, size: int, mime: str = "") -> None:
+        h = str(sha256 or "").strip().lower()
+        if len(h) != 64 or not path:
+            return
+        now = int(time.time())
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO upload_hashes
+                    (sha256, path, filename, size, mime, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (h, str(path), str(filename), int(size or 0), str(mime or ""), now),
+                )
+                conn.commit()
+            finally:
+                conn.close()

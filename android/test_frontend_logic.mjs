@@ -291,3 +291,71 @@ test("Codex dual-window (5h+7d) renders symmetric dials & WorkBuddy/WorkBuddy AI
   assert.match(appJs, /_dragReorderBound/, "Agent switcher rail must support long-press vertical drag-to-reorder");
   assert.match(stylesCss, /\.rail-agent-btn\.is-dragging/, "Dragging rail agent icon must have visual elevation style");
 });
+
+test("Upload progress, SHA-256 dedup, per-session drafts, and Dual Input Mode (Discord immersive chat)", () => {
+  assert.match(appJs, /function uploadFileWithProgressAndDedup\(/, "Attachment upload must support progress + SHA-256 dedup");
+  assert.match(appJs, /\/api\/attachments\/check\?sha256=/, "Client must pre-check SHA-256 hash before uploading");
+  assert.match(appJs, /xhr\.upload\.onprogress/, "Upload must track real XHR progress");
+  assert.match(appJs, /function saveActiveSessionDraft\(/, "Per-session draft isolation must exist");
+  assert.match(appJs, /function restoreActiveSessionDraft\(/, "Switching sessions must restore target draft");
+  assert.match(appJs, /sess-draft-tag/, "Session list must surface [草稿] badge");
+  assert.match(appJs, /data-input-mode/, "Settings must expose compact/immersive input mode toggle");
+  assert.match(appJs, /is-immersive-chat/, "Reader drawer must support Discord-style full-screen immersive chat");
+  assert.match(appJs, /immersiveIdleActions/, "Immersive composer must swap History+Mic to Send when typing");
+  // Verify pure-JS SHA-256 fallback produces exact NIST test vector for "abc"
+  const start = appJs.indexOf("function sha256FallbackHex(");
+  let depth = 0, inBrace = false, end = -1;
+  for (let i = start; i < appJs.length; i++) {
+    if (appJs[i] === "{") { depth++; inBrace = true; }
+    else if (appJs[i] === "}") { depth--; if (inBrace && depth === 0) { end = i + 1; break; } }
+  }
+  const sb = {};
+  vm.runInNewContext(appJs.slice(start, end) + "\nthis.sha = sha256FallbackHex;", sb);
+  const digest = sb.sha(new TextEncoder().encode("abc"));
+  assert.equal(digest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+
+test("Wallet/credit balances render unified compact ledger without fake progress bars or arbitrary low thresholds across all 4 skins", () => {
+  assert.match(appJs, /class="swiss-block swiss-wallet-ledger"/, "Impeccable skin must render unified frameless editorial ledger");
+  assert.match(appJs, /class="dial-ag-card taste-wallet-ledger"/, "Taste skin must render unified rounded balance ledger");
+  assert.match(appJs, /class="agent-module classic-wallet-ledger"/, "Racing skin must render unified pit-wall reserve ledger");
+  assert.match(appJs, /class="ap-module ap-wallet-ledger"/, "AgentPager skin must render unified monospace balance ledger");
+  assert.doesNotMatch(appJs, /class="wallet-pod"|class="odo-well"|class="ap-led-counter"/, "Old bloated nested wallet boxes must be removed");
+  assert.match(appJs, /const balanceLevel = q\.credits <= 0 \? "crit" : "ok";/, "Positive credit/currency balances must stay neutral without arbitrary low-balance warnings");
+  assert.match(stylesCss, /\.swiss-wallet-num/, "Impeccable wallet ledger styles must exist");
+  assert.match(stylesCss, /\.taste-wallet-row/, "Taste wallet ledger styles must exist");
+  assert.match(stylesCss, /\.cls-wallet-row/, "Racing reserve ledger styles must exist");
+  assert.match(stylesCss, /\.ap-wallet-row/, "AgentPager wallet ledger styles must exist");
+});
+
+test("Every ICON_MAP entry has both regular and AgentPager pixel icon assets plus onerror fallback", () => {
+  const iconMapBlock = appJs.match(/const ICON_MAP = \{([\s\S]*?)\n  \};/);
+  assert.ok(iconMapBlock, "ICON_MAP must exist in app.js");
+  const entryRe = /(?:"([^"]+)"|([a-zA-Z0-9_-]+))\s*:\s*\{\s*src:\s*"([^"]+)"(?:,\s*srcDark:\s*"([^"]+)")?/g;
+  let count = 0;
+  for (const m of iconMapBlock[1].matchAll(entryRe)) {
+    const key = m[1] || m[2];
+    const src = m[3];
+    const srcDark = m[4];
+    count += 1;
+    assert.ok(fs.existsSync(path.join(wwwDir, src)), `Missing regular icon for ${key}: ${src}`);
+    assert.ok(fs.existsSync(path.join(wwwDir, `assets/icons/pixel/${key}.svg`)), `Missing pixel icon for ${key}: assets/icons/pixel/${key}.svg`);
+    if (srcDark) {
+      assert.ok(fs.existsSync(path.join(wwwDir, srcDark)), `Missing dark regular icon for ${key}: ${srcDark}`);
+      assert.ok(fs.existsSync(path.join(wwwDir, `assets/icons/pixel/${key}-dark.svg`)), `Missing dark pixel icon for ${key}: assets/icons/pixel/${key}-dark.svg`);
+    }
+  }
+  assert.ok(count >= 20, `Expected at least 20 icons in ICON_MAP, found ${count}`);
+  assert.match(appJs, /onerror="this\.onerror=null;this\.src=/, "Pixel icons must include onerror fallback to regular icon");
+});
+
+test("Safe reading font scale and Antigravity Retry button are wired across UI and styles", () => {
+  assert.match(indexHtml, /data-read-scale="1\.15"/, "Settings must expose 4-stop reading font scale selector");
+  assert.match(indexHtml, /id="readerFontDecBtn"/, "Full Reply Reader header must expose A- button");
+  assert.match(indexHtml, /id="readerFontIncBtn"/, "Full Reply Reader header must expose A+ button");
+  assert.match(indexHtml, /id="replyReaderRetryBtn"/, "Full Reply Reader footer must expose Antigravity Retry button");
+  assert.match(stylesCss, /--read-scale:\s*1;/, "Root must define --read-scale CSS custom property");
+  assert.match(stylesCss, /calc\(0\.88rem \* var\(--read-scale, 1\)\)/, "Reader body must scale via --read-scale");
+  assert.match(appJs, /\/api\/sessions\/retry/, "App must call /api/sessions/retry for failed Antigravity sessions");
+  assert.match(appJs, /data-retry-sess=/, "Failed Antigravity session cards must render Retry button");
+});

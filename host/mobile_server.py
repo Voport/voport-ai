@@ -1146,6 +1146,21 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   .side-nav .nav-item:hover {{ background: rgba(128, 138, 156, 0.09); color: var(--ink); }}
   .side-nav .nav-item.active {{ background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--seg-shadow); }}
   .side-nav .nav-item.active svg {{ opacity: 1; color: var(--accent); }}
+  .nav-pill-badge {{
+    margin-left: auto; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+    padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    line-height: 1.35;
+  }}
+  .lang-btn {{
+    min-width: 32px; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2); font-family: var(--mono); font-size: 11px; font-weight: 700;
+    display: inline-grid; place-items: center; cursor: pointer;
+  }}
+  .lang-btn:hover {{ color: var(--ink); border-color: var(--line-strong); }}
+  .console-item-row {{
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--line);
+  }}
   .app-statusbar {{
     position: sticky; bottom: 0; z-index: 20;
     background: var(--sidebar-bg); border-top: 1px solid var(--line);
@@ -1318,19 +1333,27 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
           <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
           <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/>
         </svg>
-        <span>连接手机</span>
+        <span data-i18n="nav_connect">连接手机</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="balances" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M16 14h2"/>
+        </svg>
+        <span data-i18n="nav_balances">余额与中转</span>
+        <span class="nav-pill-badge" id="nav-badge-balances" style="display:none;">0</span>
       </button>
       <button type="button" class="nav-item" data-pair-nav="devices" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>
         </svg>
-        <span>设备与队列</span>
+        <span data-i18n="nav_devices">设备与队列</span>
+        <span class="nav-pill-badge" id="nav-badge-devices" style="display:none;">0</span>
       </button>
       <button type="button" class="nav-item" data-pair-nav="settings" role="tab" aria-selected="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
-        <span>本机设置</span>
+        <span data-i18n="nav_settings">本机设置</span>
       </button>
     </nav>
   </aside>
@@ -1379,8 +1402,50 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       </div>
     </section>
 
+    <section id="view-balances" class="view" aria-label="余额与中转">
+      <h1 class="page-heading" data-i18n="h_balances">余额与中转</h1>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title" data-i18n="g_balances">自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）</span>
+          <span id="qp-count-badge" class="badge">0 个已配置</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>
+          </div>
+          <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select id="qp-template" class="mirror-select" aria-label="选择模板">
+                <option value="deepseek">DeepSeek 官方 (CNY)</option>
+                <option value="openrouter">OpenRouter (USD)</option>
+                <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
+                <option value="newapi">One API / New API 中转站</option>
+                <option value="custom">自定义 HTTP JSON 接口</option>
+              </select>
+              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / 我的中转站）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-key" type="password" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
+              <input id="qp-jpath" type="text" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-currency" type="text" value="USD" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="qp-test-btn" data-i18n="qp_test">测试连接</button>
+                <button type="button" class="primary" id="qp-save-btn" data-i18n="qp_save">保存并启用</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="view-devices" class="view" aria-label="设备与队列">
-      <h1 class="page-heading">设备与队列</h1>
+      <h1 class="page-heading" data-i18n="h_devices">设备与队列</h1>
       <div class="section-group">
         <div class="group-head">
           <span class="group-title">已关联手机</span>
@@ -1469,67 +1534,29 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       </div>
 
       <div class="section-group">
-        <div class="group-head">
-          <span class="group-title">余额与中转站（本地 SQLite · 密钥仅存本机）</span>
-          <span id="qp-count-badge" class="badge">0 个已配置</span>
-        </div>
-        <div class="list-card">
-          <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>
-          </div>
-          <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <select id="qp-template" class="mirror-select" aria-label="选择模板">
-                <option value="deepseek">DeepSeek 官方 (CNY)</option>
-                <option value="openrouter">OpenRouter (USD)</option>
-                <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
-                <option value="newapi">One API / New API 中转站</option>
-                <option value="custom">自定义 HTTP JSON 接口</option>
-              </select>
-              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / 我的中转站）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-key" type="password" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
-              <input id="qp-jpath" type="text" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-currency" type="text" value="USD" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);">填好 Key 后可先点「测试连接」验证余额，再保存即可在手机首页以大卡片展示。</span>
-              <div style="display:flex;gap:8px;">
-                <button type="button" id="qp-test-btn">测试连接</button>
-                <button type="button" class="primary" id="qp-save-btn">保存并启用</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="section-group">
-        <div class="group-head"><span class="group-title">系统与版本</span></div>
+        <div class="group-head"><span class="group-title" data-i18n="g_system">系统与版本</span></div>
         <div class="list-card" id="update-card">
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span>VoPort 桌面端版本</span><span id="update-ver-badge" class="badge">v{html.escape(APP_VERSION)}</span></div>
+              <div class="row-title"><span data-i18n="sys_ver_title">VoPort 桌面端版本</span><span id="update-ver-badge" class="badge">v{html.escape(APP_VERSION)}</span></div>
               <div class="row-desc" id="update-status-desc">当前运行 VoPort AI v{html.escape(APP_VERSION)}，从 GitHub Releases 自动校验 SHA-256。</div>
               <div id="update-progress-wrap" class="progress-wrap" style="display:none;">
                 <div class="progress-track"><div id="update-progress-bar" class="progress-fill"></div></div>
               </div>
             </div>
             <div class="row-actions">
-              <button type="button" id="check-update-btn">检查更新</button>
-              <button type="button" class="primary" id="apply-update-btn" style="display:none;">升级到最新版本</button>
+              <button type="button" id="check-update-btn" data-i18n="btn_check_update">检查更新</button>
+              <button type="button" class="primary" id="apply-update-btn" style="display:none;" data-i18n="btn_apply_update">升级到最新版本</button>
               <a id="release-page-link" href="{apk_url_esc}" target="_blank" rel="noopener" class="link-btn">Releases ↗</a>
             </div>
           </div>
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title">系统权限与环境</div>
+              <div class="row-title" data-i18n="sys_env_title">系统权限与日志</div>
               <div class="row-desc">{os_esc} · :{port_int}</div>
             </div>
             <div class="row-actions">
+              <button type="button" id="open-logs-btn" data-i18n="btn_open_logs">打开日志目录</button>
               <button type="button" id="sys-fix-btn">{sys_fix_label}</button>
             </div>
           </div>
@@ -1545,6 +1572,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     </div>
     <div class="status-meta-group">
       <button type="button" class="ver-btn" id="side-ver-btn">v{html.escape(APP_VERSION)}</button>
+      <button type="button" class="lang-btn" id="pair-lang-btn" title="Switch Chinese / English" aria-label="Switch language">EN</button>
       <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -1646,6 +1674,82 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     const r = document.documentElement;
     const isDark = r.getAttribute('data-theme') === 'dark' || (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     r.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  }});
+
+  const PAIR_I18N = {{
+    zh: {{
+      nav_connect: '连接手机',
+      nav_balances: '余额与中转',
+      nav_devices: '设备与队列',
+      nav_settings: '本机设置',
+      h_balances: '余额与中转',
+      g_balances: '自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）',
+      qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站',
+      qp_hint: '填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。',
+      qp_test: '测试连接',
+      qp_save: '保存并启用',
+      h_devices: '设备与队列',
+      g_system: '系统与版本',
+      sys_ver_title: 'VoPort 桌面端版本',
+      btn_check_update: '检查更新',
+      btn_apply_update: '升级到最新版本',
+      sys_env_title: '系统权限与日志',
+      btn_open_logs: '打开日志目录',
+    }},
+    en: {{
+      nav_connect: 'Connect',
+      nav_balances: 'Balances',
+      nav_devices: 'Devices & Queue',
+      nav_settings: 'Settings',
+      h_balances: 'Balances & Relays',
+      g_balances: 'Custom API Balances & Relays (Local SQLite · Keys stay on this PC)',
+      qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API relay.',
+      qp_hint: 'Click Test Connection to verify balance; saved accounts appear in the mobile Home Balance Ledger.',
+      qp_test: 'Test Connection',
+      qp_save: 'Save & Enable',
+      h_devices: 'Devices & Queue',
+      g_system: 'System & Version',
+      sys_ver_title: 'VoPort Desktop Version',
+      btn_check_update: 'Check Updates',
+      btn_apply_update: 'Install Update',
+      sys_env_title: 'Permissions & Logs',
+      btn_open_logs: 'Open Logs Folder',
+    }}
+  }};
+  let pairLang = (function() {{
+    try {{
+      const saved = localStorage.getItem('voport_pair_lang');
+      if (saved === 'en' || saved === 'zh') return saved;
+    }} catch (_) {{}}
+    return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  }})();
+  const pairLangBtn = document.getElementById('pair-lang-btn');
+  function applyPairLang(lang) {{
+    pairLang = (lang === 'en') ? 'en' : 'zh';
+    try {{ localStorage.setItem('voport_pair_lang', pairLang); }} catch (_) {{}}
+    const dict = PAIR_I18N[pairLang];
+    document.querySelectorAll('[data-i18n]').forEach(function(el) {{
+      const k = el.getAttribute('data-i18n');
+      if (dict && dict[k]) el.textContent = dict[k];
+    }});
+    if (pairLangBtn) pairLangBtn.textContent = pairLang === 'en' ? '中文' : 'EN';
+    fetchLocalQueues();
+    fetchLocalClients();
+    fetchQuotaProviders();
+  }}
+  if (pairLangBtn) pairLangBtn.addEventListener('click', function() {{
+    applyPairLang(pairLang === 'zh' ? 'en' : 'zh');
+  }});
+  const openLogsBtn = document.getElementById('open-logs-btn');
+  if (openLogsBtn) openLogsBtn.addEventListener('click', async function() {{
+    try {{
+      const r = await fetch('/api/open-logs', {{ method: 'POST' }});
+      const d = await r.json();
+      if (r.ok && d.ok) showToast(pairLang === 'en' ? 'Opened logs folder: ' + (d.path || '') : '已打开日志目录：' + (d.path || ''), false);
+      else showToast(pairLang === 'en' ? 'Failed to open logs folder' : '打开日志目录失败', true);
+    }} catch (_) {{
+      showToast(pairLang === 'en' ? 'Failed to open logs folder' : '打开日志目录失败', true);
+    }}
   }});
   const apkToggleBtn = document.getElementById('apk-qr-toggle-btn');
   const apkPanel = document.getElementById('apk-qr-panel');
@@ -1959,7 +2063,12 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       const data = await res.json();
       if (!res.ok || !data.ok) return;
       const items = data.providers || [];
-      if (qpCountBadge) qpCountBadge.textContent = items.length + ' 个已配置';
+      if (qpCountBadge) qpCountBadge.textContent = items.length + (pairLang === 'en' ? ' configured' : ' 个已配置');
+      const navBalBadge = document.getElementById('nav-badge-balances');
+      if (navBalBadge) {{
+        navBalBadge.textContent = String(items.length);
+        navBalBadge.style.display = items.length > 0 ? 'inline-block' : 'none';
+      }}
       qpList.innerHTML = '';
       if (!items.length) {{
         qpList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>';
@@ -2150,36 +2259,48 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     }}
   }}
 
+  let lastOnlineClientsCount = 0;
+  let lastQueuedItemsCount = 0;
+  function syncDevicesNavBadge() {{
+    const el = document.getElementById('nav-badge-devices');
+    if (!el) return;
+    const total = lastOnlineClientsCount + lastQueuedItemsCount;
+    el.textContent = lastQueuedItemsCount > 0 ? (lastOnlineClientsCount + ' · ' + lastQueuedItemsCount) : String(lastOnlineClientsCount);
+    el.style.display = total > 0 ? 'inline-block' : 'none';
+  }}
+
   function renderLocalQueues(items) {{
     if (!localQueueList || !localQueueBadge) return;
     const arr = Array.isArray(items) ? items : [];
-    localQueueBadge.textContent = arr.length + ' 条待发';
+    lastQueuedItemsCount = arr.length;
+    syncDevicesNavBadge();
+    localQueueBadge.textContent = arr.length + (pairLang === 'en' ? ' queued' : ' 条待发');
     localQueueBadge.className = arr.length > 0 ? 'badge badge-ok' : 'badge';
     localQueueList.innerHTML = '';
     if (!arr.length) {{
       const empty = document.createElement('span');
-      empty.style.cssText = 'font-size:12px;color:#64748b;';
-      empty.textContent = '当前没有待发队列';
+      empty.style.cssText = 'font-size:12px;color:var(--ink-3);';
+      empty.textContent = pairLang === 'en' ? 'No queued prompts' : '当前没有待发队列';
       localQueueList.appendChild(empty);
       return;
     }}
     arr.forEach(function(it, idx) {{
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.04);border:1px solid rgba(15,23,42,0.08);';
+      row.className = 'console-item-row';
       const left = document.createElement('div');
       left.style.cssText = 'min-width:0;flex:1;';
       const meta = document.createElement('div');
-      meta.style.cssText = 'font-size:11px;color:#475569;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
       meta.textContent = '#' + (idx + 1) + ' · ' + (it.agent_name || it.agent || '') + (it.session_title ? ' · ' + it.session_title : '') + (it.sent_at ? ' (' + it.sent_at + ')' : '');
       const txt = document.createElement('div');
-      txt.style.cssText = 'font-size:13px;color:#0f172a;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      txt.style.cssText = 'font-size:13px;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
       txt.textContent = it.text || '';
       txt.title = it.text || '';
       left.appendChild(meta);
       left.appendChild(txt);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = '取消';
+      btn.textContent = pairLang === 'en' ? 'Cancel' : '取消';
       btn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;';
       btn.addEventListener('click', async function() {{
         btn.disabled = true;
@@ -2189,7 +2310,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
             headers: {{ 'Content-Type': 'application/json' }},
             body: JSON.stringify({{ agent: it.agent, session_id: it.session_id, queue_id: it.id }})
           }});
-          showToast('已取消该条待发消息，不会再发送到桌面端。', false);
+          showToast(pairLang === 'en' ? 'Queued message cancelled.' : '已取消该条待发消息，不会再发送到桌面端。', false);
           fetchLocalQueues();
         }} catch (_) {{
           btn.disabled = false;
@@ -2215,33 +2336,38 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     if (!localClientsList || !localClientsBadge) return;
     const arr = Array.isArray(clients) ? clients : [];
     const onlineCnt = arr.filter(function(c) {{ return c.online; }}).length;
-    localClientsBadge.textContent = onlineCnt + ' 台在线' + (arr.length > onlineCnt ? ' · 共 ' + arr.length + ' 台' : '');
+    lastOnlineClientsCount = onlineCnt;
+    syncDevicesNavBadge();
+    localClientsBadge.textContent = pairLang === 'en'
+      ? (onlineCnt + ' online' + (arr.length > onlineCnt ? ' · ' + arr.length + ' total' : ''))
+      : (onlineCnt + ' 台在线' + (arr.length > onlineCnt ? ' · 共 ' + arr.length + ' 台' : ''));
     localClientsBadge.className = onlineCnt > 0 ? 'badge badge-ok' : 'badge';
     localClientsList.innerHTML = '';
     if (!arr.length) {{
       const empty = document.createElement('span');
-      empty.style.cssText = 'font-size:12px;color:#64748b;';
-      empty.textContent = '暂无手机连接记录';
+      empty.style.cssText = 'font-size:12px;color:var(--ink-3);';
+      empty.textContent = pairLang === 'en' ? 'No paired phones yet' : '暂无手机连接记录';
       localClientsList.appendChild(empty);
       return;
     }}
     arr.forEach(function(c) {{
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.04);border:1px solid rgba(15,23,42,0.08);';
+      row.className = 'console-item-row';
       const left = document.createElement('div');
       left.style.cssText = 'min-width:0;flex:1;';
       const title = document.createElement('div');
-      title.style.cssText = 'font-size:13px;color:#0f172a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-      title.textContent = (c.online ? '● ' : '○ ') + (c.client_name || c.client_id || '未知手机');
+      title.style.cssText = 'font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      title.textContent = (c.online ? '● ' : '○ ') + (c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机'));
       const meta = document.createElement('div');
-      meta.style.cssText = 'font-size:11px;color:#475569;margin-top:2px;';
-      meta.textContent = (c.ip || '--') + ' · 最近活跃 ' + (c.last_seen_label || '--');
+      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;';
+      meta.textContent = (c.ip || '--') + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
       left.appendChild(title);
       left.appendChild(meta);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = '踢下线';
-      btn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;color:#dc2626;border-color:rgba(220,38,38,0.3);';
+      btn.className = 'danger';
+      btn.textContent = pairLang === 'en' ? 'Revoke' : '踢下线';
+      btn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;';
       btn.addEventListener('click', async function() {{
         btn.disabled = true;
         try {{
@@ -2250,7 +2376,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
             headers: {{ 'Content-Type': 'application/json' }},
             body: JSON.stringify({{ client_id: c.client_id }})
           }});
-          showToast('已取消「' + (c.client_name || c.client_id) + '」的关联并踢下线。', false);
+          showToast(pairLang === 'en' ? 'Device revoked.' : '已取消「' + (c.client_name || c.client_id) + '」的关联并踢下线。', false);
           fetchLocalClients();
         }} catch (_) {{
           btn.disabled = false;
@@ -2271,6 +2397,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   }}
   fetchLocalClients();
   setInterval(fetchLocalClients, 3000);
+  if (pairLang === 'en') applyPairLang('en');
 
   const updateVerBadge = document.getElementById('update-ver-badge');
   const updateStatusDesc = document.getElementById('update-status-desc');
@@ -3500,8 +3627,29 @@ class MobileCompanionState:
         stamp = datetime.now(tz=LOCAL_TZ).strftime("%Y%m%d_%H%M%S")
         upload_dir = self._upload_dir
         upload_dir.mkdir(parents=True, exist_ok=True)
+        digest = hashlib.sha256(raw).hexdigest()
+        existing = None
+        try:
+            existing = self.quota_store.lookup_upload_hash(digest)
+        except Exception:
+            existing = None
+        if existing:
+            return {
+                "ok": True,
+                "filename": existing["filename"] or safe_orig,
+                "path": existing["path"],
+                "size": existing["size"] or len(raw),
+                "mime": existing["mime"] or mime or "",
+                "sha256": digest,
+                "deduplicated": True,
+            }
+
         dest = upload_dir / f"{stamp}_{safe_orig}"
         dest.write_bytes(raw)
+        try:
+            self.quota_store.record_upload_hash(digest, str(dest), safe_orig, len(raw), mime or "")
+        except Exception:
+            pass
         if self._upload_cleanup_enabled and (time.monotonic() - self._upload_last_cleanup_mono) > 3600.0:
             try:
                 self.cleanup_expired_uploads()
@@ -3513,6 +3661,8 @@ class MobileCompanionState:
             "path": str(dest),
             "size": len(raw),
             "mime": mime or "",
+            "sha256": digest,
+            "deduplicated": False,
         }
 
     def save_uploaded_attachment(self, filename: str, content_b64: str, mime: str = "") -> dict[str, Any]:
@@ -3577,6 +3727,11 @@ class MobileCompanionState:
             if prev and (now - prev[0]) < 2.0:
                 return dict(prev[1])
             res = self.injector.inspect_prompt(agent_info["bundle_id"])
+            # For Antigravity, ask_question choice cards are authoritatively read from local
+            # transcript.jsonl above. Never let AX radio/toggle heuristics fabricate a choice card
+            # (e.g. "答得好/答得不好" or "Display the source diff/rich diff"); only allow AX approval dialogs.
+            if aid == "antigravity" and res.get("found") and (res.get("kind") or "") == "choice":
+                res = {"ok": True, "found": False, "kind": "", "options": [], "actions": []}
             opts = res.get("options") or []
             title = res.get("title") or ""
             is_multi = bool(res.get("isMultiSelect", False))
@@ -3703,10 +3858,87 @@ class MobileCompanionState:
         sid = (session_id or "").strip()
         return f"{agent_id}:{sid}" if sid else agent_id
 
+    def _hosted_queue_file(self) -> Path | None:
+        custom = getattr(self, "_hosted_queue_path", None)
+        if custom is False:
+            return None
+        if isinstance(custom, (str, Path)):
+            return Path(custom)
+        env_p = (os.environ.get("VOPORT_HOSTED_QUEUE_PATH") or "").strip()
+        if env_p.lower() in ("none", "off", "0"):
+            return None
+        if env_p:
+            return Path(env_p).expanduser()
+        return Path.home() / ".voport" / "hosted_queues.json"
+
+    def _load_persisted_hosted_queues(self) -> dict[str, list[dict[str, Any]]]:
+        path = self._hosted_queue_file()
+        if path is None or not path.is_file():
+            return {}
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        if not isinstance(raw, dict):
+            return {}
+        now_epoch = time.time()
+        restored: dict[str, list[dict[str, Any]]] = {}
+        count = 0
+        for qk, arr in raw.items():
+            if not isinstance(qk, str) or not isinstance(arr, list):
+                continue
+            kept: list[dict[str, Any]] = []
+            for it in arr:
+                if not isinstance(it, dict) or not it.get("hosted"):
+                    continue
+                sent_ep = float(it.get("sent_epoch") or 0)
+                if sent_ep > 0 and (now_epoch - sent_ep) > QUEUE_MAX_AGE_SEC:
+                    continue
+                item = dict(it)
+                item["_idle_streak"] = 0
+                kept.append(item)
+                count += 1
+            if kept:
+                restored[qk] = kept
+        if count > 0:
+            print(f"[mobile] Restored {count} persisted hosted queue item(s) from {path}", flush=True)
+        return restored
+
+    def _save_persisted_hosted_queues_locked(self, store: dict[str, list[dict[str, Any]]]) -> None:
+        """Persist all hosted queue items atomically. Caller must hold _get_queue_lock()."""
+        path = self._hosted_queue_file()
+        if path is None:
+            return
+        payload: dict[str, list[dict[str, Any]]] = {}
+        for qk, arr in store.items():
+            hosted_items = []
+            for it in arr:
+                if not isinstance(it, dict) or not it.get("hosted"):
+                    continue
+                clean = {k: v for k, v in it.items() if k != "_idle_streak"}
+                hosted_items.append(clean)
+            if hosted_items:
+                payload[qk] = hosted_items
+        try:
+            if not payload:
+                if path.is_file():
+                    path.unlink()
+                return
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+            os.replace(tmp, path)
+        except Exception as exc:
+            print(f"[mobile] Failed to persist hosted queues: {exc}", flush=True)
+
     def _get_pending_queue_store(self) -> dict[str, list[dict[str, Any]]]:
         store = getattr(self, "_pending_queues", None)
         if store is None:
-            store = {}
+            store = self._load_persisted_hosted_queues()
             self._pending_queues = store
         return store
 
@@ -3892,6 +4124,8 @@ class MobileCompanionState:
             items.append(item)
             if len(items) > 12:
                 del items[:-12]
+            if hosted:
+                self._save_persisted_hosted_queues_locked(store)
         return item
 
     def _pop_hosted_queue_item(self, agent_id: str, session_id: str | None, queue_id: str) -> dict[str, Any] | None:
@@ -3900,7 +4134,10 @@ class MobileCompanionState:
             for qk, arr in list(store.items()):
                 for idx, item in enumerate(arr):
                     if item.get("id") == queue_id:
-                        return arr.pop(idx)
+                        popped = arr.pop(idx)
+                        if popped.get("hosted"):
+                            self._save_persisted_hosted_queues_locked(store)
+                        return popped
         return None
 
     def dispatch_due_hosted_queues(self, min_idle_polls: int = 2) -> list[dict[str, Any]]:
@@ -3944,6 +4181,7 @@ class MobileCompanionState:
                     busy_by_sid[raw_id] = is_busy
 
         due: list[tuple[str, dict[str, Any]]] = []
+        mutated = False
         now_epoch = time.time()
         required_polls = max(1, int(min_idle_polls))
         with self._get_queue_lock():
@@ -3956,6 +4194,7 @@ class MobileCompanionState:
                     continue
                 if (now_epoch - float(head.get("sent_epoch") or 0)) > QUEUE_MAX_AGE_SEC:
                     arr.pop(0)
+                    mutated = True
                     continue
                 sid = str(head.get("session_id") or "")
                 raw_sid = sid.split(":", 1)[1] if ":" in sid else sid
@@ -3975,6 +4214,9 @@ class MobileCompanionState:
                 if streak < required_polls:
                     continue
                 due.append((qk, arr.pop(0)))
+                mutated = True
+            if mutated:
+                self._save_persisted_hosted_queues_locked(store)
 
         dispatched: list[dict[str, Any]] = []
         for qk, item in due:
@@ -4005,6 +4247,7 @@ class MobileCompanionState:
                     item["_idle_streak"] = 0
                     with self._get_queue_lock():
                         store.setdefault(qk, []).insert(0, item)
+                        self._save_persisted_hosted_queues_locked(store)
                     print(
                         f"[mobile] Deferred hosted queue item {item.get('id')} -> {aid}:{item.get('session_id')} (desktop still busy)",
                         flush=True,
@@ -4018,6 +4261,7 @@ class MobileCompanionState:
                     if retries <= 2:
                         with self._get_queue_lock():
                             store.setdefault(qk, []).insert(0, item)
+                            self._save_persisted_hosted_queues_locked(store)
                     print(
                         f"[mobile] Hosted queue item {item.get('id')} failed (retry {retries}/2, code={res.get('error_code')}): {item['last_error']}",
                         flush=True,
@@ -4075,16 +4319,23 @@ class MobileCompanionState:
 
     def _clear_queued_messages(self, agent_id: str, session_id: str | None = None, queue_id: str = "") -> None:
         store = self._get_pending_queue_store()
-        keys = [self._composer_queue_key(agent_id, session_id)]
-        if not session_id:
-            keys.extend([k for k in list(store.keys()) if k.startswith(f"{agent_id}:")])
-        for k in keys:
-            if k not in store:
-                continue
-            if queue_id:
-                store[k] = [x for x in store[k] if x.get("id") != queue_id]
-            else:
-                store[k] = []
+        with self._get_queue_lock():
+            keys = [self._composer_queue_key(agent_id, session_id)]
+            if not session_id:
+                keys.extend([k for k in list(store.keys()) if k.startswith(f"{agent_id}:")])
+            changed = False
+            for k in keys:
+                if k not in store:
+                    continue
+                before = len(store[k])
+                if queue_id:
+                    store[k] = [x for x in store[k] if x.get("id") != queue_id]
+                else:
+                    store[k] = []
+                if len(store[k]) != before:
+                    changed = True
+            if changed:
+                self._save_persisted_hosted_queues_locked(store)
 
     def get_composer_state(
         self,
@@ -4499,6 +4750,33 @@ class MobileCompanionState:
             "message": str(res.get("message") or "已发送停止指令"),
             "strategy": str(res.get("strategy") or ""),
             "error": "" if res.get("ok") else str(res.get("message") or "停止任务失败"),
+        }
+
+    def retry_session(
+        self,
+        agent_key: str,
+        session_id: str | None = None,
+        session_title: str | None = None,
+    ) -> dict[str, Any]:
+        agent_info = self._resolve_agent(agent_key)
+        aid = agent_info["id"]
+        if self.injector is None or not hasattr(self.injector, "click_retry"):
+            return {"ok": False, "agent": aid, "error": "当前主机不支持远程点击重试按钮"}
+        res = self.injector.click_retry(
+            agent_info["bundle_id"],
+            session_id=(session_id or "").strip(),
+            session_title=(session_title or "").strip(),
+        )
+        if res.get("ok"):
+            self._sessions_fetched_at = 0.0
+            self._invalidate_composer_cache(aid)
+        return {
+            "ok": bool(res.get("ok", False)),
+            "agent": aid,
+            "message": str(res.get("message") or "已触发重试"),
+            "strategy": str(res.get("strategy") or ""),
+            "error_code": str(res.get("code") or ""),
+            "error": "" if res.get("ok") else str(res.get("message") or "未找到重试按钮"),
         }
 
     def steer_queued_message(
@@ -5784,6 +6062,22 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     "templates": quota_store.PROVIDER_TEMPLATES,
                     "providers": state.quota_store.list_providers(include_secret=False),
                 })
+            elif parsed.path == "/api/attachments/check":
+                sha = str(qs.get("sha256", [""])[0] or "").strip().lower()
+                hit = state.quota_store.lookup_upload_hash(sha) if sha else None
+                if hit:
+                    self._send_json({
+                        "ok": True,
+                        "exists": True,
+                        "deduplicated": True,
+                        "sha256": hit["sha256"],
+                        "path": hit["path"],
+                        "filename": hit["filename"],
+                        "size": hit["size"],
+                        "mime": hit["mime"],
+                    })
+                else:
+                    self._send_json({"ok": True, "exists": False, "sha256": sha})
             elif parsed.path == "/api/skills":
                 agent_q = qs.get("agent", ["codex"])[0]
                 try:
@@ -6007,6 +6301,24 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 except ValueError as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=400, allow_cors=False)
                 return
+            if parsed.path == "/api/open-logs":
+                if not self._require_localhost():
+                    return
+                if length > 0:
+                    self.rfile.read(min(length, 1024 * 16))
+                log_dir = Path.home() / ".voport"
+                try:
+                    log_dir.mkdir(parents=True, exist_ok=True)
+                    if sys.platform == "darwin":
+                        subprocess.Popen(["open", str(log_dir)], stdin=subprocess.DEVNULL)
+                    elif sys.platform == "win32":
+                        os.startfile(str(log_dir))  # type: ignore[attr-defined]
+                    else:
+                        subprocess.Popen(["xdg-open", str(log_dir)], stdin=subprocess.DEVNULL)
+                    self._send_json({"ok": True, "path": str(log_dir)}, allow_cors=False)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500, allow_cors=False)
+                return
             if parsed.path in ("/api/pair-rotate", "/api/pair-disable"):
                 if not self._require_localhost():
                     return
@@ -6153,6 +6465,13 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     res = state.stop_composer_generation(
                         agent_key=agent_key,
                         session_id=str(data.get("session_id") or "").strip() or None,
+                    )
+                    self._send_json(res)
+                elif parsed.path == "/api/sessions/retry":
+                    res = state.retry_session(
+                        agent_key=agent_key,
+                        session_id=str(data.get("session_id") or "").strip() or None,
+                        session_title=str(data.get("session_title") or "").strip() or None,
                     )
                     self._send_json(res)
                 elif parsed.path == "/api/composer/steer":

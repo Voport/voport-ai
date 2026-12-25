@@ -67,6 +67,22 @@ class TestQuotaStore(unittest.TestCase):
             self.assertEqual(res["credits"], 99.5)
             self.assertEqual(res["currency_symbol"], "¥")
 
+    def test_upload_hash_dedup_and_stale_cleanup(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            store = qs.QuotaStore(db_path=root / "voport.db")
+            img = root / "sample.jpg"
+            img.write_bytes(b"fake-image-payload")
+            sha = "a" * 64
+            store.record_upload_hash(sha, str(img), "sample.jpg", 18, "image/jpeg")
+            hit = store.lookup_upload_hash(sha)
+            self.assertIsNotNone(hit)
+            self.assertEqual(hit["path"], str(img))
+
+            # If file was deleted from disk, lookup auto-prunes the stale DB entry
+            img.unlink()
+            self.assertIsNone(store.lookup_upload_hash(sha))
+
 
 if __name__ == "__main__":
     unittest.main()

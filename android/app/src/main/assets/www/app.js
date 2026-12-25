@@ -165,6 +165,16 @@
     directSendMode: false,
     pendingStopSessId: "",
     pendingStopAgentId: "",
+    inputMode: prefGet("input_mode_v1", "compact") === "immersive" ? "immersive" : "compact",
+    readerImmersive: false,
+    sessionDrafts: (() => {
+      try {
+        const parsed = JSON.parse(prefGet("session_drafts_v1", "{}") || "{}");
+        return (parsed && typeof parsed === "object") ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    })(),
     modelPickerOpen: false,
     modelsCache: new Map(),
     pendingUploadMap: new Map(),
@@ -205,10 +215,10 @@
     const isPixel = state.skinChoice === "agentpager";
     if (isPixel) {
       if (info.srcDark) {
-        return `<img class="only-light px-art-icon" src="assets/icons/pixel/${key}.svg" alt="${safeAlt}"><img class="only-dark px-art-icon" src="assets/icons/pixel/${key}-dark.svg" alt="${safeAlt}">`;
+        return `<img class="only-light px-art-icon" src="assets/icons/pixel/${key}.svg" onerror="this.onerror=null;this.src='${info.src}'" alt="${safeAlt}"><img class="only-dark px-art-icon" src="assets/icons/pixel/${key}-dark.svg" onerror="this.onerror=null;this.src='${info.srcDark}'" alt="${safeAlt}">`;
       }
       const cls = info.invert ? "invert-on-dark px-art-icon" : "px-art-icon";
-      return `<img class="${cls}" src="assets/icons/pixel/${key}.svg" alt="${safeAlt}">`;
+      return `<img class="${cls}" src="assets/icons/pixel/${key}.svg" onerror="this.onerror=null;this.src='${info.src}'" alt="${safeAlt}">`;
     }
     if (info.srcDark) {
       return `<img class="only-light" src="${info.src}" alt="${safeAlt}"><img class="only-dark" src="${info.srcDark}" alt="${safeAlt}">`;
@@ -517,10 +527,13 @@
       prefSet("selected_agent_by_dev_v1", JSON.stringify(state.selectedAgentByDevice));
     }
     if (changed) {
+      saveActiveSessionDraft();
       // Never carry over or auto-reopen a previously locked session when switching Agents;
       // always land on the clean session list so the user explicitly picks the target session.
       state.selectedSessionByAgent = {};
       state.newSessionDraftByAgent = {};
+      if ($("manualText")) $("manualText").value = "";
+      if ($("immersiveDraftInput")) $("immersiveDraftInput").value = "";
       state.selectedSkills = [];
       state.selectedModes = [];
       state.selectedMcps = [];
@@ -782,8 +795,99 @@
     if (drawer) drawer.hidden = true;
   }
 
+  function getSessionDraftKey(devId, agentId, sessId) {
+    return `${devId || state.activeDeviceId || "local"}::${agentId || state.agent}::${sessId || "__new__"}`;
+  }
+
+  function hasSessionDraft(sessId, agentId, devId) {
+    if (!sessId) return false;
+    const key = getSessionDraftKey(devId, agentId, sessId);
+    const d = state.sessionDrafts && state.sessionDrafts[key];
+    if (!d) return false;
+    return Boolean(
+      (d.text && String(d.text).trim())
+      || (Array.isArray(d.attachments) && d.attachments.length > 0)
+      || (Array.isArray(d.skills) && d.skills.length > 0)
+      || (Array.isArray(d.modes) && d.modes.length > 0)
+    );
+  }
+
+  function persistSessionDrafts() {
+    try {
+      const entries = Object.entries(state.sessionDrafts || {});
+      if (entries.length > 60) {
+        entries.sort((a, b) => Number((b[1] && b[1].updatedAt) || 0) - Number((a[1] && a[1].updatedAt) || 0));
+        state.sessionDrafts = Object.fromEntries(entries.slice(0, 60));
+      }
+      prefSet("session_drafts_v1", JSON.stringify(state.sessionDrafts));
+    } catch (_) {}
+  }
+
+  function saveActiveSessionDraft() {
+    const sel = getSelectedSession(state.agent);
+    const key = getSessionDraftKey(state.activeDeviceId, state.agent, sel ? sel.id : "__new__");
+    const txt = ($("manualText") ? $("manualText").value : "") || "";
+    const readyAtts = (state.selectedAttachments || [])
+      .filter((a) => a && a.path && !a.uploading)
+      .map((a) => ({ id: a.id, name: a.name, path: a.path, thumb: a.thumb || "" }));
+    const hasAny = Boolean(
+      txt.trim()
+      || readyAtts.length
+      || state.selectedSkills.length
+      || state.selectedModes.length
+      || state.selectedMcps.length
+    );
+    if (!hasAny) {
+      if (state.sessionDrafts && state.sessionDrafts[key]) {
+        delete state.sessionDrafts[key];
+        persistSessionDrafts();
+      }
+      return;
+    }
+    state.sessionDrafts[key] = {
+      text: txt,
+      attachments: readyAtts,
+      skills: state.selectedSkills.slice(),
+      modes: state.selectedModes.slice(),
+      mcps: state.selectedMcps.slice(),
+      updatedAt: Date.now(),
+    };
+    persistSessionDrafts();
+  }
+
+  function restoreActiveSessionDraft() {
+    const sel = getSelectedSession(state.agent);
+    const key = getSessionDraftKey(state.activeDeviceId, state.agent, sel ? sel.id : "__new__");
+    const d = (state.sessionDrafts && state.sessionDrafts[key]) || null;
+    const txt = (d && typeof d.text === "string") ? d.text : "";
+    if ($("manualText")) $("manualText").value = txt;
+    if ($("immersiveDraftInput")) $("immersiveDraftInput").value = txt;
+    state.selectedAttachments = (d && Array.isArray(d.attachments)) ? d.attachments.map((a) => ({ ...a })) : [];
+    state.selectedSkills = (d && Array.isArray(d.skills)) ? d.skills.slice() : [];
+    state.selectedModes = (d && Array.isArray(d.modes)) ? d.modes.slice() : [];
+    state.selectedMcps = (d && Array.isArray(d.mcps)) ? d.mcps.slice() : [];
+    renderSelectedSkillsBar();
+    resizeComposeTextarea();
+    if (typeof syncImmersiveComposerUi === "function") syncImmersiveComposerUi();
+  }
+
+  function clearActiveSessionDraft() {
+    const sel = getSelectedSession(state.agent);
+    const key = getSessionDraftKey(state.activeDeviceId, state.agent, sel ? sel.id : "__new__");
+    if (state.sessionDrafts && state.sessionDrafts[key]) {
+      delete state.sessionDrafts[key];
+      persistSessionDrafts();
+    }
+  }
+
   function setSelectedSession(agentId, sessOrNull) {
     const aid = agentId || state.agent;
+    const prevSel = getSelectedSession(aid);
+    const prevId = prevSel ? prevSel.id : "";
+    const nextId = sessOrNull ? sessOrNull.id : "";
+    if (prevId !== nextId) {
+      saveActiveSessionDraft();
+    }
     if (!sessOrNull) {
       delete state.selectedSessionByAgent[aid];
     } else {
@@ -795,6 +899,9 @@
       markSessionRead(sessOrNull.id);
     }
     state.directSendMode = false;
+    if (prevId !== nextId) {
+      restoreActiveSessionDraft();
+    }
     updateComposeMeta();
     renderAgentSessionsPanel();
     renderComposerState();
@@ -1008,19 +1115,198 @@
           <span class="chip-x" aria-hidden="true">×</span>
         </button>
       `),
-      ...state.selectedAttachments.map((att, idx) => att.thumb ? `
+      ...state.selectedAttachments.map((att, idx) => {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(att.progress || 0))));
+        const statusOverlay = att.uploading
+          ? `<span class="att-progress-overlay" data-att-prog="${escapeHtml(att.id || String(idx))}"><span class="att-progress-pct">${pct}%</span><span class="att-progress-bar"><span class="att-progress-fill" style="width:${pct}%"></span></span></span>`
+          : (att.error
+            ? `<span class="att-err-badge" title="${escapeHtml(att.error)}">!</span>`
+            : `<span class="att-done-badge" title="${att.dedup ? "已秒传复用" : "已上传"}">✓</span>`);
+        return att.thumb ? `
         <button type="button" class="att-thumb-chip" data-rm-att="${idx}" aria-label="移除图片 ${escapeHtml(att.name)}" title="${escapeHtml(att.name)}">
           <img src="${att.thumb}" alt="${escapeHtml(att.name)}">
+          ${statusOverlay}
           <span class="att-thumb-x" aria-hidden="true">×</span>
         </button>
       ` : `
         <button type="button" class="selected-skill-chip" data-chip-kind="att" data-rm-att="${idx}" aria-label="移除附件 ${escapeHtml(att.name)}">
-          <span>📎 ${escapeHtml(att.name)}</span>
+          <span>${att.uploading ? `⏳ ${pct}%` : (att.error ? "⚠️" : "📎")} ${escapeHtml(att.name)}</span>
           <span class="chip-x" aria-hidden="true">×</span>
         </button>
-      `),
+      `;
+      }),
     ];
     bar.innerHTML = chips.join("");
+    const immBar = $("immersiveSelectedBar");
+    if (immBar) {
+      immBar.hidden = !chips.length;
+      immBar.innerHTML = chips.join("");
+    }
+    if (typeof syncImmersiveComposerUi === "function") syncImmersiveComposerUi();
+  }
+
+  function sha256FallbackHex(bytes) {
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let H0 = 0x6a09e667, H1 = 0xbb67ae85, H2 = 0x3c6ef372, H3 = 0xa54ff53a;
+    let H4 = 0x510e527f, H5 = 0x9b05688c, H6 = 0x1f83d9ab, H7 = 0x5be0cd19;
+    const len = bytes.length;
+    const bitLenHi = Math.floor((len * 8) / 0x100000000);
+    const bitLenLo = (len * 8) >>> 0;
+    const totalLen = ((len + 9 + 63) & ~63);
+    const msg = new Uint8Array(totalLen);
+    msg.set(bytes);
+    msg[len] = 0x80;
+    const dv = new DataView(msg.buffer);
+    dv.setUint32(totalLen - 8, bitLenHi, false);
+    dv.setUint32(totalLen - 4, bitLenLo, false);
+    const W = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let off = 0; off < totalLen; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+        const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      let a = H0, b = H1, c = H2, d = H3, e = H4, f = H5, g = H6, h = H7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H0 = (H0 + a) >>> 0; H1 = (H1 + b) >>> 0; H2 = (H2 + c) >>> 0; H3 = (H3 + d) >>> 0;
+      H4 = (H4 + e) >>> 0; H5 = (H5 + f) >>> 0; H6 = (H6 + g) >>> 0; H7 = (H7 + h) >>> 0;
+    }
+    return [H0, H1, H2, H3, H4, H5, H6, H7].map((x) => x.toString(16).padStart(8, "0")).join("");
+  }
+
+  async function computeFileSha256Hex(file) {
+    try {
+      const buf = typeof file.arrayBuffer === "function"
+        ? await file.arrayBuffer()
+        : await new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(fr.result);
+            fr.onerror = () => reject(fr.error);
+            fr.readAsArrayBuffer(file);
+          });
+      if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+        const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+        return Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return sha256FallbackHex(new Uint8Array(buf));
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function updateAttachmentProgressDom(attId, pct) {
+    document.querySelectorAll(`[data-att-prog="${attId}"]`).forEach((ov) => {
+      const pEl = ov.querySelector(".att-progress-pct");
+      const fEl = ov.querySelector(".att-progress-fill");
+      if (pEl) pEl.textContent = `${pct}%`;
+      if (fEl) fEl.style.width = `${pct}%`;
+    });
+  }
+
+  async function uploadFileWithProgressAndDedup(file) {
+    const fname = (file && file.name) ? file.name : `photo_${Date.now()}.jpg`;
+    const isImg = /^image\//i.test(file.type || "") || /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(fname);
+    const thumb = isImg && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
+    const att = {
+      id: "web_att_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8),
+      name: fname,
+      path: "",
+      thumb,
+      uploading: true,
+      progress: 4,
+      error: "",
+      dedup: false,
+    };
+    state.selectedAttachments.push(att);
+    renderSelectedSkillsBar();
+
+    try {
+      const sha256 = await computeFileSha256Hex(file);
+      if (sha256) {
+        att.progress = 12;
+        updateAttachmentProgressDom(att.id, 12);
+        try {
+          const chk = await apiJson(`/api/attachments/check?sha256=${encodeURIComponent(sha256)}`);
+          if (chk && chk.ok && chk.exists && chk.path) {
+            att.path = chk.path;
+            att.name = chk.filename || fname;
+            att.uploading = false;
+            att.progress = 100;
+            att.dedup = true;
+            renderSelectedSkillsBar();
+            saveActiveSessionDraft();
+            haptic("success");
+            showSnack(`已秒传复用本机原图：${att.name}`);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const res = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${state.activeBaseUrl}/api/attachments/upload-raw?filename=${encodeURIComponent(fname)}`, true);
+        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        xhr.setRequestHeader("X-VoPort-Client-Id", getWebClientId());
+        xhr.setRequestHeader("X-VoPort-Client-Name", encodeURIComponent(getWebClientName()));
+        if (state.activeToken) xhr.setRequestHeader("X-VoPort-Token", state.activeToken);
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const p = Math.max(12, Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+            att.progress = p;
+            updateAttachmentProgressDom(att.id, p);
+          }
+        };
+        xhr.onload = () => {
+          let parsed = {};
+          try { parsed = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+          if (xhr.status >= 200 && xhr.status < 300 && parsed && parsed.ok && parsed.path) {
+            resolve(parsed);
+          } else {
+            reject(new Error((parsed && parsed.error) || `HTTP ${xhr.status}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("网络中断"));
+        xhr.ontimeout = () => reject(new Error("上传超时"));
+        xhr.timeout = 60000;
+        xhr.send(file);
+      });
+
+      att.path = res.path;
+      att.name = res.filename || fname;
+      att.uploading = false;
+      att.progress = 100;
+      att.dedup = !!res.deduplicated;
+      renderSelectedSkillsBar();
+      if (state.composeTrayOpen) renderComposeTray();
+      saveActiveSessionDraft();
+      haptic("success");
+      showSnack(att.dedup ? `已复用本机原图：${att.name}` : `上传完成：${att.name}`);
+    } catch (err) {
+      att.uploading = false;
+      att.error = (err && err.message) ? err.message : String(err);
+      renderSelectedSkillsBar();
+      showSnack(`上传失败：${att.error}`);
+    }
   }
 
   async function fetchSkillsForActiveAgent(force) {
@@ -1939,13 +2225,122 @@
     await fetchReplyTurns(nextTurns, true);
   }
 
-  async function openReplyReader(sessionId, title, agentId, deviceId) {
+  const READ_SCALES = [0.92, 1, 1.15, 1.3];
+  function normalizeReadScale(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return 1;
+    let best = 1;
+    let bestDist = Infinity;
+    for (const s of READ_SCALES) {
+      const d = Math.abs(s - n);
+      if (d < bestDist) { bestDist = d; best = s; }
+    }
+    return best;
+  }
+  function applyReadScale(val, persist) {
+    const scale = normalizeReadScale(val);
+    state.readScale = scale;
+    document.documentElement.style.setProperty("--read-scale", String(scale));
+    if (persist) prefSet("read_scale", String(scale));
+    document.querySelectorAll("[data-read-scale]").forEach((btn) => {
+      btn.classList.toggle("active", Math.abs(Number(btn.dataset.readScale) - scale) < 0.01);
+    });
+    const idx = READ_SCALES.indexOf(scale);
+    const decBtn = $("readerFontDecBtn");
+    const incBtn = $("readerFontIncBtn");
+    if (decBtn) decBtn.disabled = idx <= 0;
+    if (incBtn) incBtn.disabled = idx >= READ_SCALES.length - 1;
+  }
+
+  async function retryDesktopSession(agentId, sessionId, sessionTitle, triggerBtn) {
+    const aid = agentId || state.agent || "antigravity";
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      const res = await apiJson("/api/sessions/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agent: aid,
+          session_id: sessionId || "",
+          session_title: sessionTitle || "",
+        }),
+        timeoutMs: 14000,
+      });
+      if (res && res.ok) {
+        showSnack(res.message || t("sessions.retry_ok"));
+        setTimeout(() => { fetchSessions(true).catch(() => {}); }, 800);
+        return true;
+      }
+      showSnack(t("sessions.retry_fail", { err: (res && (res.error || res.message)) || "unknown" }), 3000);
+      return false;
+    } catch (err) {
+      showSnack(t("sessions.retry_fail", { err: (err && err.message) || String(err) }), 3000);
+      return false;
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  function syncImmersiveComposerUi() {
+    const ta = $("immersiveDraftInput");
+    const idleActs = $("immersiveIdleActions");
+    const sendBtn = $("immersiveSendBtn");
+    const modelBtn = $("readerModelBtn");
+    const modelLbl = $("readerModelLabel");
+    const micBtn = $("immersiveMicBtn");
+    if (ta) {
+      ta.style.height = "auto";
+      ta.style.height = Math.max(34, Math.min(120, ta.scrollHeight)) + "px";
+    }
+    const txt = (ta ? ta.value : ($("manualText") ? $("manualText").value : "")).trim();
+    const hasPayload = Boolean(
+      txt
+      || state.selectedAttachments.length
+      || state.selectedSkills.length
+      || state.selectedModes.length
+      || state.selectedMcps.length
+    );
+    if (idleActs) idleActs.hidden = hasPayload;
+    if (sendBtn) {
+      sendBtn.hidden = !hasPayload;
+      const uploading = state.selectedAttachments.some((a) => a && a.uploading);
+      sendBtn.disabled = state.busy || uploading;
+    }
+    if (micBtn) {
+      micBtn.classList.toggle("is-recording", !!state.recording);
+    }
+    if (modelBtn && modelLbl && state.readerImmersive) {
+      const curModel = (state.composerState && state.composerState.current_model) || "";
+      modelBtn.hidden = false;
+      modelLbl.textContent = curModel || t("common.switch_model");
+    }
+  }
+
+  function applyInputModeUi() {
+    document.querySelectorAll("[data-input-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.inputMode === state.inputMode);
+    });
+  }
+
+  async function openReplyReader(sessionId, title, agentId, deviceId, opts) {
     markSessionRead(sessionId);
     const drawer = $("replyReaderDrawer");
     const heading = $("replyReaderHeading");
     const sub = $("replyReaderSub");
     const body = $("replyReaderBody");
     if (!drawer || !body) return;
+    const isImmersive = Boolean(opts && opts.immersive);
+    state.readerImmersive = isImmersive;
+    drawer.classList.toggle("is-immersive-chat", isImmersive);
+    if ($("readerBackBtn")) $("readerBackBtn").hidden = !isImmersive;
+    if ($("readerModelBtn")) $("readerModelBtn").hidden = !isImmersive;
+    if ($("immersiveComposerWrap")) $("immersiveComposerWrap").hidden = !isImmersive;
+    if ($("immersivePlusMenu")) $("immersivePlusMenu").hidden = true;
+    if (isImmersive && $("immersiveDraftInput")) {
+      $("immersiveDraftInput").placeholder = `发消息给 ${title || "当前会话"}…`;
+      $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
+      syncImmersiveComposerUi();
+    }
     const targetDevId = deviceId || state.activeDeviceId;
     const poolEntry = targetDevId ? state.hostPool.get(targetDevId) : null;
     const targetDev = getVisibleDevices().find((d) => d.id === targetDevId) || getActiveDevice();
@@ -1966,6 +2361,14 @@
     state.readerTargetBaseUrl = targetBaseUrl || "";
     state.readerTargetToken = targetToken || "";
     state.readerSessionMeta = { id: sessionId, title: title || "完整回复", agent: agentId || state.agent, deviceId: targetDevId, devLabel };
+    const retryFootBtn = $("replyReaderRetryBtn");
+    if (retryFootBtn) {
+      const allSess = (state.sessionsData && state.sessionsData.sessions) || [];
+      const curS = allSess.find((x) => x && x.id === sessionId);
+      const isAgFailed = (agentId || state.agent) === "antigravity"
+        && curS && String(curS.lifecycle || curS.state || "").toLowerCase() === "failed";
+      retryFootBtn.hidden = !isAgFailed;
+    }
     if (heading) heading.textContent = title || "完整回复";
     if (sub) sub.textContent = t("reader.loading_sub", { prefix: devLabel ? devLabel + " · " : "", agent: getAgentMeta(agentId || state.agent).name, n: initTurns });
     body.innerHTML = `<div class="reply-loading-state"><voport-loader size="44"></voport-loader><span>${escapeHtml(t("reader.loading_body"))}</span></div>`;
@@ -1975,7 +2378,17 @@
   }
 
   function closeReplyReader() {
-    if ($("replyReaderDrawer")) $("replyReaderDrawer").hidden = true;
+    if (state.readerImmersive) {
+      saveActiveSessionDraft();
+      state.readerImmersive = false;
+    }
+    const drawer = $("replyReaderDrawer");
+    if (drawer) {
+      drawer.classList.remove("is-immersive-chat");
+      drawer.hidden = true;
+    }
+    if ($("immersivePlusMenu")) $("immersivePlusMenu").hidden = true;
+    renderAgentSessionsPanel();
   }
 
   function copyReaderFullReply() {
@@ -3919,6 +4332,7 @@
       let startX = 0;
       let startY = 0;
       let movedDuringDrag = false;
+      let activeTouchId = null;
 
       const clearPressTimer = () => {
         if (pressTimer) {
@@ -3929,6 +4343,7 @@
 
       const finishDrag = () => {
         clearPressTimer();
+        activeTouchId = null;
         if (!dragging) {
           dragBtn = null;
           return;
@@ -3937,7 +4352,7 @@
         sw.classList.remove("is-reordering");
         if (dragBtn) dragBtn.classList.remove("is-dragging");
         dragBtn = null;
-        sw._suppressClickUntil = Date.now() + 280;
+        sw._suppressClickUntil = Date.now() + 320;
         const newOrder = Array.from(sw.querySelectorAll("[data-agent]"))
           .map((el) => el.dataset.agent)
           .filter(Boolean);
@@ -3954,7 +4369,7 @@
         movedDuringDrag = false;
       };
 
-      const onPressStart = (clientX, clientY, target) => {
+      const onPressStart = (clientX, clientY, target, touchId) => {
         const btn = target && target.closest ? target.closest(".rail-agent-btn[data-agent]") : null;
         if (!btn || !sw.contains(btn)) return;
         clearPressTimer();
@@ -3962,6 +4377,8 @@
         startX = clientX;
         startY = clientY;
         movedDuringDrag = false;
+        activeTouchId = touchId ?? null;
+        // Use 260ms so Web browsers (iOS Safari / Android Chrome) enter drag before native ~400ms callout menu
         pressTimer = setTimeout(() => {
           pressTimer = null;
           if (!dragBtn || !sw.contains(dragBtn)) return;
@@ -3970,19 +4387,27 @@
           sw.classList.add("is-reordering");
           haptic("click");
           showSnack("上下拖动调整顺序，松手保存");
-        }, 380);
+        }, 260);
       };
 
       const onPressMove = (clientX, clientY, ev) => {
         if (!dragBtn) return;
         if (!dragging) {
-          if (Math.abs(clientY - startY) > 10 || Math.abs(clientX - startX) > 10) {
+          if (Math.abs(clientY - startY) > 12 || Math.abs(clientX - startX) > 12) {
             clearPressTimer();
             dragBtn = null;
+            activeTouchId = null;
           }
           return;
         }
         if (ev && ev.cancelable) ev.preventDefault();
+        // Auto-scroll rail slightly when dragging near top/bottom edges
+        const swRect = sw.getBoundingClientRect();
+        if (clientY < swRect.top + 36) {
+          sw.scrollTop = Math.max(0, sw.scrollTop - 10);
+        } else if (clientY > swRect.bottom - 36) {
+          sw.scrollTop += 10;
+        }
         const siblings = Array.from(sw.querySelectorAll(".rail-agent-btn[data-agent]"));
         const idx = siblings.indexOf(dragBtn);
         if (idx < 0) return;
@@ -4007,22 +4432,53 @@
         }
       };
 
+      // Suppress mobile/desktop browser long-press context menu and native HTML5 image dragging on rail icons
+      sw.addEventListener("contextmenu", (e) => {
+        if (e.target && e.target.closest && e.target.closest(".rail-agent-btn[data-agent]")) {
+          e.preventDefault();
+        }
+      });
+      sw.addEventListener("dragstart", (e) => {
+        if (e.target && e.target.closest && e.target.closest(".rail-agent-btn[data-agent]")) {
+          e.preventDefault();
+        }
+      });
+
+      const findActiveTouch = (touches) => {
+        if (!touches || !touches.length) return null;
+        if (activeTouchId !== null) {
+          for (let i = 0; i < touches.length; i += 1) {
+            if (touches[i].identifier === activeTouchId) return touches[i];
+          }
+        }
+        return touches[0];
+      };
+
       sw.addEventListener("touchstart", (e) => {
         if (e.touches && e.touches.length === 1) {
-          onPressStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+          const t0 = e.touches[0];
+          onPressStart(t0.clientX, t0.clientY, e.target, t0.identifier);
         }
       }, { passive: true });
-      sw.addEventListener("touchmove", (e) => {
-        if (e.touches && e.touches.length === 1) {
-          onPressMove(e.touches[0].clientX, e.touches[0].clientY, e);
-        }
+      // Bind touchmove/end/cancel on window so DOM insertBefore() never drops the active touch stream in Safari/Chrome
+      window.addEventListener("touchmove", (e) => {
+        if (!dragBtn) return;
+        const t0 = findActiveTouch(e.touches);
+        if (t0) onPressMove(t0.clientX, t0.clientY, e);
       }, { passive: false });
-      sw.addEventListener("touchend", finishDrag, { passive: true });
-      sw.addEventListener("touchcancel", finishDrag, { passive: true });
+      window.addEventListener("touchend", () => {
+        if (dragBtn || dragging) finishDrag();
+      }, { passive: true });
+      window.addEventListener("touchcancel", () => {
+        if (dragBtn || dragging) finishDrag();
+      }, { passive: true });
 
       sw.addEventListener("mousedown", (e) => {
         if (e.button !== 0) return;
-        onPressStart(e.clientX, e.clientY, e.target);
+        if (e.target && e.target.closest && e.target.closest(".rail-agent-btn[data-agent]")) {
+          e.preventDefault();
+        }
+        onPressStart(e.clientX, e.clientY, e.target, null);
       });
       window.addEventListener("mousemove", (e) => {
         if (dragBtn) onPressMove(e.clientX, e.clientY, e);
@@ -4084,30 +4540,49 @@
       ? Math.max(0, Math.min(100, q.remaining_pct))
       : (total ? Math.max(0, Math.min(100, Math.round((q.credits / total) * 1000) / 10)) : null);
     const displayVal = isCurrency ? `${symbol}${text}` : `${text} ${t("quota.credits_unit")}`;
-    let balLine = totalText ? `${text} / ${totalText} ${t("quota.credits_unit")}` : displayVal;
+    const shortNum = isCurrency ? `${symbol}${text}` : text;
+    const unitBadge = isCurrency ? currency : t("quota.credits_unit");
+    const chips = [];
+    let balLine = isCurrency ? t("quota.wallet_balance", { cur: currency }) : t("quota.credits_unit");
     if (isCurrency) {
       const topup = typeof q.topped_up_balance === "number" ? q.topped_up_balance : null;
       const granted = typeof q.granted_balance === "number" ? q.granted_balance : null;
-      const parts = [];
-      if (topup !== null) parts.push(`充值 ${symbol}${topup.toFixed(2)}`);
-      if (granted !== null && granted > 0) parts.push(`赠送 ${symbol}${granted.toFixed(2)}`);
-      balLine = parts.length ? parts.join(" · ") : `${currency} 余额`;
+      if (topup !== null) chips.push(t("quota.wallet_topup", { val: `${symbol}${topup.toFixed(2)}` }));
+      if (granted !== null && granted > 0) chips.push(t("quota.wallet_bonus", { val: `${symbol}${granted.toFixed(2)}` }));
+      if (chips.length) balLine = chips.join(" · ");
     }
+    const balanceLevel = q.credits <= 0 ? "crit" : "ok";
+    const statusLabel = balanceLevel === "crit" ? t("quota.wallet_empty") : t("quota.wallet_ready");
     return {
       credits: q.credits,
       text,
+      shortNum,
       total,
       totalText,
       currency,
       symbol,
       isCurrency,
       displayVal,
+      unitBadge,
+      chips,
       balLine,
-      unitLabel: isCurrency ? `${currency} 余额` : t("quota.credits_unit"),
+      balanceLevel,
+      statusLabel,
+      unitLabel: isCurrency ? t("quota.wallet_balance", { cur: currency }) : t("quota.credits_unit"),
       plan: String(q.plan || ""),
       stale: !!q.stale,
       pct,
     };
+  }
+
+  function walletSublineText(info) {
+    const base = info.chips && info.chips.length ? info.chips.join(" · ") : info.balLine;
+    const parts = [];
+    if (info.stale) parts.push(t("quota.cached"));
+    if (info.plan) parts.push(info.plan);
+    if (base && base !== info.displayVal) parts.push(base);
+    else if (!parts.length) parts.push(info.unitLabel);
+    return parts.join(" · ");
   }
 
   function creditQuotaInfo(agentId, data) {
@@ -4343,31 +4818,37 @@
       </section>
     ` : "";
 
-    const creditBlocks = getHeroCreditAgents(data).map(({ ag, info }) => {
-      const pct = info.pct;
-      const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-      const subTxt = info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine;
-      const bigVal = info.isCurrency ? escapeHtml(info.displayVal) : (pct === null ? escapeHtml(info.text) : formatPctNum(pct) + "<small>%</small>");
-      return `
-        <section class="swiss-block">
-          <div class="swiss-head">
-            <div class="swiss-brand">
-              ${iconHtml(ag.icon, ag.name)}
-              <h2>${escapeHtml(ag.name)}</h2>
-              ${info.plan ? `<span class="swiss-meta-tag">${escapeHtml(info.plan)}</span>` : ""}
-            </div>
-            <button class="swiss-action-link" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
-          </div>
-          <div class="swiss-row">
-            <div class="swiss-row-top">
-              <div><span class="swiss-row-label">${escapeHtml(info.unitLabel)}</span><span class="swiss-row-sub">${escapeHtml(subTxt)}</span></div>
-              <span class="swiss-row-num lg mono">${bigVal}</span>
-            </div>
-            <div class="swiss-hairline-track"><div class="swiss-hairline-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div></div>
-          </div>
-        </section>
-      `;
-    }).join("");
+    const swissCredits = getHeroCreditAgents(data);
+    const creditBlocks = swissCredits.length ? `
+      <section class="swiss-block swiss-wallet-ledger">
+        <div class="swiss-ledger-head">
+          <span class="swiss-ledger-title">${escapeHtml(t("quota.ledger_title"))}</span>
+          <span class="swiss-ledger-note">${escapeHtml(t("quota.ledger_tap_hint"))}</span>
+        </div>
+        <div class="swiss-wallet-list">
+          ${swissCredits.map(({ ag, info }) => {
+            const subTxt = walletSublineText(info);
+            const lowNote = info.balanceLevel !== "ok" ? ` · ${info.statusLabel}` : "";
+            const unitHtml = info.isCurrency ? "" : `<span class="swiss-wallet-unit">${escapeHtml(info.unitBadge)}</span>`;
+            return `
+              <button class="swiss-wallet-row" type="button" data-talk-agent="${escapeHtml(ag.id)}">
+                <span class="swiss-w-left">
+                  ${iconHtml(ag.icon, ag.name)}
+                  <span class="swiss-w-info">
+                    <span class="swiss-w-name">${escapeHtml(ag.name)}</span>
+                    <span class="swiss-w-sub">${escapeHtml(subTxt + lowNote)}</span>
+                  </span>
+                </span>
+                <span class="swiss-w-right">
+                  <span class="swiss-wallet-num" data-level="${info.balanceLevel}">${escapeHtml(info.shortNum)}${unitHtml}</span>
+                  <span class="swiss-w-arrow" aria-hidden="true">→</span>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </section>
+    ` : "";
 
     return `<div class="swiss-ledger">${cxBlock}${agBlock}${creditBlocks}</div>${renderExtraAgentsHtml(data)}`;
   }
@@ -4449,23 +4930,42 @@
       </article>
     `) : "";
 
-    const creditCards = getHeroCreditAgents(data).map(({ ag, info }) => {
-      const staleTag = info.stale ? `<span class="plan-tag stale">${escapeHtml(t("quota.cached"))}</span>` : "";
-      const role = ag.id === "dsh" ? "codex" : "workbuddy";
-      return `
-        <article class="dial-hero-card">
-          ${dialSvg(info.pct, role, info.unitLabel, false, info.isCurrency ? info.displayVal : "")}
-          <div class="dial-hero-info">
-            <div class="dial-brand">${iconHtml(ag.icon, ag.name)}<h2>${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}${staleTag}</div>
-            <span class="dial-meta-line mono">${escapeHtml(info.balLine)}</span>
-            <div class="dial-pill-row">
-              <span class="dial-credit-pill mono">${escapeHtml(info.displayVal)}</span>
-              <button class="dial-talk-circle" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("home.input_btn"))}</span></button>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
+    const tasteCredits = getHeroCreditAgents(data);
+    const creditCards = tasteCredits.length ? `
+      <article class="dial-ag-card taste-wallet-ledger">
+        <div class="taste-ledger-head">
+          <span class="taste-ledger-title">${escapeHtml(t("quota.ledger_title"))}</span>
+          <span class="taste-ledger-count mono">${tasteCredits.length}</span>
+        </div>
+        <div class="taste-wallet-list">
+          ${tasteCredits.map(({ ag, info }) => {
+            const subTxt = walletSublineText(info);
+            const unitHtml = info.isCurrency ? "" : `<span class="taste-w-unit">${escapeHtml(info.unitBadge)}</span>`;
+            const lowPill = info.balanceLevel !== "ok"
+              ? `<span class="taste-w-low-pill" data-level="${info.balanceLevel}">${escapeHtml(info.statusLabel)}</span>`
+              : "";
+            return `
+              <button class="taste-wallet-row" type="button" data-talk-agent="${escapeHtml(ag.id)}">
+                <span class="taste-w-left">
+                  <span class="taste-w-ico">${iconHtml(ag.icon, ag.name)}</span>
+                  <span class="taste-w-info">
+                    <span class="taste-w-name">${escapeHtml(ag.name)}</span>
+                    <span class="taste-w-sub">${escapeHtml(subTxt)}</span>
+                  </span>
+                </span>
+                <span class="taste-w-right">
+                  <span class="taste-w-amt-col">
+                    <span class="taste-w-amt mono" data-level="${info.balanceLevel}">${escapeHtml(info.shortNum)}${unitHtml}</span>
+                    ${lowPill}
+                  </span>
+                  <span class="taste-w-chev" aria-hidden="true">›</span>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </article>
+    ` : "";
 
     const agCard = showAg ? `
       <article class="dial-ag-card">
@@ -4560,33 +5060,38 @@
       </article>
     ` : "";
 
-    const creditModules = getHeroCreditAgents(data).map(({ ag, info }) => {
-      const pct = info.pct;
-      const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-      const valHtml = info.isCurrency ? escapeHtml(info.displayVal) : (pct === null ? escapeHtml(info.text) : formatPctNum(pct) + '<span class="pct-unit">%</span>');
-      return `
-        <article class="agent-module">
-          <div class="module-head">
-            <div class="agent-identity">
-              <div class="brand-icon-wrap">${iconHtml(ag.icon, ag.name)}</div>
-              <div class="agent-titles"><div class="agent-name-row"><h2 class="agent-name">${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}</div><span class="agent-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine)}</span></div>
-            </div>
-            <button class="quick-talk-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
-          </div>
-          <div class="gauge-section">
-            <div class="gauge-stack">
-              <div class="gauge-row">
-                <div class="gauge-meta">
-                  <div class="gauge-label-col"><span class="gauge-label">${escapeHtml(info.unitLabel)}</span><span class="gauge-reset">${escapeHtml(info.balLine)}</span></div>
-                  <span class="gauge-value mono">${valHtml}</span>
-                </div>
-                <div class="gauge-track"><div class="gauge-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div><div class="gauge-ticks" aria-hidden="true"><span></span><span></span><span></span></div></div>
-              </div>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
+    const classicCredits = getHeroCreditAgents(data);
+    const creditModules = classicCredits.length ? `
+      <article class="agent-module classic-wallet-ledger">
+        <div class="cls-ledger-head">
+          <span class="cls-ledger-title">${escapeHtml(t("quota.ledger_cls_title"))}</span>
+          <span class="plan-tag cls-ledger-badge mono">${classicCredits.length} ACTIVE</span>
+        </div>
+        <div class="cls-wallet-list">
+          ${classicCredits.map(({ ag, info }) => {
+            const subTxt = walletSublineText(info);
+            const lowNote = info.balanceLevel !== "ok" ? ` · ${info.statusLabel}` : "";
+            const unitHtml = info.isCurrency ? "" : `<span class="cls-w-unit">${escapeHtml(info.unitBadge)}</span>`;
+            return `
+              <button class="cls-wallet-row" type="button" data-talk-agent="${escapeHtml(ag.id)}">
+                <span class="cls-w-left">
+                  <i class="cls-wallet-pip" data-level="${info.balanceLevel}" aria-hidden="true"></i>
+                  <span class="cls-w-ico">${iconHtml(ag.icon, ag.name)}</span>
+                  <span class="cls-w-info">
+                    <span class="cls-w-name">${escapeHtml(ag.name)}</span>
+                    <span class="cls-w-sub">${escapeHtml(subTxt + lowNote)}</span>
+                  </span>
+                </span>
+                <span class="cls-w-right">
+                  <span class="cls-w-val mono" data-level="${info.balanceLevel}">${escapeHtml(info.shortNum)}${unitHtml}</span>
+                  <span class="cls-w-go" aria-hidden="true">›</span>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </article>
+    ` : "";
 
     return `${cxHtml}${agHtml}${creditModules}${renderExtraAgentsHtml(data)}`;
   }
@@ -4739,42 +5244,37 @@
 
     const heroCreditList = getHeroCreditAgents(data);
     const heroCreditIds = new Set(heroCreditList.map((x) => x.ag.id));
-    const creditApBlocks = heroCreditList.map(({ ag, info }) => {
-      const cPct = info.pct;
-      const cLvl = levelForPct(cPct);
-      const cTone = cLvl === "crit" ? "red" : cLvl === "warn" ? "orange" : "cyan";
-      const bigVal = info.isCurrency ? escapeHtml(info.displayVal) : (cPct === null ? escapeHtml(info.text) : formatPctNum(cPct) + "%");
-      return `
-        <article class="ap-module">
-          <div class="ap-module-head">
-            <div class="ap-identity">
-              <span class="ap-agent-badge" data-tone="${cTone}">${iconHtml(ag.icon, ag.name)}</span>
-              <div class="ap-titles">
-                <div class="ap-name-row">
-                  <h2 class="ap-name">${escapeHtml(ag.name.toUpperCase())}</h2>
-                  ${info.plan ? `<span class="ap-meta-tag" data-tone="cyan">${escapeHtml(info.plan)}</span>` : ""}
-                </div>
-                <span class="ap-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine)}</span>
-              </div>
-            </div>
-            <button class="ap-pixel-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
-          </div>
-          <div class="ap-module-body">
-            <div class="ap-primary-quota">
-              <div class="ap-primary-top">
-                <span class="ap-big-pct" data-level="${cLvl}">${bigVal}</span>
-                <span class="ap-primary-unit">${escapeHtml(info.unitLabel)}</span>
-              </div>
-              <div class="ap-bar-track primary"><div class="ap-bar-fill" data-level="${cLvl}" style="width:${cPct === null ? 0 : Math.max(0, Math.min(100, cPct))}%"></div></div>
-            </div>
-            <div class="ap-detail-line">
-              <span class="ap-detail-k" data-tone="cyan">${info.isCurrency ? "BALANCE" : "CREDITS"}</span>
-              <span class="ap-detail-v">${escapeHtml(info.balLine)}</span>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join("");
+    const creditApBlocks = heroCreditList.length ? `
+      <article class="ap-module ap-wallet-ledger">
+        <div class="ap-ledger-head">
+          <span>${escapeHtml(t("quota.ledger_ap_title"))}</span>
+          <span class="mono">${heroCreditList.length} ${heroCreditList.length === 1 ? "ACCT" : "ACCTS"}</span>
+        </div>
+        <div class="ap-wallet-list">
+          ${heroCreditList.map(({ ag, info }) => {
+            const cLvl = info.balanceLevel;
+            const subTxt = walletSublineText(info);
+            const lowMark = cLvl !== "ok" ? "!" : "";
+            const unitHtml = info.isCurrency ? "" : `<span class="ap-w-unit">${escapeHtml(info.unitBadge)}</span>`;
+            return `
+              <button class="ap-wallet-row" type="button" data-talk-agent="${escapeHtml(ag.id)}">
+                <span class="ap-w-left">
+                  <span class="ap-w-ico">${iconHtml(ag.icon, ag.name)}</span>
+                  <span class="ap-w-text">
+                    <span class="ap-w-name">${escapeHtml(ag.name.toUpperCase())}</span>
+                    <span class="ap-w-sub">${escapeHtml(cLvl !== "ok" ? `${info.statusLabel} · ${subTxt}` : subTxt)}</span>
+                  </span>
+                </span>
+                <span class="ap-w-right">
+                  <span class="ap-w-val" data-level="${cLvl}">${escapeHtml(info.shortNum)}${lowMark}${unitHtml}</span>
+                  <span class="ap-w-go" aria-hidden="true">&gt;</span>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </article>
+    ` : "";
 
     const extras = getEnabledAgentObjects().filter(
       (a) => a.id !== "codex" && a.id !== "antigravity" && !heroCreditIds.has(a.id)
@@ -5396,6 +5896,7 @@
     }
 
     const isRunning = String(sess.lifecycle || sess.state || "").toLowerCase() === "running";
+    const isAgFailed = sess.agent === "antigravity" && String(sess.lifecycle || sess.state || "").toLowerCase() === "failed";
     const ctrlRowHtml = isRunning
       ? `<div class="sess-ctrl-row" data-stop-toggle="1">
           <span class="sess-ctrl-hint"><span class="compose-busy-dot" aria-hidden="true"></span>${escapeHtml(t("sessions.running_queue_hint"))}</span>
@@ -5403,7 +5904,12 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>
           </button>
         </div>`
-      : "";
+      : (isAgFailed
+        ? `<div class="sess-retry-row" data-stop-toggle="1">
+            <span class="sess-retry-hint">${escapeHtml(t("sessions.retry_hint"))}</span>
+            <button type="button" class="sess-retry-btn" data-retry-sess="${escapeHtml(sess.id)}" data-retry-agent="${escapeHtml(sess.agent)}" data-retry-title="${escapeHtml(sess.title || "")}">↻ ${escapeHtml(t("sessions.retry_btn"))}</button>
+          </div>`
+        : "");
     const queueHtml = queueBoxHtml(sess, getQueuedMessagesForSession(sess));
 
     const unread = !selected && isSessionUnread(sess);
@@ -5412,12 +5918,14 @@
     const displayTitle = groupProj
       ? stripProjectPrefixFromTitle(sess.title || "", groupProj)
       : (sess.title || "");
+    const hasDraft = hasSessionDraft(sess.id, ag.id);
     return `
       <div class="${rowCls}"${attrStr}>
         <canvas class="px-core-canvas xs" data-core-key="mini:${escapeHtml(sess.id)}" data-lc="${escapeHtml(sess.lifecycle || "idle")}" data-act="${escapeHtml(sess.activity || "thinking")}" aria-hidden="true"></canvas>
         <div class="mini-sess-body">
           <div class="mini-sess-top">
             ${unread ? `<span class="sess-unread-dot" aria-hidden="true"></span>` : ""}
+            ${hasDraft ? `<span class="sess-draft-tag">[草稿]</span>` : ""}
             <span class="mini-sess-title">${escapeHtml(displayTitle || t("common.unnamed_session"))}</span>
             ${selected ? `<span class="mini-sess-target-tag">${escapeHtml(t("sessions.selected_tag"))}</span>` : `<span class="mini-sess-right mono" data-tone="${tone}">${escapeHtml(statusTxt)} · ${escapeHtml(timeBadge)}</span>`}
           </div>
@@ -5628,6 +6136,13 @@
         openReplyReader(btn.dataset.readFullSess, btn.dataset.readFullTitle || "", btn.dataset.readFullAgent || ag.id);
       });
     });
+    listEl.querySelectorAll("[data-retry-sess]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        haptic("click");
+        retryDesktopSession(btn.dataset.retryAgent || ag.id, btn.dataset.retrySess || "", btn.dataset.retryTitle || "", btn);
+      });
+    });
     listEl.querySelectorAll("[data-select-sess]").forEach((row) => {
       row.addEventListener("click", (e) => {
         if (e.target && e.target.closest("[data-stop-toggle='1']")) return;
@@ -5635,6 +6150,11 @@
         const sid = row.dataset.selectSess;
         const stitle = row.dataset.selectTitle || "";
         const cur = getSelectedSession(ag.id);
+        if (state.inputMode === "immersive") {
+          setSelectedSession(ag.id, { id: sid, title: stitle });
+          openReplyReader(sid, stitle, ag.id, state.activeDeviceId, { immersive: true });
+          return;
+        }
         if (cur && cur.id === sid) {
           setSelectedSession(ag.id, null);
           showSnack(t("input.unselect_toast"));
@@ -7514,12 +8034,16 @@
       showSnack(`「${label}」当前未连接，无法发送（请在顶部切换电脑或检查服务）`, 3600);
       return;
     }
+    if (state.selectedAttachments.some((a) => a && a.uploading)) {
+      showSnack("图片正在上传中，请稍候完成后再发送");
+      return;
+    }
     const input = $("manualText");
     let pendingText = input ? input.value.trim() : "";
     const pendingSkills = state.selectedSkills.slice();
     const pendingModes = state.selectedModes.slice();
     const pendingMcps = state.selectedMcps.slice();
-    const pendingAtts = state.selectedAttachments.slice();
+    const pendingAtts = state.selectedAttachments.filter((a) => a && a.path && !a.uploading);
 
     // Only emit native slash commands supported by the active Agent (never fake text prefixes)
     if (pendingModes.length > 0) {
@@ -7565,7 +8089,9 @@
         if (res.history) state.history = res.history;
         renderDrafts();
         if (res.ok) {
+          clearActiveSessionDraft();
           input.value = "";
+          if ($("immersiveDraftInput")) $("immersiveDraftInput").value = "";
           state.selectedSkills = [];
           state.selectedModes = [];
           state.selectedMcps = [];
@@ -7577,6 +8103,7 @@
           renderSelectedSkillsBar();
           resizeComposeTextarea();
           updateComposeMeta();
+          syncImmersiveComposerUi();
           haptic("success");
           const targetDesc = res.routed_label || res.app_name || getAgentMeta(state.agent).name;
           if (res.new_session) {
@@ -7590,7 +8117,13 @@
           }
           renderComposerState();
           fetchComposerState(true);
-          setTimeout(() => { fetchSessions(true); fetchComposerState(true); }, 1000);
+          setTimeout(() => {
+            fetchSessions(true);
+            fetchComposerState(true);
+            if (state.readerImmersive && !$("replyReaderDrawer").hidden) {
+              fetchReplyTurns(state.readerTurns || 3, false);
+            }
+          }, 1100);
         } else showSnack(res.error || "发送失败", 4500);
         return;
       }
@@ -7834,6 +8367,7 @@
     document.querySelectorAll("[data-reply-turns]").forEach((btn) => {
       btn.classList.toggle("active", Number(btn.dataset.replyTurns) === Number(state.replyDefaultTurns || 3));
     });
+    applyReadScale(state.readScale || 1, false);
     const stMode = state.screenTimeoutMode || "system";
     const stMins = Number(state.screenTimeoutMinutes || 5);
     document.querySelectorAll("[data-screen-timeout-mode]").forEach((btn) => {
@@ -8190,6 +8724,29 @@
     if ($("replyReaderBackdrop")) {
       $("replyReaderBackdrop").addEventListener("click", () => { closeReplyReader(); });
     }
+    if ($("readerFontDecBtn")) {
+      $("readerFontDecBtn").addEventListener("click", () => {
+        haptic("click");
+        const curIdx = READ_SCALES.indexOf(normalizeReadScale(state.readScale || 1));
+        if (curIdx > 0) applyReadScale(READ_SCALES[curIdx - 1], true);
+      });
+    }
+    if ($("readerFontIncBtn")) {
+      $("readerFontIncBtn").addEventListener("click", () => {
+        haptic("click");
+        const curIdx = READ_SCALES.indexOf(normalizeReadScale(state.readScale || 1));
+        if (curIdx < READ_SCALES.length - 1) applyReadScale(READ_SCALES[curIdx + 1], true);
+      });
+    }
+    if ($("replyReaderRetryBtn")) {
+      $("replyReaderRetryBtn").addEventListener("click", async () => {
+        haptic("click");
+        const meta = state.readerSessionMeta;
+        if (!meta) return;
+        const ok = await retryDesktopSession(meta.agent || "antigravity", meta.id || "", meta.title || "", $("replyReaderRetryBtn"));
+        if (ok) closeReplyReader();
+      });
+    }
     if ($("replyReaderContinueBtn")) {
       $("replyReaderContinueBtn").addEventListener("click", async () => {
         haptic("click");
@@ -8240,41 +8797,120 @@
           return;
         }
         for (const file of files) {
-          const fname = (file && file.name) ? file.name : `photo_${Date.now()}.jpg`;
-          showSnack(`正在上传：${fname}…`, 2500);
-          try {
-            const headers = {
-              "Content-Type": file.type || "application/octet-stream",
-              "X-VoPort-Client-Id": getWebClientId(),
-              "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
-            };
-            if (state.activeToken) headers["X-VoPort-Token"] = state.activeToken;
-            const resp = await fetch(
-              `${state.activeBaseUrl}/api/attachments/upload-raw?filename=${encodeURIComponent(fname)}`,
-              { method: "POST", headers, body: file }
-            );
-            const res = await resp.json().catch(() => ({}));
-            if (resp.ok && res && res.ok && res.path) {
-              const isImg = /^image\//i.test(file.type || "") || /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(fname);
-              const thumb = isImg && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
-              state.selectedAttachments.push({
-                id: "web_att_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8),
-                name: res.filename || fname,
-                path: res.path,
-                thumb,
-              });
-              renderSelectedSkillsBar();
-              if (state.composeTrayOpen) renderComposeTray();
-              haptic("success");
-              showSnack(`已添加附件：${res.filename || fname}`);
-            } else {
-              showSnack((res && res.error) || `附件上传失败 (HTTP ${resp.status})`);
-            }
-          } catch (err) {
-            showSnack("上传失败：" + ((err && err.message) ? err.message : String(err)));
-          }
+          await uploadFileWithProgressAndDedup(file);
         }
         try { input.value = ""; } catch (_) {}
+      });
+    }
+
+    // Dual Input Mode setting toggle & Discord-style immersive composer bindings
+    applyInputModeUi();
+    document.querySelectorAll("[data-input-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.inputMode === "immersive" ? "immersive" : "compact";
+        state.inputMode = mode;
+        prefSet("input_mode_v1", mode);
+        applyInputModeUi();
+        haptic("click");
+        showSnack(mode === "immersive" ? "已切换为沉浸聊天模式" : "已切换为快捷分栏模式");
+      });
+    });
+    if ($("manualText")) {
+      let draftSaveTimer = null;
+      $("manualText").addEventListener("input", () => {
+        if ($("immersiveDraftInput") && $("immersiveDraftInput").value !== $("manualText").value) {
+          $("immersiveDraftInput").value = $("manualText").value;
+        }
+        if (draftSaveTimer) clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => { saveActiveSessionDraft(); }, 250);
+      });
+    }
+    if ($("readerBackBtn")) {
+      $("readerBackBtn").addEventListener("click", () => { haptic("click"); closeReplyReader(); });
+    }
+    if ($("readerModelBtn")) {
+      $("readerModelBtn").addEventListener("click", () => { haptic("click"); openModelPicker(false); });
+    }
+    if ($("immersiveDraftInput")) {
+      let immSaveTimer = null;
+      $("immersiveDraftInput").addEventListener("input", () => {
+        const v = $("immersiveDraftInput").value;
+        if ($("manualText")) $("manualText").value = v;
+        syncImmersiveComposerUi();
+        if (immSaveTimer) clearTimeout(immSaveTimer);
+        immSaveTimer = setTimeout(() => { saveActiveSessionDraft(); }, 250);
+      });
+    }
+    if ($("immersiveSelectedBar")) {
+      $("immersiveSelectedBar").addEventListener("click", (e) => {
+        const rmAtt = e.target && e.target.closest ? e.target.closest("[data-rm-att]") : null;
+        if (rmAtt) {
+          const idx = Number(rmAtt.dataset.rmAtt);
+          if (Number.isInteger(idx) && idx >= 0) {
+            state.selectedAttachments.splice(idx, 1);
+            renderSelectedSkillsBar();
+            saveActiveSessionDraft();
+          }
+          return;
+        }
+        const rmSkill = e.target && e.target.closest ? e.target.closest("[data-rm-skill]") : null;
+        if (rmSkill) {
+          state.selectedSkills = state.selectedSkills.filter((x) => x !== rmSkill.dataset.rmSkill);
+          renderSelectedSkillsBar();
+          saveActiveSessionDraft();
+          return;
+        }
+        const rmMode = e.target && e.target.closest ? e.target.closest("[data-rm-mode]") : null;
+        if (rmMode) {
+          state.selectedModes = state.selectedModes.filter((x) => x !== rmMode.dataset.rmMode);
+          renderSelectedSkillsBar();
+          saveActiveSessionDraft();
+        }
+      });
+    }
+    if ($("immersivePlusBtn")) {
+      $("immersivePlusBtn").addEventListener("click", () => {
+        haptic("click");
+        const menu = $("immersivePlusMenu");
+        if (menu) menu.hidden = !menu.hidden;
+      });
+    }
+    if ($("immersivePlusMenu")) {
+      $("immersivePlusMenu").addEventListener("click", (e) => {
+        const item = e.target && e.target.closest ? e.target.closest("[data-imm-plus]") : null;
+        if (!item) return;
+        $("immersivePlusMenu").hidden = true;
+        haptic("click");
+        const act = item.dataset.immPlus;
+        if (act === "photo") {
+          const fi = $("attachFileInput");
+          if (fi) { fi.value = ""; fi.click(); }
+        } else if (act === "skill") {
+          closeReplyReader();
+          setTimeout(() => openSkillPicker(), 80);
+        } else if (act === "copy") {
+          copyReaderFullReply();
+        }
+      });
+    }
+    if ($("immersiveHistoryBtn")) {
+      $("immersiveHistoryBtn").addEventListener("click", () => { haptic("click"); openHistoryDrawer(); });
+    }
+    if ($("immersiveMicBtn")) {
+      const mBtn = $("immersiveMicBtn");
+      mBtn.addEventListener("touchstart", (e) => { e.preventDefault(); startRecording(); }, { passive: false });
+      mBtn.addEventListener("touchend", (e) => { e.preventDefault(); stopRecordingAndUpload(); }, { passive: false });
+      mBtn.addEventListener("touchcancel", () => { cancelRecording(); });
+      mBtn.addEventListener("click", () => {
+        if (!native || typeof native.startAudioCapture !== "function") {
+          showSnack("请在手机 App 中按住麦克风说话");
+        }
+      });
+    }
+    if ($("immersiveSendBtn")) {
+      $("immersiveSendBtn").addEventListener("click", () => {
+        const btn = $("submitBtn");
+        if (btn) btn.click();
       });
     }
     if ($("composeTrayBody")) {
@@ -8932,6 +9568,16 @@
       });
     });
 
+    document.querySelectorAll("[data-read-scale]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        preserveMainScroll(() => {
+          haptic("click");
+          applyReadScale(Number(btn.dataset.readScale) || 1, true);
+          showSnack(`${t("set.read_scale_label")}：${btn.textContent.trim()}`);
+        });
+      });
+    });
+
     document.querySelectorAll("[data-reply-turns]").forEach((btn) => {
       btn.addEventListener("click", () => {
         preserveMainScroll(() => {
@@ -9214,6 +9860,7 @@
     state.ghostPromptEnabled = prefGet("ghost_prompt_enabled", "1") !== "0";
     state.deskMaxItems = prefGet("desk_max_items", "auto");
     state.replyDefaultTurns = Math.max(1, Number(prefGet("reply_default_turns", "3")) || 3);
+    applyReadScale(Number(prefGet("read_scale", "1")) || 1, false);
     state.screenTimeoutMode = prefGet("screen_timeout_mode", "system");
     state.screenTimeoutMinutes = Math.max(1, Number(prefGet("screen_timeout_min", "5")) || 5);
     state.settingsCat = prefGet("settings_cat", "devices");
