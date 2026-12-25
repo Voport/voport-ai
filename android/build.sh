@@ -90,10 +90,25 @@ echo "[5/6] Packaging & zipalign..."
 (cd "$BUILD_DIR/dex" && zip -q -u "$BUILD_DIR/app-unaligned.apk" *.dex)
 zipalign -f -p 4 "$BUILD_DIR/app-unaligned.apk" "$BUILD_DIR/app-aligned.apk"
 
+if [ -z "${VOPORT_ANDROID_KEYSTORE:-}" ] && [ -f "$HOME/.voport/voport-release.env" ]; then
+  # Automatically use the persistent local release keystore matching GitHub Releases
+  # so local test builds always upgrade in-place without signature conflicts.
+  set -a
+  # shellcheck disable=SC1091
+  source "$HOME/.voport/voport-release.env"
+  set +a
+fi
+
 KEYSTORE="${VOPORT_ANDROID_KEYSTORE:-$ANDROID_DIR/debug.keystore}"
 KEY_ALIAS="${VOPORT_ANDROID_KEY_ALIAS:-androiddebugkey}"
 STORE_PASS="${VOPORT_ANDROID_STORE_PASS:-android}"
 KEY_PASS="${VOPORT_ANDROID_KEY_PASS:-$STORE_PASS}"
+
+if [ "$KEYSTORE" = "$ANDROID_DIR/debug.keystore" ]; then
+  echo "[6/6] Signing APK with debug keystore ($KEY_ALIAS)..."
+else
+  echo "[6/6] Signing APK with release keystore ($KEY_ALIAS)..."
+fi
 
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -v \
