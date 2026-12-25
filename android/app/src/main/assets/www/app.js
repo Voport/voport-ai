@@ -21,7 +21,7 @@
     { id: "pi", name: "Pi", vendor: "Pi", icon: "pi", has_quota: false, installed: false, default_enabled: false },
     { id: "mcode", name: "MiniMax Code", vendor: "MiniMax", icon: "minimax", has_quota: false, installed: false, default_enabled: false },
     { id: "kimi", name: "Kimi Code", vendor: "Moonshot", icon: "kimi", has_quota: false, installed: false, default_enabled: false },
-    { id: "dsh", name: "DeepSeek Harness", vendor: "DeepSeek", icon: "deepseek", has_quota: false, installed: false, default_enabled: false },
+    { id: "dsh", name: "DeepSeek Harness", vendor: "DeepSeek", icon: "deepseek", has_quota: true, installed: false, default_enabled: false },
     { id: "omp", name: "Oh My Pi", vendor: "Oh My Pi", icon: "omp", has_quota: false, installed: false, default_enabled: false },
     { id: "copilot", name: "Copilot CLI", vendor: "GitHub", icon: "copilot", has_quota: false, installed: false, default_enabled: false },
     { id: "workbuddy", name: "WorkBuddy", vendor: "Tencent", icon: "workbuddy", has_quota: true, installed: false, default_enabled: false },
@@ -3948,14 +3948,37 @@
     const total = (typeof q.credits_total === "number" && Number.isFinite(q.credits_total) && q.credits_total > 0)
       ? q.credits_total
       : null;
+    const currency = String(q.currency || "").toUpperCase();
+    const symbol = String(q.currency_symbol || "");
+    const isCurrency = Boolean(currency && symbol);
+    const text = isCurrency
+      ? q.credits.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : q.credits.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    const totalText = total ? total.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "";
     const pct = (typeof q.remaining_pct === "number" && Number.isFinite(q.remaining_pct))
       ? Math.max(0, Math.min(100, q.remaining_pct))
       : (total ? Math.max(0, Math.min(100, Math.round((q.credits / total) * 1000) / 10)) : null);
+    const displayVal = isCurrency ? `${symbol}${text}` : `${text} ${t("quota.credits_unit")}`;
+    let balLine = totalText ? `${text} / ${totalText} ${t("quota.credits_unit")}` : displayVal;
+    if (isCurrency) {
+      const topup = typeof q.topped_up_balance === "number" ? q.topped_up_balance : null;
+      const granted = typeof q.granted_balance === "number" ? q.granted_balance : null;
+      const parts = [];
+      if (topup !== null) parts.push(`充值 ${symbol}${topup.toFixed(2)}`);
+      if (granted !== null && granted > 0) parts.push(`赠送 ${symbol}${granted.toFixed(2)}`);
+      balLine = parts.length ? parts.join(" · ") : `${currency} 余额`;
+    }
     return {
       credits: q.credits,
-      text: q.credits.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+      text,
       total,
-      totalText: total ? total.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "",
+      totalText,
+      currency,
+      symbol,
+      isCurrency,
+      displayVal,
+      balLine,
+      unitLabel: isCurrency ? `${currency} 余额` : t("quota.credits_unit"),
       plan: String(q.plan || ""),
       stale: !!q.stale,
       pct,
@@ -3968,16 +3991,16 @@
 
   function getHeroCreditAgents(data) {
     return getEnabledAgentObjects()
-      .filter((a) => a.id === "workbuddy" || a.id === "workbuddy-ai")
+      .filter((a) => a.id === "workbuddy" || a.id === "workbuddy-ai" || a.id === "dsh")
       .map((ag) => ({ ag, info: creditQuotaInfo(ag.id, data) }))
       .filter((x) => !!x.info);
   }
 
   function agentCreditLabel(ag, data) {
-    if (!ag || (ag.id !== "workbuddy" && ag.id !== "workbuddy-ai")) return "";
+    if (!ag || (ag.id !== "workbuddy" && ag.id !== "workbuddy-ai" && ag.id !== "dsh")) return "";
     const c = creditQuotaInfo(ag.id, data);
     if (!c) return "";
-    return `${c.text} ${t("quota.credits_unit")}${c.plan ? " · " + c.plan : ""}${c.stale ? " · " + t("quota.cached") : ""}`;
+    return `${c.displayVal}${c.plan ? " · " + c.plan : ""}${c.stale ? " · " + t("quota.cached") : ""}`;
   }
 
   function chatIconSvg() {
@@ -4178,8 +4201,8 @@
     const creditBlocks = getHeroCreditAgents(data).map(({ ag, info }) => {
       const pct = info.pct;
       const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
-      const subTxt = info.stale ? `${t("quota.cached")} · ${balLine}` : balLine;
+      const subTxt = info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine;
+      const bigVal = info.isCurrency ? escapeHtml(info.displayVal) : (pct === null ? escapeHtml(info.text) : formatPctNum(pct) + "<small>%</small>");
       return `
         <section class="swiss-block">
           <div class="swiss-head">
@@ -4192,8 +4215,8 @@
           </div>
           <div class="swiss-row">
             <div class="swiss-row-top">
-              <div><span class="swiss-row-label">${escapeHtml(t("quota.credits_unit"))}</span><span class="swiss-row-sub">${escapeHtml(subTxt)}</span></div>
-              <span class="swiss-row-num lg mono">${pct === null ? escapeHtml(info.text) : formatPctNum(pct) + "<small>%</small>"}</span>
+              <div><span class="swiss-row-label">${escapeHtml(info.unitLabel)}</span><span class="swiss-row-sub">${escapeHtml(subTxt)}</span></div>
+              <span class="swiss-row-num lg mono">${bigVal}</span>
             </div>
             <div class="swiss-hairline-track"><div class="swiss-hairline-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div></div>
           </div>
@@ -4204,10 +4227,13 @@
     return `<div class="swiss-ledger">${cxBlock}${agBlock}${creditBlocks}</div>${renderExtraAgentsHtml(data)}`;
   }
 
-  function dialSvg(pct, role, subLabel, sm) {
+  function dialSvg(pct, role, subLabel, sm, customText) {
     const r = 42, circ = 2 * Math.PI * r, arcLen = circ * 0.75;
     const safePct = pct === null || pct === undefined ? 0 : Math.max(0, Math.min(100, pct));
     const dashOffset = arcLen * (1 - safePct / 100);
+    const centerHtml = customText
+      ? `<span class="dial-pct mono" style="font-size:1.08rem">${escapeHtml(customText)}</span>`
+      : `<span class="dial-pct mono">${pct === null ? "--" : formatPctNum(pct) + "<small>%</small>"}</span>`;
     return `
       <div class="dial-wrap ${sm ? "sm" : ""}">
         <svg class="dial-svg" viewBox="0 0 100 100" aria-hidden="true">
@@ -4215,7 +4241,7 @@
           <circle class="dial-arc" data-role="${role}" data-level="${levelForPct(pct)}" cx="50" cy="50" r="${r}" stroke-dasharray="${arcLen.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
         </svg>
         <div class="dial-center">
-          <span class="dial-pct mono">${pct === null ? "--" : formatPctNum(pct) + "<small>%</small>"}</span>
+          ${centerHtml}
           <span class="dial-sub">${escapeHtml(subLabel)}</span>
         </div>
       </div>
@@ -4279,16 +4305,16 @@
     `) : "";
 
     const creditCards = getHeroCreditAgents(data).map(({ ag, info }) => {
-      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
       const staleTag = info.stale ? `<span class="plan-tag stale">${escapeHtml(t("quota.cached"))}</span>` : "";
+      const role = ag.id === "dsh" ? "codex" : "workbuddy";
       return `
         <article class="dial-hero-card">
-          ${dialSvg(info.pct, "workbuddy", t("quota.credits_unit"), false)}
+          ${dialSvg(info.pct, role, info.unitLabel, false, info.isCurrency ? info.displayVal : "")}
           <div class="dial-hero-info">
             <div class="dial-brand">${iconHtml(ag.icon, ag.name)}<h2>${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}${staleTag}</div>
-            <span class="dial-meta-line mono">${escapeHtml(balLine)}</span>
+            <span class="dial-meta-line mono">${escapeHtml(info.balLine)}</span>
             <div class="dial-pill-row">
-              <span class="dial-credit-pill mono">${escapeHtml(info.text)} ${escapeHtml(t("quota.credits_unit"))}</span>
+              <span class="dial-credit-pill mono">${escapeHtml(info.displayVal)}</span>
               <button class="dial-talk-circle" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("home.input_btn"))}</span></button>
             </div>
           </div>
@@ -4392,13 +4418,13 @@
     const creditModules = getHeroCreditAgents(data).map(({ ag, info }) => {
       const pct = info.pct;
       const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      const valHtml = info.isCurrency ? escapeHtml(info.displayVal) : (pct === null ? escapeHtml(info.text) : formatPctNum(pct) + '<span class="pct-unit">%</span>');
       return `
         <article class="agent-module">
           <div class="module-head">
             <div class="agent-identity">
               <div class="brand-icon-wrap">${iconHtml(ag.icon, ag.name)}</div>
-              <div class="agent-titles"><div class="agent-name-row"><h2 class="agent-name">${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}</div><span class="agent-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${balLine}` : balLine)}</span></div>
+              <div class="agent-titles"><div class="agent-name-row"><h2 class="agent-name">${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}</div><span class="agent-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine)}</span></div>
             </div>
             <button class="quick-talk-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
           </div>
@@ -4406,8 +4432,8 @@
             <div class="gauge-stack">
               <div class="gauge-row">
                 <div class="gauge-meta">
-                  <div class="gauge-label-col"><span class="gauge-label">${escapeHtml(t("quota.credits_unit"))}</span><span class="gauge-reset">${escapeHtml(balLine)}</span></div>
-                  <span class="gauge-value mono">${pct === null ? escapeHtml(info.text) : formatPctNum(pct) + '<span class="pct-unit">%</span>'}</span>
+                  <div class="gauge-label-col"><span class="gauge-label">${escapeHtml(info.unitLabel)}</span><span class="gauge-reset">${escapeHtml(info.balLine)}</span></div>
+                  <span class="gauge-value mono">${valHtml}</span>
                 </div>
                 <div class="gauge-track"><div class="gauge-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div><div class="gauge-ticks" aria-hidden="true"><span></span><span></span><span></span></div></div>
               </div>
@@ -4572,7 +4598,7 @@
       const cPct = info.pct;
       const cLvl = levelForPct(cPct);
       const cTone = cLvl === "crit" ? "red" : cLvl === "warn" ? "orange" : "cyan";
-      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      const bigVal = info.isCurrency ? escapeHtml(info.displayVal) : (cPct === null ? escapeHtml(info.text) : formatPctNum(cPct) + "%");
       return `
         <article class="ap-module">
           <div class="ap-module-head">
@@ -4583,7 +4609,7 @@
                   <h2 class="ap-name">${escapeHtml(ag.name.toUpperCase())}</h2>
                   ${info.plan ? `<span class="ap-meta-tag" data-tone="cyan">${escapeHtml(info.plan)}</span>` : ""}
                 </div>
-                <span class="ap-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${balLine}` : balLine)}</span>
+                <span class="ap-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${info.balLine}` : info.balLine)}</span>
               </div>
             </div>
             <button class="ap-pixel-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
@@ -4591,14 +4617,14 @@
           <div class="ap-module-body">
             <div class="ap-primary-quota">
               <div class="ap-primary-top">
-                <span class="ap-big-pct" data-level="${cLvl}">${cPct === null ? escapeHtml(info.text) : formatPctNum(cPct) + "%"}</span>
-                <span class="ap-primary-unit">${escapeHtml(t("quota.credits_unit"))} ${escapeHtml(t("quota.ap_left"))}</span>
+                <span class="ap-big-pct" data-level="${cLvl}">${bigVal}</span>
+                <span class="ap-primary-unit">${escapeHtml(info.unitLabel)}</span>
               </div>
               <div class="ap-bar-track primary"><div class="ap-bar-fill" data-level="${cLvl}" style="width:${cPct === null ? 0 : Math.max(0, Math.min(100, cPct))}%"></div></div>
             </div>
             <div class="ap-detail-line">
-              <span class="ap-detail-k" data-tone="cyan">CREDITS</span>
-              <span class="ap-detail-v">${escapeHtml(balLine)}</span>
+              <span class="ap-detail-k" data-tone="cyan">${info.isCurrency ? "BALANCE" : "CREDITS"}</span>
+              <span class="ap-detail-v">${escapeHtml(info.balLine)}</span>
             </div>
           </div>
         </article>

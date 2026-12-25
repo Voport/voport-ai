@@ -35,6 +35,7 @@ import base64
 import pairing
 import session_monitor
 import sounds
+import deepseek_quota
 import workbuddy_usage
 from adapters import get_adapter
 from skills_catalog import list_toolbox_for_agent
@@ -381,7 +382,7 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
         "bundle_id": _env_first("VOPORT_TERMINAL_BUNDLE_ID", "PASSPORT_TERMINAL_BUNDLE_ID", default="com.apple.Terminal"),
         "cli": "dsh",
         "app_paths": ["/Applications/DeepSeek Harness.app"],
-        "has_quota": False,
+        "has_quota": True,
         "default_enabled": False,
     },
     {
@@ -2756,6 +2757,7 @@ class MobileCompanionState:
                 f_cx = self._pool.submit(self._read_codex_live)
                 f_ag = self._pool.submit(self._read_antigravity_live)
                 f_wb = self._pool.submit(self._read_workbuddy_live)
+                f_dsh = self._pool.submit(deepseek_quota.fetch_deepseek_balance)
 
                 try:
                     cx_data = f_cx.result(timeout=45)
@@ -2817,10 +2819,29 @@ class MobileCompanionState:
                     wb_ai_data["stale"] = True
                     wb_ai_data["error"] = f"刷新失败：{type(exc).__name__}"
 
+                dsh_data: dict[str, Any] = {
+                    "ok": False,
+                    "stale": False,
+                    "error": None,
+                    "source": "DeepSeek API",
+                    "credits": None,
+                }
+                try:
+                    dsh_data = f_dsh.result(timeout=8)
+                except Exception as exc:
+                    dsh_data["stale"] = True
+                    dsh_data["error"] = f"刷新失败：{type(exc).__name__}"
+
                 now_epoch = int(time.time())
                 now_dt = datetime.fromtimestamp(now_epoch, tz=LOCAL_TZ)
                 result = {
-                    "ok": bool(cx_data.get("ok") or ag_data.get("ok") or wb_data.get("ok") or wb_ai_data.get("ok")),
+                    "ok": bool(
+                        cx_data.get("ok")
+                        or ag_data.get("ok")
+                        or wb_data.get("ok")
+                        or wb_ai_data.get("ok")
+                        or dsh_data.get("ok")
+                    ),
                     "cached": False,
                     "fetched_at_epoch": now_epoch,
                     "fetched_at_label": now_dt.strftime("%H:%M:%S"),
@@ -2831,6 +2852,7 @@ class MobileCompanionState:
                     "antigravity": ag_data,
                     "workbuddy": wb_data,
                     "workbuddy-ai": wb_ai_data,
+                    "dsh": dsh_data,
                 }
                 self._quota_cache = result
                 self._quota_fetched_at = time.monotonic()
