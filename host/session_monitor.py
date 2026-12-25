@@ -85,6 +85,7 @@ TARGETABLE_SESSION_AGENTS: frozenset[str] = frozenset({
     "antigravity",
     "claude-desktop",
     "workbuddy",
+    "workbuddy-ai",
     "codebuddy",
 })
 
@@ -2580,6 +2581,11 @@ def _default_agent_roots(home: Path) -> dict[str, list[Path]]:
             home / ".workbuddy" / "sessions",
             app_data / "WorkBuddy" / "sessions",
         ],
+        "workbuddy-ai": [
+            home / ".workbuddy-ai" / "projects",
+            home / ".workbuddy-ai" / "sessions",
+            app_data / "WorkBuddy AI" / "sessions",
+        ],
         "codebuddy": [
             home / ".codebuddy" / "projects",
             home / ".codebuddy" / "sessions",
@@ -2739,13 +2745,13 @@ def collect_local_sessions(
 
         else:
             # claude + generic_jsonl (claude-desktop, grokbuild, openclaw, mcode, kimi, dsh, copilot, workbuddy, codebuddy, zcode)
-            wb_meta = _load_workbuddy_db_meta(agent_roots) if aid == "workbuddy" else None
+            wb_meta = _load_workbuddy_db_meta(agent_roots) if aid in ("workbuddy", "workbuddy-ai") else None
             for p in _scan_recent_files(agent_roots, ("*.jsonl",), now):
                 rec = _parse_generic_jsonl(aid, p, now, db_meta=wb_meta)
                 if not rec:
                     continue
                 # 后台定时任务不是用户真实聊天，不进会话列表（磁盘数据保留）。
-                if aid == "workbuddy" and _is_background_automation_session(rec, wb_meta):
+                if aid in ("workbuddy", "workbuddy-ai") and _is_background_automation_session(rec, wb_meta):
                     continue
                 sessions.append(rec)
 

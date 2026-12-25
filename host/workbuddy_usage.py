@@ -50,8 +50,8 @@ def _snapshot_path() -> Path:
     return Path.home() / ".voport" / "last_workbuddy_credits.json"
 
 
-def _endpoint_info() -> tuple[str, str]:
-    path = _config_dir() / "wbipc" / "endpoint.json"
+def _endpoint_info(config_dir: Path | None = None) -> tuple[str, str]:
+    path = (config_dir or _config_dir()) / "wbipc" / "endpoint.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
@@ -230,8 +230,8 @@ def _num(value: Any) -> float | None:
         return None
 
 
-def _fetch_summary() -> dict[str, Any]:
-    endpoint, ticket = _endpoint_info()
+def _fetch_summary(config_dir: Path | None = None) -> dict[str, Any]:
+    endpoint, ticket = _endpoint_info(config_dir=config_dir)
     ch = _FrameChannel(endpoint)
     try:
         _handshake(ch, endpoint, ticket)
@@ -348,6 +348,66 @@ def _unavailable(message: str) -> dict[str, Any]:
         "is_paid_user": False,
         "groups": [],
     }
+
+
+_AI_CACHE: dict[str, Any] | None = None
+_AI_CACHE_AT: float = 0.0
+_AI_LOCK = threading.Lock()
+
+
+def read_workbuddy_ai_credits(force: bool = False) -> dict[str, Any]:
+    """Return the international WorkBuddy AI credit snapshot from ~/.workbuddy-ai/wbipc."""
+    global _AI_CACHE, _AI_CACHE_AT
+    with _AI_LOCK:
+        if (
+            not force
+            and _AI_CACHE is not None
+            and (time.monotonic() - _AI_CACHE_AT) < CACHE_TTL_SEC
+        ):
+            return dict(_AI_CACHE)
+        cfg_override = (os.environ.get("WORKBUDDY_AI_CONFIG_DIR") or "").strip()
+        cfg_dir = Path(cfg_override) if cfg_override else (Path.home() / ".workbuddy-ai")
+        snap_path = Path.home() / ".voport" / "last_workbuddy_ai_credits.json"
+        try:
+            result = _parse_summary(_fetch_summary(config_dir=cfg_dir))
+            result["source"] = "WorkBuddy AI 本地服务"
+            try:
+                snap_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = snap_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+                tmp.replace(snap_path)
+            except Exception:
+                pass
+        except Exception as exc:
+            detail = str(exc) or type(exc).__name__
+            snap = None
+            try:
+                raw = json.loads(snap_path.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and raw.get("ok"):
+                    snap = raw
+            except Exception:
+                pass
+            if snap is not None:
+                result = dict(snap)
+                result["stale"] = True
+                result["error"] = f"WorkBuddy AI 积分暂不可用：{detail}"
+            else:
+                result = {
+                    "ok": False,
+                    "stale": True,
+                    "error": f"WorkBuddy AI 积分暂不可用：{detail}",
+                    "source": "WorkBuddy AI 本地服务",
+                    "credits": None,
+                    "credits_total": None,
+                    "credits_used": None,
+                    "remaining_pct": None,
+                    "plan": "",
+                    "is_paid_user": False,
+                    "groups": [],
+                }
+        _AI_CACHE = result
+        _AI_CACHE_AT = time.monotonic()
+        return dict(result)
 
 
 def read_workbuddy_credits(force: bool = False) -> dict[str, Any]:

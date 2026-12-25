@@ -425,7 +425,7 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
         "bundle_id": _env_first("VOPORT_WORKBUDDY_AI_BUNDLE_ID", default="com.workbuddy.workbuddy-ai"),
         "cli": "workbuddy-ai",
         "app_paths": ["/Applications/WorkBuddy AI.app"],
-        "has_quota": False,
+        "has_quota": True,
         "default_enabled": False,
     },
     {
@@ -2476,7 +2476,7 @@ class MobileCompanionState:
             "workbuddy": ("workbuddy.svg", False),
             "workbuddy-ai": ("workbuddy.svg", False),
             "codebuddy": ("codebuddy.svg", False),
-            "muse": ("ui-terminal.svg", True),
+            "muse": ("muse.svg", False),
             "zcode": ("zcode.svg", True),
         }
         installed_items = []
@@ -2906,10 +2906,20 @@ class MobileCompanionState:
                     if not wb_data.get("source"):
                         wb_data.update(empty_workbuddy_quota())
 
+                wb_ai_data: dict[str, Any] = empty_workbuddy_quota()
+                wb_ai_data["source"] = "WorkBuddy AI 本地服务"
+                try:
+                    wb_ai_agent = self.agents_by_id.get("workbuddy-ai")
+                    if wb_ai_agent and wb_ai_agent.get("installed"):
+                        wb_ai_data = workbuddy_usage.read_workbuddy_ai_credits(force=force)
+                except Exception as exc:
+                    wb_ai_data["stale"] = True
+                    wb_ai_data["error"] = f"刷新失败：{type(exc).__name__}"
+
                 now_epoch = int(time.time())
                 now_dt = datetime.fromtimestamp(now_epoch, tz=LOCAL_TZ)
                 result = {
-                    "ok": bool(cx_data.get("ok") or ag_data.get("ok") or wb_data.get("ok")),
+                    "ok": bool(cx_data.get("ok") or ag_data.get("ok") or wb_data.get("ok") or wb_ai_data.get("ok")),
                     "cached": False,
                     "fetched_at_epoch": now_epoch,
                     "fetched_at_label": now_dt.strftime("%H:%M:%S"),
@@ -2919,6 +2929,7 @@ class MobileCompanionState:
                     "codex": cx_data,
                     "antigravity": ag_data,
                     "workbuddy": wb_data,
+                    "workbuddy-ai": wb_ai_data,
                 }
                 self._quota_cache = result
                 self._quota_fetched_at = time.monotonic()

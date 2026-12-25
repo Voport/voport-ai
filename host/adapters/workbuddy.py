@@ -48,8 +48,8 @@ class WorkBuddyAIAdapter(AgentAdapter):
         skill_trigger="/",
         supports_project_new_session=True,
         strict_project_new_session=True,
-        has_quota=False,
-        quota_protocol="none",
+        has_quota=True,
+        quota_protocol="wbipc_local",
     )
 
     def steer_uses_stop_only(self) -> bool:

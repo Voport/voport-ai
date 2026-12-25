@@ -511,7 +511,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             break
     if not target_file:
         # Last resort: search common session roots directly (covers custom layouts).
-        for base in (home / ".workbuddy" / "projects", home / f".{agent_id}"):
+        for base in (home / ".workbuddy" / "projects", home / ".workbuddy-ai" / "projects", home / f".{agent_id}"):
             if not base.is_dir():
                 continue
             try:
