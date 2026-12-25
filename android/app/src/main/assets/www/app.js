@@ -675,6 +675,7 @@
     const isOpen = imeB > 60;
     document.documentElement.setAttribute("data-ime", isOpen ? "open" : "closed");
     if (isOpen && !wasOpen) scrollFocusedInputIntoView();
+    if (typeof syncImmersiveViewport === "function") syncImmersiveViewport();
   };
 
   function scrollSelectedSessionToTop(smooth) {
@@ -2288,10 +2289,12 @@
     if (!vv) return;
     const kbOpen = (window.innerHeight - vv.height) > 90;
     drawer.classList.toggle("kb-open", kbOpen);
+    drawer.style.minHeight = kbOpen ? "0px" : "";
     drawer.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
     drawer.style.height = `${Math.max(240, Math.round(vv.height))}px`;
     drawer.style.bottom = "auto";
     if (kbOpen) {
+      try { window.scrollTo(0, 0); } catch (_) {}
       const body = $("replyReaderBody");
       if (body) body.scrollTop = body.scrollHeight;
     }
@@ -2301,6 +2304,7 @@
     const drawer = $("replyReaderDrawer");
     if (!drawer) return;
     drawer.classList.remove("kb-open");
+    drawer.style.minHeight = "";
     drawer.style.top = "";
     drawer.style.height = "";
     drawer.style.bottom = "";
@@ -5972,8 +5976,7 @@
         <div class="mini-sess-body">
           <div class="mini-sess-top">
             ${unread ? `<span class="sess-unread-dot" aria-hidden="true"></span>` : ""}
-            ${hasDraft ? `<span class="sess-draft-tag">[草稿]</span>` : ""}
-            <span class="mini-sess-title">${escapeHtml(displayTitle || t("common.unnamed_session"))}</span>
+            <span class="mini-sess-title">${hasDraft ? `<span class="sess-draft-tag">[草稿]</span>` : ""}${escapeHtml(displayTitle || t("common.unnamed_session"))}</span>
             ${selected ? `<span class="mini-sess-target-tag">${escapeHtml(t("sessions.selected_tag"))}</span>` : `<span class="mini-sess-right mono" data-tone="${tone}">${escapeHtml(statusTxt)} · ${escapeHtml(timeBadge)}</span>`}
           </div>
           ${detailHtml}

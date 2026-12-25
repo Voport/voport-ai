@@ -489,7 +489,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   input[type="password"],
   select,
   .compose-textarea,
-  .compose-ghost-text {
+  .compose-ghost-text,
+  .dc-textarea {
     font-size: 16px !important;
   }
   @media all and (display-mode: standalone) {
@@ -508,8 +509,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
       height: 100lvh;
       min-height: 100lvh;
     }
-    :root[data-ime="open"] .app-shell {
-      min-height: 0;
+    :root[data-ime="open"] .app-shell,
+    :root[data-ime="open"] .sheet-modal,
+    #replyReaderDrawer.is-immersive-chat.kb-open {
+      min-height: 0 !important;
     }
   }
 }
@@ -1477,8 +1480,14 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   gap: 8px;
   flex-shrink: 0;
 }
+#replyReaderDrawer.is-immersive-chat.kb-open {
+  min-height: 0 !important;
+}
+#replyReaderDrawer.is-immersive-chat .dc-composer-wrap {
+  padding-bottom: calc(10px + max(var(--ime-bottom, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px))));
+}
 #replyReaderDrawer.is-immersive-chat.kb-open .dc-composer-wrap {
-  padding-bottom: 8px;
+  padding-bottom: calc(8px + var(--ime-bottom, 0px));
 }
 .dc-composer-wrap[hidden] { display: none; }
 .dc-selected-bar {
