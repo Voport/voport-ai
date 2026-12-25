@@ -2217,7 +2217,12 @@
       state.readerLastTurns = turns.length ? turns : (state.readerFullReplyText ? [{ role: "assistant", text: state.readerFullReplyText }] : []);
 
       if (sub) {
-        sub.textContent = t("reader.loaded_sub", { prefix: meta.devLabel ? meta.devLabel + " · " : "", agent: getAgentMeta(meta.agent).name, n: turnsCount });
+        if (state.readerImmersive) {
+          const subParts = [meta.project, meta.devLabel].filter(Boolean);
+          sub.textContent = subParts.join(" · ") || getAgentMeta(meta.agent).name;
+        } else {
+          sub.textContent = t("reader.loaded_sub", { prefix: meta.devLabel ? meta.devLabel + " · " : "", agent: getAgentMeta(meta.agent).name, n: turnsCount });
+        }
       }
       if (!state.readerLastTurns.length) {
         body.innerHTML = `<p class="draft-empty">${escapeHtml(t("reader.empty"))}</p>`;
@@ -2310,6 +2315,7 @@
     if (!vv) return;
     const kbOpen = (window.innerHeight - vv.height) > 90;
     drawer.classList.toggle("kb-open", kbOpen);
+    drawer.classList.toggle("vv-shrunk", kbOpen);
     drawer.style.minHeight = kbOpen ? "0px" : "";
     drawer.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
     drawer.style.height = `${Math.max(240, Math.round(vv.height))}px`;
@@ -2325,6 +2331,7 @@
     const drawer = $("replyReaderDrawer");
     if (!drawer) return;
     drawer.classList.remove("kb-open");
+    drawer.classList.remove("vv-shrunk");
     drawer.style.minHeight = "";
     drawer.style.top = "";
     drawer.style.height = "";
@@ -2407,6 +2414,13 @@
     if ($("readerBackBtn")) $("readerBackBtn").hidden = !isImmersive;
     if ($("readerModelBtn")) $("readerModelBtn").hidden = !isImmersive;
     if ($("immersiveComposerWrap")) $("immersiveComposerWrap").hidden = !isImmersive;
+    if ($("readerMoreMenu")) $("readerMoreMenu").hidden = true;
+    const agIconEl = $("readerAgentIcon");
+    if (agIconEl) {
+      const agMeta = getAgentMeta(agentId || state.agent);
+      agIconEl.hidden = !isImmersive;
+      agIconEl.innerHTML = isImmersive ? iconHtml(agMeta.icon, agMeta.name) : "";
+    }
     if (isImmersive && $("immersiveDraftInput")) {
       $("immersiveDraftInput").placeholder = "发消息…";
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
@@ -2434,17 +2448,33 @@
     state.readerLoadingMore = false;
     state.readerTargetBaseUrl = targetBaseUrl || "";
     state.readerTargetToken = targetToken || "";
-    state.readerSessionMeta = { id: sessionId, title: title || "完整回复", agent: agentId || state.agent, deviceId: targetDevId, devLabel };
+    const allSessList = (state.sessionsData && Array.isArray(state.sessionsData.sessions)) ? state.sessionsData.sessions : [];
+    const matchedSess = allSessList.find((s) => s && s.id === sessionId) || null;
+    const projName = (matchedSess && matchedSess.project && matchedSess.project !== "未归类对话") ? matchedSess.project : "";
+    const pureTitle = projName ? stripProjectPrefixFromTitle(title || "", projName) : (title || "完整回复");
+    state.readerSessionMeta = {
+      id: sessionId,
+      title: pureTitle || "完整回复",
+      project: projName,
+      agent: agentId || state.agent,
+      deviceId: targetDevId,
+      devLabel,
+    };
     const retryFootBtn = $("replyReaderRetryBtn");
     if (retryFootBtn) {
-      const allSess = (state.sessionsData && state.sessionsData.sessions) || [];
-      const curS = allSess.find((x) => x && x.id === sessionId);
       const isAgFailed = (agentId || state.agent) === "antigravity"
-        && curS && String(curS.lifecycle || curS.state || "").toLowerCase() === "failed";
+        && matchedSess && String(matchedSess.lifecycle || matchedSess.state || "").toLowerCase() === "failed";
       retryFootBtn.hidden = !isAgFailed;
     }
-    if (heading) heading.textContent = title || "完整回复";
-    if (sub) sub.textContent = t("reader.loading_sub", { prefix: devLabel ? devLabel + " · " : "", agent: getAgentMeta(agentId || state.agent).name, n: initTurns });
+    if (heading) heading.textContent = pureTitle || "完整回复";
+    if (sub) {
+      if (isImmersive) {
+        const subParts = [projName, devLabel].filter(Boolean);
+        sub.textContent = subParts.join(" · ") || getAgentMeta(agentId || state.agent).name;
+      } else {
+        sub.textContent = t("reader.loading_sub", { prefix: devLabel ? devLabel + " · " : "", agent: getAgentMeta(agentId || state.agent).name, n: initTurns });
+      }
+    }
     body.innerHTML = `<div class="reply-loading-state"><voport-loader size="44"></voport-loader><span>${escapeHtml(t("reader.loading_body"))}</span></div>`;
     drawer.hidden = false;
 
@@ -8900,6 +8930,30 @@
     }
     if ($("readerBackBtn")) {
       $("readerBackBtn").addEventListener("click", () => { haptic("click"); closeReplyReader(); });
+    }
+    if ($("readerMoreBtn") && $("readerMoreMenu")) {
+      $("readerMoreBtn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        haptic("click");
+        const menu = $("readerMoreMenu");
+        const open = menu.hidden;
+        menu.hidden = !open;
+        $("readerMoreBtn").setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        const menu = $("readerMoreMenu");
+        if (!menu || menu.hidden) return;
+        if (!menu.contains(e.target) && e.target !== $("readerMoreBtn") && !$("readerMoreBtn").contains(e.target)) {
+          menu.hidden = true;
+          $("readerMoreBtn").setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+    if ($("readerCopyAllMenuBtn")) {
+      $("readerCopyAllMenuBtn").addEventListener("click", () => {
+        if ($("readerMoreMenu")) $("readerMoreMenu").hidden = true;
+        copyReaderFullReply();
+      });
     }
     if ($("readerModelBtn")) {
       $("readerModelBtn").addEventListener("click", () => { haptic("click"); openModelPicker(false); });

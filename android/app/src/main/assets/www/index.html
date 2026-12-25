@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=249">
+  <link rel="stylesheet" href="styles.css?v=250">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -802,7 +802,7 @@
           </div>
         </article>
         </div>
-        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 249)</span></div>
+        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 250)</span></div>
       </section>
     </main>
 
@@ -937,6 +937,7 @@
         <button id="readerBackBtn" class="reader-back-btn" type="button" aria-label="返回会话列表" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
+        <span id="readerAgentIcon" class="reader-agent-icon" hidden aria-hidden="true"></span>
         <div class="reply-reader-head-main">
           <h2 id="replyReaderHeading" class="sheet-title" data-i18n="modal.reply_title">完整回复</h2>
           <span id="replyReaderSub" class="reply-reader-sub mono"></span>
@@ -946,9 +947,20 @@
             <span id="readerModelLabel">Model</span>
             <span aria-hidden="true">▾</span>
           </button>
-          <div class="reader-font-stepper" role="group" aria-label="调整阅读字号">
-            <button id="readerFontDecBtn" class="reader-font-btn" type="button" aria-label="缩小字号">A-</button>
-            <button id="readerFontIncBtn" class="reader-font-btn" type="button" aria-label="放大字号">A+</button>
+          <div class="reader-more-wrap">
+            <button id="readerMoreBtn" class="reader-more-btn" type="button" aria-label="更多选项" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+            </button>
+            <div id="readerMoreMenu" class="reader-more-menu" hidden>
+              <div class="reader-more-row">
+                <span class="reader-more-label">字体大小</span>
+                <div class="reader-font-stepper" role="group" aria-label="调整阅读字号">
+                  <button id="readerFontDecBtn" class="reader-font-btn" type="button" aria-label="缩小字号">A-</button>
+                  <button id="readerFontIncBtn" class="reader-font-btn" type="button" aria-label="放大字号">A+</button>
+                </div>
+              </div>
+              <button id="readerCopyAllMenuBtn" class="reader-more-item" type="button">📋 复制全部回复</button>
+            </div>
           </div>
           <button id="closeReplyReaderBtn" class="sheet-close-btn" type="button" aria-label="关闭完整回复">×</button>
         </div>
