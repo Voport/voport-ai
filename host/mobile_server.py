@@ -36,6 +36,7 @@ import pairing
 import session_monitor
 import sounds
 import deepseek_quota
+import quota_store
 import workbuddy_usage
 from adapters import get_adapter
 from skills_catalog import list_toolbox_for_agent
@@ -1468,6 +1469,45 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       </div>
 
       <div class="section-group">
+        <div class="group-head">
+          <span class="group-title">余额与中转站（本地 SQLite · 密钥仅存本机）</span>
+          <span id="qp-count-badge" class="badge">0 个已配置</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>
+          </div>
+          <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select id="qp-template" class="mirror-select" aria-label="选择模板">
+                <option value="deepseek">DeepSeek 官方 (CNY)</option>
+                <option value="openrouter">OpenRouter (USD)</option>
+                <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
+                <option value="newapi">One API / New API 中转站</option>
+                <option value="custom">自定义 HTTP JSON 接口</option>
+              </select>
+              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / 我的中转站）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-key" type="password" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
+              <input id="qp-jpath" type="text" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-currency" type="text" value="USD" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);">填好 Key 后可先点「测试连接」验证余额，再保存即可在手机首页以大卡片展示。</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="qp-test-btn">测试连接</button>
+                <button type="button" class="primary" id="qp-save-btn">保存并启用</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-group">
         <div class="group-head"><span class="group-title">系统与版本</span></div>
         <div class="list-card" id="update-card">
           <div class="list-row">
@@ -1866,8 +1906,156 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     );
   }});
 
+  const qpList = document.getElementById('qp-list');
+  const qpCountBadge = document.getElementById('qp-count-badge');
+  const qpTemplate = document.getElementById('qp-template');
+  const qpName = document.getElementById('qp-name');
+  const qpUrl = document.getElementById('qp-url');
+  const qpKey = document.getElementById('qp-key');
+  const qpCustomRow = document.getElementById('qp-custom-row');
+  const qpJpath = document.getElementById('qp-jpath');
+  const qpCurrency = document.getElementById('qp-currency');
+  const qpTestBtn = document.getElementById('qp-test-btn');
+  const qpSaveBtn = document.getElementById('qp-save-btn');
+
+  function syncQpTemplateFields() {{
+    if (!qpTemplate || !qpCustomRow) return;
+    const tpl = qpTemplate.value || 'deepseek';
+    qpCustomRow.style.display = (tpl === 'custom') ? 'grid' : 'none';
+    if (qpUrl) {{
+      if (tpl === 'deepseek') qpUrl.placeholder = 'https://api.deepseek.com（可留空）';
+      else if (tpl === 'openrouter') qpUrl.placeholder = 'https://openrouter.ai（可留空）';
+      else if (tpl === 'siliconflow') qpUrl.placeholder = 'https://api.siliconflow.cn（可留空）';
+      else if (tpl === 'newapi') qpUrl.placeholder = 'https://your-relay.example.com（必填）';
+      else qpUrl.placeholder = 'https://api.example.com/v1/balance（必填）';
+    }}
+  }}
+  if (qpTemplate) {{
+    qpTemplate.addEventListener('change', syncQpTemplateFields);
+    syncQpTemplateFields();
+  }}
+
+  function buildQpPayload() {{
+    const tpl = qpTemplate ? qpTemplate.value : 'deepseek';
+    const extra = {{}};
+    if (tpl === 'custom') {{
+      if (qpJpath && qpJpath.value.trim()) extra.json_path = qpJpath.value.trim();
+      if (qpCurrency && qpCurrency.value.trim()) extra.currency = qpCurrency.value.trim().toUpperCase();
+    }}
+    return {{
+      template: tpl,
+      name: qpName ? qpName.value.trim() : '',
+      base_url: qpUrl ? qpUrl.value.trim() : '',
+      api_key: qpKey ? qpKey.value.trim() : '',
+      extra: extra,
+      enabled: true
+    }};
+  }}
+
+  async function fetchQuotaProviders() {{
+    if (!qpList) return;
+    try {{
+      const res = await fetch('/api/quota-providers');
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+      const items = data.providers || [];
+      if (qpCountBadge) qpCountBadge.textContent = items.length + ' 个已配置';
+      qpList.innerHTML = '';
+      if (!items.length) {{
+        qpList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>';
+        return;
+      }}
+      items.forEach(function(it) {{
+        const row = document.createElement('div');
+        row.className = 'host-row';
+        const left = document.createElement('div');
+        left.style.minWidth = '0';
+        left.innerHTML = '<strong style="color:var(--ink)">' + (it.name || it.template).replace(/</g, '&lt;') + '</strong> <span class="tag">' + (it.template || '').replace(/</g, '&lt;') + '</span><div style="font-size:11px;color:var(--ink-3);margin-top:2px;font-family:var(--mono)">' + (it.api_key_masked || '无密钥').replace(/</g, '&lt;') + (it.base_url ? ' · ' + it.base_url.replace(/</g, '&lt;') : '') + '</div>';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger';
+        del.textContent = '删除';
+        del.onclick = async function() {{
+          del.disabled = true;
+          try {{
+            const r = await fetch('/api/quota-providers/delete', {{
+              method: 'POST',
+              headers: {{ 'Content-Type': 'application/json' }},
+              body: JSON.stringify({{ id: it.id }})
+            }});
+            const d = await r.json();
+            if (r.ok && d.ok) {{
+              showToast('已删除：' + (it.name || it.id));
+              fetchQuotaProviders();
+            }} else showToast('删除失败', true);
+          }} catch (_) {{ showToast('删除失败', true); }}
+        }};
+        row.appendChild(left);
+        row.appendChild(del);
+        qpList.appendChild(row);
+      }});
+    }} catch (_) {{}}
+  }}
+
+  if (qpTestBtn) {{
+    qpTestBtn.addEventListener('click', async function() {{
+      qpTestBtn.disabled = true;
+      try {{
+        const r = await fetch('/api/quota-providers/test', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify(buildQpPayload())
+        }});
+        const d = await r.json();
+        const b = d && d.balance;
+        if (b && b.ok) {{
+          showToast('连接成功：余额 ' + (b.currency_symbol || '') + Number(b.credits || 0).toFixed(2) + ' ' + (b.currency || ''));
+        }} else {{
+          showToast('测试失败：' + ((b && b.error) || (d && d.error) || '未知错误'), true);
+        }}
+      }} catch (err) {{
+        showToast('测试失败：' + err, true);
+      }} finally {{
+        qpTestBtn.disabled = false;
+      }}
+    }});
+  }}
+
+  if (qpSaveBtn) {{
+    qpSaveBtn.addEventListener('click', async function() {{
+      qpSaveBtn.disabled = true;
+      try {{
+        const r = await fetch('/api/quota-providers', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify(buildQpPayload())
+        }});
+        const d = await r.json();
+        if (r.ok && d.ok) {{
+          if (qpName) qpName.value = '';
+          if (qpUrl) qpUrl.value = '';
+          if (qpKey) qpKey.value = '';
+          const b = d.balance;
+          if (b && b.ok) {{
+            showToast('已保存 · 当前余额 ' + (b.currency_symbol || '') + Number(b.credits || 0).toFixed(2));
+          }} else {{
+            showToast('已保存到本地 SQLite');
+          }}
+          fetchQuotaProviders();
+        }} else {{
+          showToast('保存失败：' + ((d && d.error) || 'HTTP ' + r.status), true);
+        }}
+      }} catch (err) {{
+        showToast('保存失败：' + err, true);
+      }} finally {{
+        qpSaveBtn.disabled = false;
+      }}
+    }});
+  }}
+
   fetchModelsStatus();
   fetchUploadCleanupStatus();
+  fetchQuotaProviders();
 
   let toastTimer = null;
   function showToast(msg, isError) {{
@@ -2259,7 +2447,8 @@ class MobileCompanionState:
         self.drafts_lock = threading.Lock()
         self.drafts: dict[str, list[str]] = {}
         self.history: dict[str, list[dict[str, Any]]] = self._load_history()
-        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=6)
+        self.quota_store = quota_store.QuotaStore()
         self._upload_dir = Path.home() / ".voport" / "uploads"
         self._desktop_prefs_path = Path.home() / ".voport" / "desktop_prefs.json"
         self._revoked_clients_path = Path.home() / ".voport" / "revoked_clients.json"
@@ -2758,6 +2947,7 @@ class MobileCompanionState:
                 f_ag = self._pool.submit(self._read_antigravity_live)
                 f_wb = self._pool.submit(self._read_workbuddy_live)
                 f_dsh = self._pool.submit(deepseek_quota.fetch_deepseek_balance)
+                f_custom = self._pool.submit(self.quota_store.fetch_all_enabled)
 
                 try:
                     cx_data = f_cx.result(timeout=45)
@@ -2819,6 +3009,12 @@ class MobileCompanionState:
                     wb_ai_data["stale"] = True
                     wb_ai_data["error"] = f"刷新失败：{type(exc).__name__}"
 
+                custom_quotas: list[dict[str, Any]] = []
+                try:
+                    custom_quotas = f_custom.result(timeout=10)
+                except Exception:
+                    custom_quotas = []
+
                 dsh_data: dict[str, Any] = {
                     "ok": False,
                     "stale": False,
@@ -2826,11 +3022,20 @@ class MobileCompanionState:
                     "source": "DeepSeek API",
                     "credits": None,
                 }
-                try:
-                    dsh_data = f_dsh.result(timeout=8)
-                except Exception as exc:
-                    dsh_data["stale"] = True
-                    dsh_data["error"] = f"刷新失败：{type(exc).__name__}"
+                # Prefer VoPort's own SQLite DeepSeek provider when configured; fall back to auto-discovery.
+                own_dsh = next(
+                    (c for c in custom_quotas if (c.get("agent_id") == "dsh" or c.get("template") == "deepseek") and c.get("ok")),
+                    None,
+                )
+                if own_dsh is not None:
+                    dsh_data = dict(own_dsh)
+                    custom_quotas = [c for c in custom_quotas if c is not own_dsh]
+                else:
+                    try:
+                        dsh_data = f_dsh.result(timeout=8)
+                    except Exception as exc:
+                        dsh_data["stale"] = True
+                        dsh_data["error"] = f"刷新失败：{type(exc).__name__}"
 
                 now_epoch = int(time.time())
                 now_dt = datetime.fromtimestamp(now_epoch, tz=LOCAL_TZ)
@@ -2841,6 +3046,7 @@ class MobileCompanionState:
                         or wb_data.get("ok")
                         or wb_ai_data.get("ok")
                         or dsh_data.get("ok")
+                        or any(c.get("ok") for c in custom_quotas)
                     ),
                     "cached": False,
                     "fetched_at_epoch": now_epoch,
@@ -2853,6 +3059,7 @@ class MobileCompanionState:
                     "workbuddy": wb_data,
                     "workbuddy-ai": wb_ai_data,
                     "dsh": dsh_data,
+                    "custom_quotas": custom_quotas,
                 }
                 self._quota_cache = result
                 self._quota_fetched_at = time.monotonic()
@@ -5571,6 +5778,12 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 fresh = state.refresh_agents_catalog()
                 installed_count = sum(1 for a in fresh if a.get("installed"))
                 self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
+            elif parsed.path == "/api/quota-providers":
+                self._send_json({
+                    "ok": True,
+                    "templates": quota_store.PROVIDER_TEMPLATES,
+                    "providers": state.quota_store.list_providers(include_secret=False),
+                })
             elif parsed.path == "/api/skills":
                 agent_q = qs.get("agent", ["codex"])[0]
                 try:
@@ -5909,6 +6122,27 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     fresh = state.refresh_agents_catalog()
                     installed_count = sum(1 for a in fresh if a.get("installed"))
                     self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
+                elif parsed.path == "/api/quota-providers":
+                    saved = state.quota_store.upsert_provider(data)
+                    full_p = state.quota_store.get_provider(saved["id"], include_secret=True) or saved
+                    bal = quota_store.query_provider_balance(full_p, timeout=6.0)
+                    if bal.get("ok"):
+                        state.quota_store.save_snapshot(saved["id"], bal)
+                    state._quota_fetched_at = 0.0
+                    self._send_json({"ok": True, "provider": saved, "balance": bal})
+                elif parsed.path == "/api/quota-providers/test":
+                    probe = dict(data)
+                    if probe.get("id") and not probe.get("api_key"):
+                        existing = state.quota_store.get_provider(str(probe["id"]), include_secret=True)
+                        if existing:
+                            probe["api_key"] = existing.get("api_key") or ""
+                    bal = quota_store.query_provider_balance(probe, timeout=6.0)
+                    self._send_json({"ok": bool(bal.get("ok")), "balance": bal})
+                elif parsed.path == "/api/quota-providers/delete":
+                    pid = str(data.get("id") or "").strip()
+                    deleted = state.quota_store.delete_provider(pid) if pid else False
+                    state._quota_fetched_at = 0.0
+                    self._send_json({"ok": deleted, "id": pid})
                 elif parsed.path == "/api/composer/model":
                     res = state.switch_composer_model(
                         agent_key=agent_key,

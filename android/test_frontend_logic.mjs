@@ -287,4 +287,7 @@ test("Codex dual-window (5h+7d) renders symmetric dials & WorkBuddy/WorkBuddy AI
   assert.match(appJs, /creditBlocks/, "Swiss layout must render WorkBuddy/WorkBuddy AI Hero Cards");
   assert.match(appJs, /creditModules/, "Classic layout must render WorkBuddy/WorkBuddy AI Hero Cards");
   assert.match(appJs, /creditApBlocks/, "AgentPager layout must render WorkBuddy/WorkBuddy AI Hero Cards");
+  assert.match(appJs, /data\.custom_quotas/, "Hero credit cards must include custom_quotas from SQLite QuotaStore");
+  assert.match(appJs, /_dragReorderBound/, "Agent switcher rail must support long-press vertical drag-to-reorder");
+  assert.match(stylesCss, /\.rail-agent-btn\.is-dragging/, "Dragging rail agent icon must have visual elevation style");
 });

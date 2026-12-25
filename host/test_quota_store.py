@@ -1,0 +1,72 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import quota_store as qs
+
+
+class TestQuotaStore(unittest.TestCase):
+    def test_sqlite_crud_and_secret_masking(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = qs.QuotaStore(db_path=Path(td) / "voport.db")
+            saved = store.upsert_provider({
+                "name": "我的 DeepSeek",
+                "template": "deepseek",
+                "api_key": "sk-1234567890abcdef",
+            })
+            self.assertEqual(saved["name"], "我的 DeepSeek")
+            self.assertEqual(saved["template"], "deepseek")
+            self.assertEqual(saved["agent_id"], "dsh")
+            self.assertNotIn("api_key", saved)
+            self.assertEqual(saved["api_key_masked"], "sk-1…cdef")
+
+            # Editing without re-entering api_key preserves stored secret
+            updated = store.upsert_provider({
+                "id": saved["id"],
+                "name": "DeepSeek 主账号",
+                "template": "deepseek",
+                "api_key": "",
+            })
+            self.assertEqual(updated["name"], "DeepSeek 主账号")
+            full = store.get_provider(saved["id"], include_secret=True)
+            self.assertEqual(full["api_key"], "sk-1234567890abcdef")
+
+            # Snapshot round-trip
+            store.save_snapshot(saved["id"], {"ok": True, "credits": 48.06, "currency": "CNY"})
+            snap = store.latest_snapshot(saved["id"])
+            self.assertIsNotNone(snap)
+            self.assertEqual(snap["credits"], 48.06)
+
+            self.assertTrue(store.delete_provider(saved["id"]))
+            self.assertEqual(store.list_providers(), [])
+
+    def test_query_templates_openrouter_and_custom_json_path(self):
+        with mock.patch.object(qs, "_http_get_json", return_value={"data": {"total_credits": 25.0, "total_usage": 6.5}}):
+            res = qs.query_provider_balance({
+                "id": "p_or",
+                "name": "OpenRouter",
+                "template": "openrouter",
+                "api_key": "sk-or-v1-test",
+            })
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["credits"], 18.5)
+            self.assertEqual(res["credits_total"], 25.0)
+            self.assertEqual(res["currency_symbol"], "$")
+
+        with mock.patch.object(qs, "_http_get_json", return_value={"data": {"wallet": {"remain": "99.5"}}}):
+            res = qs.query_provider_balance({
+                "id": "p_custom",
+                "name": "自建中转站",
+                "template": "custom",
+                "base_url": "https://relay.example.com/balance",
+                "api_key": "tok-123",
+                "extra": {"json_path": "data.wallet.remain", "currency": "CNY"},
+            })
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["credits"], 99.5)
+            self.assertEqual(res["currency_symbol"], "¥")
+
+
+if __name__ == "__main__":
+    unittest.main()

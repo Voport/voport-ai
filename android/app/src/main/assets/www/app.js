@@ -3897,7 +3897,12 @@
     }).join("");
 
     sw.querySelectorAll("[data-agent]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        if (sw._suppressClickUntil && Date.now() < sw._suppressClickUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         haptic("click");
         saveSelectedAgent(btn.dataset.agent);
         renderAgentSwitcher();
@@ -3905,6 +3910,127 @@
         renderAgentSessionsPanel();
       });
     });
+
+    if (!sw._dragReorderBound) {
+      sw._dragReorderBound = true;
+      let pressTimer = null;
+      let dragging = false;
+      let dragBtn = null;
+      let startX = 0;
+      let startY = 0;
+      let movedDuringDrag = false;
+
+      const clearPressTimer = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+      };
+
+      const finishDrag = () => {
+        clearPressTimer();
+        if (!dragging) {
+          dragBtn = null;
+          return;
+        }
+        dragging = false;
+        sw.classList.remove("is-reordering");
+        if (dragBtn) dragBtn.classList.remove("is-dragging");
+        dragBtn = null;
+        sw._suppressClickUntil = Date.now() + 280;
+        const newOrder = Array.from(sw.querySelectorAll("[data-agent]"))
+          .map((el) => el.dataset.agent)
+          .filter(Boolean);
+        if (newOrder.length && movedDuringDrag) {
+          const prev = state.enabledAgents.join(",");
+          if (newOrder.join(",") !== prev) {
+            state.enabledAgents = newOrder;
+            saveEnabledAgents();
+            renderAgentToggleList();
+            if (state.quotas) renderQuotas(state.quotas);
+            showSnack("已保存 Agent 排序");
+          }
+        }
+        movedDuringDrag = false;
+      };
+
+      const onPressStart = (clientX, clientY, target) => {
+        const btn = target && target.closest ? target.closest(".rail-agent-btn[data-agent]") : null;
+        if (!btn || !sw.contains(btn)) return;
+        clearPressTimer();
+        dragBtn = btn;
+        startX = clientX;
+        startY = clientY;
+        movedDuringDrag = false;
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          if (!dragBtn || !sw.contains(dragBtn)) return;
+          dragging = true;
+          dragBtn.classList.add("is-dragging");
+          sw.classList.add("is-reordering");
+          haptic("click");
+          showSnack("上下拖动调整顺序，松手保存");
+        }, 380);
+      };
+
+      const onPressMove = (clientX, clientY, ev) => {
+        if (!dragBtn) return;
+        if (!dragging) {
+          if (Math.abs(clientY - startY) > 10 || Math.abs(clientX - startX) > 10) {
+            clearPressTimer();
+            dragBtn = null;
+          }
+          return;
+        }
+        if (ev && ev.cancelable) ev.preventDefault();
+        const siblings = Array.from(sw.querySelectorAll(".rail-agent-btn[data-agent]"));
+        const idx = siblings.indexOf(dragBtn);
+        if (idx < 0) return;
+        if (idx > 0) {
+          const prev = siblings[idx - 1];
+          const pr = prev.getBoundingClientRect();
+          if (clientY < pr.top + pr.height * 0.55) {
+            sw.insertBefore(dragBtn, prev);
+            movedDuringDrag = true;
+            haptic("click");
+            return;
+          }
+        }
+        if (idx + 1 < siblings.length) {
+          const next = siblings[idx + 1];
+          const nr = next.getBoundingClientRect();
+          if (clientY > nr.top + nr.height * 0.45) {
+            sw.insertBefore(next, dragBtn);
+            movedDuringDrag = true;
+            haptic("click");
+          }
+        }
+      };
+
+      sw.addEventListener("touchstart", (e) => {
+        if (e.touches && e.touches.length === 1) {
+          onPressStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+        }
+      }, { passive: true });
+      sw.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches.length === 1) {
+          onPressMove(e.touches[0].clientX, e.touches[0].clientY, e);
+        }
+      }, { passive: false });
+      sw.addEventListener("touchend", finishDrag, { passive: true });
+      sw.addEventListener("touchcancel", finishDrag, { passive: true });
+
+      sw.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        onPressStart(e.clientX, e.clientY, e.target);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (dragBtn) onPressMove(e.clientX, e.clientY, e);
+      });
+      window.addEventListener("mouseup", () => {
+        if (dragBtn || dragging) finishDrag();
+      });
+    }
   }
 
   /* ==================== MULTI-LAYOUT QUOTA RENDERERS ==================== */
@@ -3942,9 +4068,8 @@
     return (cx && cx.ok === false) ? "--" : "0";
   }
 
-  function creditQuotaInfo(agentId, data) {
-    const q = (data && data[agentId]) || {};
-    if (typeof q.credits !== "number" || !Number.isFinite(q.credits)) return null;
+  function normalizeCreditQuotaObj(q) {
+    if (!q || typeof q.credits !== "number" || !Number.isFinite(q.credits)) return null;
     const total = (typeof q.credits_total === "number" && Number.isFinite(q.credits_total) && q.credits_total > 0)
       ? q.credits_total
       : null;
@@ -3985,15 +4110,35 @@
     };
   }
 
+  function creditQuotaInfo(agentId, data) {
+    return normalizeCreditQuotaObj((data && data[agentId]) || null);
+  }
+
   function workBuddyCreditInfo(data) {
     return creditQuotaInfo("workbuddy", data);
   }
 
   function getHeroCreditAgents(data) {
-    return getEnabledAgentObjects()
+    const builtIn = getEnabledAgentObjects()
       .filter((a) => a.id === "workbuddy" || a.id === "workbuddy-ai" || a.id === "dsh")
       .map((ag) => ({ ag, info: creditQuotaInfo(ag.id, data) }))
       .filter((x) => !!x.info);
+    const customList = Array.isArray(data && data.custom_quotas) ? data.custom_quotas : [];
+    const extras = customList
+      .map((item) => {
+        const info = normalizeCreditQuotaObj(item);
+        if (!info) return null;
+        const tpl = String(item.template || "custom").toLowerCase();
+        const ag = {
+          id: String(item.agent_id || state.agent || "codex"),
+          name: String(item.name || item.template || "自定义余额"),
+          icon: tpl === "deepseek" ? "deepseek" : "terminal",
+          isCustomQuota: true,
+        };
+        return { ag, info };
+      })
+      .filter(Boolean);
+    return builtIn.concat(extras);
   }
 
   function agentCreditLabel(ag, data) {

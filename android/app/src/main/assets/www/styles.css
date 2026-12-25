@@ -1306,6 +1306,20 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .dial-pod-5h { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-radius: 999px; background: var(--surface); font-size: 0.74rem; font-weight: 700; }
 .dial-pod-reset { font-size: 0.72rem; color: var(--ink-2); text-align: center; }
 .dial-cx-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+#agentSwitcher.is-reordering {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rail-agent-btn.is-dragging {
+  transform: scale(1.12);
+  z-index: 12;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  outline: 2px solid var(--accent, #2563eb);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
 .plan-tag.crit { background: rgba(220, 38, 38, 0.14); color: var(--crit, #dc2626); }
 .plan-tag.stale { background: rgba(148, 163, 184, 0.16); color: var(--ink-3); }
 .swiss-hairline-fill[data-role="workbuddy"],
