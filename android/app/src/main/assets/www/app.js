@@ -3942,21 +3942,40 @@
     return (cx && cx.ok === false) ? "--" : "0";
   }
 
-  function workBuddyCreditInfo(data) {
-    const wb = (data && data.workbuddy) || {};
-    if (typeof wb.credits !== "number" || !Number.isFinite(wb.credits)) return null;
+  function creditQuotaInfo(agentId, data) {
+    const q = (data && data[agentId]) || {};
+    if (typeof q.credits !== "number" || !Number.isFinite(q.credits)) return null;
+    const total = (typeof q.credits_total === "number" && Number.isFinite(q.credits_total) && q.credits_total > 0)
+      ? q.credits_total
+      : null;
+    const pct = (typeof q.remaining_pct === "number" && Number.isFinite(q.remaining_pct))
+      ? Math.max(0, Math.min(100, q.remaining_pct))
+      : (total ? Math.max(0, Math.min(100, Math.round((q.credits / total) * 1000) / 10)) : null);
     return {
-      text: wb.credits.toLocaleString("en-US", { maximumFractionDigits: 2 }),
-      plan: String(wb.plan || ""),
-      stale: !!wb.stale,
-      pct: typeof wb.remaining_pct === "number" ? wb.remaining_pct : null,
-      total: typeof wb.credits_total === "number" ? wb.credits_total : null,
+      credits: q.credits,
+      text: q.credits.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+      total,
+      totalText: total ? total.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "",
+      plan: String(q.plan || ""),
+      stale: !!q.stale,
+      pct,
     };
   }
 
+  function workBuddyCreditInfo(data) {
+    return creditQuotaInfo("workbuddy", data);
+  }
+
+  function getHeroCreditAgents(data) {
+    return getEnabledAgentObjects()
+      .filter((a) => a.id === "workbuddy" || a.id === "workbuddy-ai")
+      .map((ag) => ({ ag, info: creditQuotaInfo(ag.id, data) }))
+      .filter((x) => !!x.info);
+  }
+
   function agentCreditLabel(ag, data) {
-    if (!ag || ag.id !== "workbuddy") return "";
-    const c = workBuddyCreditInfo(data);
+    if (!ag || (ag.id !== "workbuddy" && ag.id !== "workbuddy-ai")) return "";
+    const c = creditQuotaInfo(ag.id, data);
     if (!c) return "";
     return `${c.text} ${t("quota.credits_unit")}${c.plan ? " · " + c.plan : ""}${c.stale ? " · " + t("quota.cached") : ""}`;
   }
@@ -3966,17 +3985,17 @@
   }
 
   function renderExtraAgentsHtml(data) {
-    const extras = getEnabledAgentObjects().filter((a) => a.id !== "codex" && a.id !== "antigravity");
+    const heroCreditIds = new Set(getHeroCreditAgents(data).map((x) => x.ag.id));
+    const extras = getEnabledAgentObjects().filter(
+      (a) => a.id !== "codex" && a.id !== "antigravity" && !heroCreditIds.has(a.id)
+    );
     if (!extras.length) return "";
     return `
       <div class="extra-agents-section">
         <span class="extra-agents-title">${escapeHtml(t("home.extra_agents_title"))}</span>
         <div class="extra-agents-grid">
           ${extras.map((ag) => {
-            const credit = workBuddyCreditInfo(data) && ag.id === "workbuddy" ? workBuddyCreditInfo(data) : null;
-            const stateHtml = credit
-              ? `<span class="extra-agent-credit mono${credit.stale ? " stale" : ""}">${escapeHtml(credit.text)} ${escapeHtml(t("quota.credits_unit"))}</span>${credit.plan ? " · " + escapeHtml(credit.plan) : ""}${credit.stale ? " · " + escapeHtml(t("quota.cached")) : ""}`
-              : (ag.installed ? t("quota.local_ready") : t("quota.tap_to_input"));
+            const stateHtml = ag.installed ? t("quota.local_ready") : t("quota.tap_to_input");
             return `
             <button class="extra-agent-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">
               <span class="extra-agent-left">
@@ -3994,15 +4013,29 @@
     `;
   }
 
+  function is5hQuotaWindow(w) {
+    if (!w) return false;
+    return w.id === "5h" || w.duration_mins === 300 || /5\s*小时|5h|5-hour/i.test(String(w.label || ""));
+  }
+
+  function isWeeklyQuotaWindow(w) {
+    if (!w) return false;
+    return w.id === "weekly" || w.duration_mins === 10080 || /周|week|7d/i.test(String(w.label || ""));
+  }
+
   function splitQuotaWindows(windows) {
     const list = Array.isArray(windows) ? windows.filter(Boolean) : [];
-    const is5h = (w) => w.id === "5h" || w.duration_mins === 300 || String(w.label || "").includes("5 小时");
-    const isWeekly = (w) => w.id === "weekly" || w.duration_mins === 10080 || String(w.label || "").includes("周");
-    const wWk = list.find(isWeekly) || list.find((w) => !is5h(w)) || list[0] || null;
-    const w5hRaw = list.find((w) => w !== wWk && is5h(w)) || null;
+    const wWk = list.find(isWeeklyQuotaWindow) || list.find((w) => !is5hQuotaWindow(w)) || list[0] || null;
+    const w5hRaw = list.find((w) => w !== wWk && is5hQuotaWindow(w)) || null;
     const w5h = (w5hRaw && !w5hRaw.disabled && typeof w5hRaw.remaining_pct === "number") ? w5hRaw : null;
     const ordered = [wWk, w5h].filter(Boolean);
     return { weekly: wWk, h5: w5h, ordered };
+  }
+
+  function isCodexRateLimited(cx, cxParts) {
+    if (!cx) return false;
+    if (cx.ordinary_usage_allowed === false || cx.rate_limit_reached_type) return true;
+    return (cxParts.ordered || []).some((w) => typeof w.remaining_pct === "number" && w.remaining_pct <= 0);
   }
 
   function formatAgQuotaEmptyInfo(agObj) {
@@ -4142,7 +4175,33 @@
       </section>
     ` : "";
 
-    return `<div class="swiss-ledger">${cxBlock}${agBlock}</div>${renderExtraAgentsHtml(data)}`;
+    const creditBlocks = getHeroCreditAgents(data).map(({ ag, info }) => {
+      const pct = info.pct;
+      const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      const subTxt = info.stale ? `${t("quota.cached")} · ${balLine}` : balLine;
+      return `
+        <section class="swiss-block">
+          <div class="swiss-head">
+            <div class="swiss-brand">
+              ${iconHtml(ag.icon, ag.name)}
+              <h2>${escapeHtml(ag.name)}</h2>
+              ${info.plan ? `<span class="swiss-meta-tag">${escapeHtml(info.plan)}</span>` : ""}
+            </div>
+            <button class="swiss-action-link" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
+          </div>
+          <div class="swiss-row">
+            <div class="swiss-row-top">
+              <div><span class="swiss-row-label">${escapeHtml(t("quota.credits_unit"))}</span><span class="swiss-row-sub">${escapeHtml(subTxt)}</span></div>
+              <span class="swiss-row-num lg mono">${pct === null ? escapeHtml(info.text) : formatPctNum(pct) + "<small>%</small>"}</span>
+            </div>
+            <div class="swiss-hairline-track"><div class="swiss-hairline-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div></div>
+          </div>
+        </section>
+      `;
+    }).join("");
+
+    return `<div class="swiss-ledger">${cxBlock}${agBlock}${creditBlocks}</div>${renderExtraAgentsHtml(data)}`;
   }
 
   function dialSvg(pct, role, subLabel, sm) {
@@ -4171,36 +4230,71 @@
     const cxWin = cxParts.weekly;
     const cx5h = cxParts.h5;
     const cxPct = cxWin ? cxWin.remaining_pct : null;
-    const cxSubLabel = (cxWin && String(cxWin.label || "").includes("5 小时")) ? t("quota.5h_left") : t("quota.weekly_left");
+    const cxSubLabel = is5hQuotaWindow(cxWin) ? t("quota.5h_left") : t("quota.weekly_left");
     const cxCd = cxWin ? formatCountdown(cxWin.reset_epoch) : "";
     const cxReset = cxWin ? (cxWin.reset_label === "已满额" ? t("quota.full_ready") : `${cxWin.reset_label}${cxCd ? " · " + cxCd : ""}`) : "--";
-    const cx5hHtml = cx5h ? (() => {
-      const h5Cd = formatCountdown(cx5h.reset_epoch);
-      const h5Sub = cx5h.reset_label === "已满额" ? t("quota.full_ready") : (h5Cd || cx5h.reset_label);
-      return `
-        <div class="dial-hero-5h">
-          <span class="dial-hero-5h-label">${escapeHtml(t("quota.5h_label"))}</span>
-          <span class="dial-hero-5h-val mono" data-level="${levelForPct(cx5h.remaining_pct)}">${formatPctNum(cx5h.remaining_pct)}%</span>
-          <span class="dial-hero-5h-reset">${escapeHtml(h5Sub)}</span>
-        </div>
-      `;
-    })() : "";
+    const cxLimited = isCodexRateLimited(cx, cxParts);
+    const cxLimitTag = cxLimited ? `<span class="plan-tag crit">已达上限</span>` : "";
     const groups = (data.antigravity && data.antigravity.groups) || [];
 
-    const cxCard = showCx ? `
+    const cxCard = showCx ? (cxWin && cx5h ? (() => {
+      const h5Cd = formatCountdown(cx5h.reset_epoch);
+      const h5Rst = cx5h.reset_label === "已满额" ? t("quota.full_ready") : t("quota.reset_prefix", { val: `${cx5h.reset_label}${h5Cd ? " · " + h5Cd : ""}` });
+      const wkRst = cxWin.reset_label === "已满额" ? t("quota.full_ready") : t("quota.reset_prefix", { val: `${cxWin.reset_label}${cxCd ? " · " + cxCd : ""}` });
+      return `
+        <article class="dial-ag-card dial-cx-dual">
+          <div class="dial-ag-head">
+            <div class="dial-brand"><img class="invert-on-dark" src="assets/icons/openai.svg" alt="Codex"><h2>Codex</h2><span class="plan-tag">${escapeHtml(String(cx.plan_type || "PRO").toUpperCase())}</span>${cxLimitTag}</div>
+            <button class="dial-talk-circle" type="button" data-talk-agent="codex">${chatIconSvg()}<span>${escapeHtml(t("home.input_btn"))}</span></button>
+          </div>
+          <div class="dial-pair-grid">
+            <div class="dial-pod">
+              <div class="dial-pod-head"><span>${escapeHtml(cx5h.label || t("quota.5h_label"))}</span></div>
+              ${dialSvg(cx5h.remaining_pct, "codex", t("quota.5h_left"), true)}
+              <span class="dial-pod-reset">${escapeHtml(h5Rst)}</span>
+            </div>
+            <div class="dial-pod">
+              <div class="dial-pod-head"><span>${escapeHtml(cxWin.label || "周额度")}</span></div>
+              ${dialSvg(cxPct, "codex", t("quota.weekly_left"), true)}
+              <span class="dial-pod-reset">${escapeHtml(wkRst)}</span>
+            </div>
+          </div>
+          <div class="dial-cx-foot">
+            <span class="dial-credit-pill mono">Credits ${escapeHtml(formatCredits(cx))}</span>
+          </div>
+        </article>
+      `;
+    })() : `
       <article class="dial-hero-card">
         ${dialSvg(cxPct, "codex", cxSubLabel, false)}
         <div class="dial-hero-info">
-          <div class="dial-brand"><img class="invert-on-dark" src="assets/icons/openai.svg" alt="Codex"><h2>Codex</h2><span class="plan-tag">${escapeHtml(String(cx.plan_type || "PRO").toUpperCase())}</span></div>
+          <div class="dial-brand"><img class="invert-on-dark" src="assets/icons/openai.svg" alt="Codex"><h2>Codex</h2><span class="plan-tag">${escapeHtml(String(cx.plan_type || "PRO").toUpperCase())}</span>${cxLimitTag}</div>
           <span class="dial-meta-line">${escapeHtml(t("quota.reset_prefix", { val: cxReset }))}</span>
-          ${cx5hHtml}
           <div class="dial-pill-row">
             <span class="dial-credit-pill mono">Credits ${escapeHtml(formatCredits(cx))}</span>
             <button class="dial-talk-circle" type="button" data-talk-agent="codex">${chatIconSvg()}<span>${escapeHtml(t("home.input_btn"))}</span></button>
           </div>
         </div>
       </article>
-    ` : "";
+    `) : "";
+
+    const creditCards = getHeroCreditAgents(data).map(({ ag, info }) => {
+      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      const staleTag = info.stale ? `<span class="plan-tag stale">${escapeHtml(t("quota.cached"))}</span>` : "";
+      return `
+        <article class="dial-hero-card">
+          ${dialSvg(info.pct, "workbuddy", t("quota.credits_unit"), false)}
+          <div class="dial-hero-info">
+            <div class="dial-brand">${iconHtml(ag.icon, ag.name)}<h2>${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}${staleTag}</div>
+            <span class="dial-meta-line mono">${escapeHtml(balLine)}</span>
+            <div class="dial-pill-row">
+              <span class="dial-credit-pill mono">${escapeHtml(info.text)} ${escapeHtml(t("quota.credits_unit"))}</span>
+              <button class="dial-talk-circle" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("home.input_btn"))}</span></button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
 
     const agCard = showAg ? `
       <article class="dial-ag-card">
@@ -4228,7 +4322,7 @@
       </article>
     ` : "";
 
-    return `${cxCard}${agCard}${renderExtraAgentsHtml(data)}`;
+    return `${cxCard}${agCard}${creditCards}${renderExtraAgentsHtml(data)}`;
   }
 
   function buildLinearGaugeRow(win, role, compact) {
@@ -4295,7 +4389,35 @@
       </article>
     ` : "";
 
-    return `${cxHtml}${agHtml}${renderExtraAgentsHtml(data)}`;
+    const creditModules = getHeroCreditAgents(data).map(({ ag, info }) => {
+      const pct = info.pct;
+      const pctW = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      return `
+        <article class="agent-module">
+          <div class="module-head">
+            <div class="agent-identity">
+              <div class="brand-icon-wrap">${iconHtml(ag.icon, ag.name)}</div>
+              <div class="agent-titles"><div class="agent-name-row"><h2 class="agent-name">${escapeHtml(ag.name)}</h2>${info.plan ? `<span class="plan-tag">${escapeHtml(info.plan)}</span>` : ""}</div><span class="agent-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${balLine}` : balLine)}</span></div>
+            </div>
+            <button class="quick-talk-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
+          </div>
+          <div class="gauge-section">
+            <div class="gauge-stack">
+              <div class="gauge-row">
+                <div class="gauge-meta">
+                  <div class="gauge-label-col"><span class="gauge-label">${escapeHtml(t("quota.credits_unit"))}</span><span class="gauge-reset">${escapeHtml(balLine)}</span></div>
+                  <span class="gauge-value mono">${pct === null ? escapeHtml(info.text) : formatPctNum(pct) + '<span class="pct-unit">%</span>'}</span>
+                </div>
+                <div class="gauge-track"><div class="gauge-fill" data-role="workbuddy" data-level="${levelForPct(pct)}" style="width:${pctW}%"></div><div class="gauge-ticks" aria-hidden="true"><span></span><span></span><span></span></div></div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    return `${cxHtml}${agHtml}${creditModules}${renderExtraAgentsHtml(data)}`;
   }
 
   function pixelCoreHtml(tone) {
@@ -4444,31 +4566,69 @@
       </article>
     ` : "";
 
-    const extras = getEnabledAgentObjects().filter((a) => a.id !== "codex" && a.id !== "antigravity");
+    const heroCreditList = getHeroCreditAgents(data);
+    const heroCreditIds = new Set(heroCreditList.map((x) => x.ag.id));
+    const creditApBlocks = heroCreditList.map(({ ag, info }) => {
+      const cPct = info.pct;
+      const cLvl = levelForPct(cPct);
+      const cTone = cLvl === "crit" ? "red" : cLvl === "warn" ? "orange" : "cyan";
+      const balLine = info.totalText ? `${info.text} / ${info.totalText} ${t("quota.credits_unit")}` : `${info.text} ${t("quota.credits_unit")}`;
+      return `
+        <article class="ap-module">
+          <div class="ap-module-head">
+            <div class="ap-identity">
+              <span class="ap-agent-badge" data-tone="${cTone}">${iconHtml(ag.icon, ag.name)}</span>
+              <div class="ap-titles">
+                <div class="ap-name-row">
+                  <h2 class="ap-name">${escapeHtml(ag.name.toUpperCase())}</h2>
+                  ${info.plan ? `<span class="ap-meta-tag" data-tone="cyan">${escapeHtml(info.plan)}</span>` : ""}
+                </div>
+                <span class="ap-sub">${escapeHtml(info.stale ? `${t("quota.cached")} · ${balLine}` : balLine)}</span>
+              </div>
+            </div>
+            <button class="ap-pixel-btn" type="button" data-talk-agent="${escapeHtml(ag.id)}">${chatIconSvg()}<span>${escapeHtml(t("common.input_short"))}</span></button>
+          </div>
+          <div class="ap-module-body">
+            <div class="ap-primary-quota">
+              <div class="ap-primary-top">
+                <span class="ap-big-pct" data-level="${cLvl}">${cPct === null ? escapeHtml(info.text) : formatPctNum(cPct) + "%"}</span>
+                <span class="ap-primary-unit">${escapeHtml(t("quota.credits_unit"))} ${escapeHtml(t("quota.ap_left"))}</span>
+              </div>
+              <div class="ap-bar-track primary"><div class="ap-bar-fill" data-level="${cLvl}" style="width:${cPct === null ? 0 : Math.max(0, Math.min(100, cPct))}%"></div></div>
+            </div>
+            <div class="ap-detail-line">
+              <span class="ap-detail-k" data-tone="cyan">CREDITS</span>
+              <span class="ap-detail-v">${escapeHtml(balLine)}</span>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    const extras = getEnabledAgentObjects().filter(
+      (a) => a.id !== "codex" && a.id !== "antigravity" && !heroCreditIds.has(a.id)
+    );
     const extrasHtml = extras.length ? `
       <div class="ap-extras-block">
         <div class="ap-extras-head">${escapeHtml(t("quota.extra_shortcut", { n: extras.length }))}</div>
         <div class="ap-extras-list">
-          ${extras.map((ag) => {
-            const credit = ag.id === "workbuddy" ? workBuddyCreditInfo(data) : null;
-            return `
+          ${extras.map((ag) => `
             <button class="ap-task-row" type="button" data-talk-agent="${escapeHtml(ag.id)}">
               <span class="ap-task-left">
                 ${iconHtml(ag.icon, ag.name)}
                 <span class="ap-task-name">${escapeHtml(ag.name)}</span>
               </span>
               <span class="ap-task-meta">
-                <span class="ap-meta-tag" data-tone="${credit ? "cyan" : (ag.installed ? "green" : "muted")}">${credit ? escapeHtml(credit.text + " 积分" + (credit.stale ? " 缓存" : "")) : (ag.installed ? "READY" : "INPUT")}</span>
+                <span class="ap-meta-tag" data-tone="${ag.installed ? "green" : "muted"}">${ag.installed ? "READY" : "INPUT"}</span>
                 <i class="ap-status-sq ${ag.installed ? "ok" : "dim"}" aria-hidden="true"></i>
               </span>
             </button>
-          `;
-          }).join("")}
+          `).join("")}
         </div>
       </div>
     ` : "";
 
-    return `<div class="ap-terminal">${cxBlock}${agBlock}${extrasHtml}</div>`;
+    return `<div class="ap-terminal">${cxBlock}${agBlock}${creditApBlocks}${extrasHtml}</div>`;
   }
 
   function renderQuotas(data) {

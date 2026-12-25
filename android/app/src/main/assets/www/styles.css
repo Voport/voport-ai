@@ -1268,6 +1268,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .dial-arc { fill: none; stroke: var(--accent-codex); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 450ms cubic-bezier(0.16, 1, 0.3, 1); }
 .dial-arc[data-role="gemini"] { stroke: var(--accent-gemini); }
 .dial-arc[data-role="claude"] { stroke: var(--accent-claude); }
+.dial-arc[data-role="workbuddy"] { stroke: var(--accent-gemini); }
 .dial-arc[data-level="warn"] { stroke: var(--warn); }
 .dial-arc[data-level="crit"] { stroke: var(--crit); }
 
@@ -1304,6 +1305,11 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .dial-pod-head img { width: 16px; height: 16px; }
 .dial-pod-5h { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border-radius: 999px; background: var(--surface); font-size: 0.74rem; font-weight: 700; }
 .dial-pod-reset { font-size: 0.72rem; color: var(--ink-2); text-align: center; }
+.dial-cx-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.plan-tag.crit { background: rgba(220, 38, 38, 0.14); color: var(--crit, #dc2626); }
+.plan-tag.stale { background: rgba(148, 163, 184, 0.16); color: var(--ink-3); }
+.swiss-hairline-fill[data-role="workbuddy"],
+.gauge-fill[data-role="workbuddy"] { background: var(--accent-gemini); }
 .dial-roster-band { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 8px; border-top: 1px solid var(--line); }
 .dial-roster-band span { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); font-size: 0.73rem; font-weight: 600; color: var(--ink-2); }
 

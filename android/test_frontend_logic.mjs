@@ -276,3 +276,15 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   assert.match(out, /md-diff-add[\s\S]*\+new line/);
   assert.match(out, /md-diff-del[\s\S]*-old line/);
 });
+
+test("Codex dual-window (5h+7d) renders symmetric dials & WorkBuddy/WorkBuddy AI promote to Hero Cards", () => {
+  assert.match(appJs, /function creditQuotaInfo\(/, "Unified creditQuotaInfo must support workbuddy and workbuddy-ai");
+  assert.match(appJs, /function getHeroCreditAgents\(/, "Hero credit agents helper must exist");
+  assert.match(appJs, /dial-cx-dual/, "Taste layout must render dual-ring Codex card when both 5h and weekly exist");
+  assert.match(appJs, /isCodexRateLimited\(/, "Codex card must detect rate-limit reached state");
+  assert.match(appJs, /!heroCreditIds\.has\(a\.id\)/, "Extra small-box grid must exclude agents already rendered as Hero Cards");
+  assert.match(appJs, /creditCards/, "Taste layout must render WorkBuddy/WorkBuddy AI Hero Cards");
+  assert.match(appJs, /creditBlocks/, "Swiss layout must render WorkBuddy/WorkBuddy AI Hero Cards");
+  assert.match(appJs, /creditModules/, "Classic layout must render WorkBuddy/WorkBuddy AI Hero Cards");
+  assert.match(appJs, /creditApBlocks/, "AgentPager layout must render WorkBuddy/WorkBuddy AI Hero Cards");
+});

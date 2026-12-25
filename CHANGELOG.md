@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Codex 5-hour / dual-window quota layout**: Upgraded `splitQuotaWindows()` and all 4 Home skins (`Taste`, `AgentPager`, `Swiss`, `Classic`) so Codex Free/Basic 5h-only accounts show accurate `5h` labels/countdowns and Codex Plus/Team/Pro dual-window (`5h + 7d`) accounts render symmetric dual dials in the default Rings skin (plus rate-limit warning pill when exhausted).
+- **Full-size Hero Quota Cards for WorkBuddy & WorkBuddy AI**: Promoted both `workbuddy` (China) and `workbuddy-ai` (International) to full-size Hero Quota Cards matching Codex & Antigravity across all 4 skins in light/dark modes; non-quota agents stay in the compact small-box grid below.
 - **Rich GFM Markdown rendering in Full Reply Reader**: Added horizontally scrollable GFM tables with column alignment, code block header bars with language labels + one-tap Copy + diff `+`/`-` line highlighting, `h1`–`h6` headings, `<hr>` dividers, distinct ordered (`<ol>`) / unordered (`<ul>`) / nested / task-checkbox (`- [x]`) lists, merged multi-line blockquotes with GitHub-style `[!NOTE]`/`[!TIP]`/`[!IMPORTANT]`/`[!WARNING]`/`[!CAUTION]` callouts, strikethrough (`~~`), italics (`*`), and angle-bracket local path links (`[title](</path/to/file>)`) styled consistently across all 4 skins in light and dark modes.
 
 ### Fixed
