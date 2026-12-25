@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=253">
+  <link rel="stylesheet" href="styles.css?v=254">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -453,19 +453,11 @@
 
         <!-- Category 2: Appearance, Theme, Skin & Launcher Icon -->
         <div class="settings-group" data-settings-panel="appearance" hidden>
+        <!-- Theme Mode + Layout & Skins (Unified Card) -->
         <article class="settings-card">
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.language_label">界面语言</span>
-            <span class="settings-sub" data-i18n="set.language_sub">首次安装自动匹配系统语言，暂不支持的语种默认使用 English</span>
-            <div class="lang-chip-grid" role="radiogroup" aria-label="Language">
-              <button type="button" class="lang-chip active" data-lang-choice="auto" data-i18n="lang.follow_system">跟随系统</button>
-              <button type="button" class="lang-chip" data-lang-choice="en">English</button>
-              <button type="button" class="lang-chip" data-lang-choice="zh-CN">简体中文</button>
-              <button type="button" class="lang-chip" data-lang-choice="zh-TW">繁體中文</button>
-              <button type="button" class="lang-chip" data-lang-choice="ja">日本語</button>
-              <button type="button" class="lang-chip" data-lang-choice="ko">한국어</button>
-              <button type="button" class="lang-chip" data-lang-choice="es">Español</button>
-            </div>
+          <div class="settings-card-head">
+            <h2 class="settings-heading" data-i18n="set.skins_title">布局与皮肤方案</h2>
+            <span id="skinCardSub" class="settings-sub" data-i18n="set.skins_sub">为当前电脑专属绑定界面风格，切换电脑时自动变装</span>
           </div>
           <div class="settings-row-group">
             <span id="themeFieldLabel" class="field-label" data-i18n="set.theme_label">明暗模式</span>
@@ -474,25 +466,6 @@
               <button type="button" data-theme-choice="light" data-i18n="set.theme_light">浅色</button>
               <button type="button" data-theme-choice="dark" data-i18n="set.theme_dark">深色</button>
             </div>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.desk_limit_label">沉浸看板显示条数</span>
-            <span class="settings-sub" data-i18n="set.desk_limit_sub">默认按当前屏幕分辨率自动算满且不出滚动条，也可固定条数或显示全部</span>
-            <div class="seg-5" role="group" aria-label="沉浸看板显示条数">
-              <button type="button" data-desk-limit="auto" class="active" data-i18n="set.desk_auto">自动满屏</button>
-              <button type="button" data-desk-limit="3">3</button>
-              <button type="button" data-desk-limit="5">5</button>
-              <button type="button" data-desk-limit="8">8</button>
-              <button type="button" data-desk-limit="all" data-i18n="act.all">全部</button>
-            </div>
-          </div>
-        </article>
-
-        <!-- Layout & Skins (Per-Device) -->
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.skins_title">布局与皮肤方案</h2>
-            <span id="skinCardSub" class="settings-sub" data-i18n="set.skins_sub">为当前电脑专属绑定界面风格，切换电脑时自动变装</span>
           </div>
           <div class="skin-grid" role="radiogroup" aria-label="布局与皮肤方案">
             <button type="button" class="skin-card" data-skin-choice="taste">
@@ -571,6 +544,45 @@
           </div>
         </article>
 
+        <!-- Display, Typography & Language -->
+        <article class="settings-card">
+          <div class="settings-row-group">
+            <span class="field-label" data-i18n="set.language_label">界面语言</span>
+            <span class="settings-sub" data-i18n="set.language_sub">首次安装自动匹配系统语言，暂不支持的语种默认使用 English</span>
+            <div class="lang-chip-grid" role="radiogroup" aria-label="Language">
+              <button type="button" class="lang-chip active" data-lang-choice="auto" data-i18n="lang.follow_system">跟随系统</button>
+              <button type="button" class="lang-chip" data-lang-choice="en">English</button>
+              <button type="button" class="lang-chip" data-lang-choice="zh-CN">简体中文</button>
+              <button type="button" class="lang-chip" data-lang-choice="zh-TW">繁體中文</button>
+              <button type="button" class="lang-chip" data-lang-choice="ja">日本語</button>
+              <button type="button" class="lang-chip" data-lang-choice="ko">한국어</button>
+              <button type="button" class="lang-chip" data-lang-choice="es">Español</button>
+            </div>
+          </div>
+          <div class="settings-row-group">
+            <span class="field-label" data-i18n="set.read_scale_label">阅读字号</span>
+            <span class="settings-sub" data-i18n="set.read_scale_sub">仅缩放「展开全文」、消息预览与草稿文字，不挤压导航栏与额度卡片</span>
+            <div class="seg-4" role="group" aria-label="阅读字号">
+              <button type="button" data-read-scale="0.92" data-i18n="set.scale_sm">紧凑</button>
+              <button type="button" data-read-scale="1" class="active" data-i18n="set.scale_md">标准</button>
+              <button type="button" data-read-scale="1.15" data-i18n="set.scale_lg">舒适大字</button>
+              <button type="button" data-read-scale="1.3" data-i18n="set.scale_xl">特大</button>
+            </div>
+            <div class="read-scale-preview" data-i18n="set.read_scale_preview">预览：展开全文的 AI 回复正文与代码将按此字号显示。</div>
+          </div>
+          <div class="settings-row-group">
+            <span class="field-label" data-i18n="set.desk_limit_label">沉浸看板显示条数</span>
+            <span class="settings-sub" data-i18n="set.desk_limit_sub">默认按当前屏幕分辨率自动算满且不出滚动条，也可固定条数或显示全部</span>
+            <div class="seg-5" role="group" aria-label="沉浸看板显示条数">
+              <button type="button" data-desk-limit="auto" class="active" data-i18n="set.desk_auto">自动满屏</button>
+              <button type="button" data-desk-limit="3">3</button>
+              <button type="button" data-desk-limit="5">5</button>
+              <button type="button" data-desk-limit="8">8</button>
+              <button type="button" data-desk-limit="all" data-i18n="act.all">全部</button>
+            </div>
+          </div>
+        </article>
+
         <!-- Dynamic App Launcher Icon Picker -->
         <article class="settings-card">
           <div class="settings-card-head">
@@ -607,8 +619,7 @@
         <div class="settings-group" data-settings-panel="input" hidden>
         <article class="settings-card">
           <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.voice_pref_title">语音与输入偏好</h2>
-            <span class="settings-sub" data-i18n="set.voice_pref_sub">按住麦克风说话：左滑取消 · 上滑锁定免提录音</span>
+            <h2 class="settings-heading">对话与输入</h2>
           </div>
           <div class="settings-row-group">
             <span class="field-label">会话输入模式</span>
@@ -621,7 +632,7 @@
           <div class="settings-switch-row">
             <div class="switch-text">
               <span class="field-label" data-i18n="set.auto_send">语音识别后自动发送</span>
-              <span class="settings-sub" data-i18n="settings.auto_send_sub">关闭时语音只回填到手机输入框供编辑，确认后点飞机键发送</span>
+              <span class="settings-sub" data-i18n="settings.auto_send_sub">关闭时语音只回填到手机输入框供编辑，确认后点发送键发出</span>
             </div>
             <button id="autoSendToggle" class="switch-track" type="button" role="switch" aria-checked="false" aria-label="语音识别后自动发送"></button>
           </div>
@@ -640,6 +651,22 @@
             <button id="groupSessionsByProjectToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="按项目分组展示活跃会话"></button>
           </div>
           <div class="settings-row-group">
+            <span class="field-label" data-i18n="set.reply_turns_label">完整回复默认加载轮数</span>
+            <span class="settings-sub" data-i18n="settings.reply_turns_sub">查看会话完整回复时默认拉取的对话轮数（划到顶部自动继续加载 +3 轮）</span>
+            <div class="seg-4" role="group" aria-label="完整回复默认加载轮数">
+              <button type="button" data-reply-turns="3" class="active" data-i18n="time.turns_3">3 轮</button>
+              <button type="button" data-reply-turns="5" data-i18n="time.turns_5">5 轮</button>
+              <button type="button" data-reply-turns="8" data-i18n="time.turns_8">8 轮</button>
+              <button type="button" data-reply-turns="12" data-i18n="time.turns_12">12 轮</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="settings-card">
+          <div class="settings-card-head">
+            <h2 class="settings-heading" data-i18n="set.haptic_title">设备行为与触感反馈</h2>
+          </div>
+          <div class="settings-row-group">
             <span class="field-label" data-i18n="set.screen_timeout_label">使用期间息屏策略</span>
             <span class="settings-sub" data-i18n="settings.keep_awake_sub">控制在前台使用 VoPort AI 时的屏幕息屏方式（全屏沉浸看板始终保持常亮）</span>
             <div class="seg-3" role="group" aria-label="使用期间息屏策略">
@@ -655,36 +682,6 @@
               <button type="button" data-screen-timeout-min="15" data-i18n="time.min_15">15 分钟</button>
               <button type="button" data-screen-timeout-min="30" data-i18n="time.min_30">30 分钟</button>
             </div>
-          </div>
-          <div class="settings-row-group">
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.read_scale_label">阅读字号</span>
-            <span class="settings-sub" data-i18n="set.read_scale_sub">仅缩放「展开全文」、消息预览与草稿文字，不挤压导航栏与额度卡片</span>
-            <div class="seg-4" role="group" aria-label="阅读字号">
-              <button type="button" data-read-scale="0.92" data-i18n="set.scale_sm">紧凑</button>
-              <button type="button" data-read-scale="1" class="active" data-i18n="set.scale_md">标准</button>
-              <button type="button" data-read-scale="1.15" data-i18n="set.scale_lg">舒适大字</button>
-              <button type="button" data-read-scale="1.3" data-i18n="set.scale_xl">特大</button>
-            </div>
-            <div class="read-scale-preview" data-i18n="set.read_scale_preview">预览：展开全文的 AI 回复正文与代码将按此字号显示。</div>
-          </div>
-
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.reply_turns_label">完整回复默认加载轮数</span>
-            <span class="settings-sub" data-i18n="settings.reply_turns_sub">查看会话完整回复时默认拉取的对话轮数（划到顶部自动继续加载 +3 轮）</span>
-            <div class="seg-4" role="group" aria-label="完整回复默认加载轮数">
-              <button type="button" data-reply-turns="3" class="active" data-i18n="time.turns_3">3 轮</button>
-              <button type="button" data-reply-turns="5" data-i18n="time.turns_5">5 轮</button>
-              <button type="button" data-reply-turns="8" data-i18n="time.turns_8">8 轮</button>
-              <button type="button" data-reply-turns="12" data-i18n="time.turns_12">12 轮</button>
-            </div>
-          </div>
-        </article>
-
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.haptic_title">交互与触感反馈</h2>
-            <span class="settings-sub" data-i18n="settings.haptics_sub">控制点击按钮、开关与提醒时的震动反馈</span>
           </div>
           <div class="settings-switch-row">
             <div class="switch-text">
@@ -804,7 +801,7 @@
           </div>
         </article>
         </div>
-        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 253)</span></div>
+        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 254)</span></div>
       </section>
     </main>
 
