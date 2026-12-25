@@ -1090,6 +1090,12 @@
     if (!totalCount) {
       bar.hidden = true;
       bar.innerHTML = "";
+      const immBar0 = $("immersiveSelectedBar");
+      if (immBar0) {
+        immBar0.hidden = true;
+        immBar0.innerHTML = "";
+      }
+      if (typeof syncImmersiveComposerUi === "function") syncImmersiveComposerUi();
       return;
     }
     bar.hidden = false;
@@ -1224,23 +1230,8 @@
     });
   }
 
-  async function uploadFileWithProgressAndDedup(file) {
-    const fname = (file && file.name) ? file.name : `photo_${Date.now()}.jpg`;
-    const isImg = /^image\//i.test(file.type || "") || /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(fname);
-    const thumb = isImg && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
-    const att = {
-      id: "web_att_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8),
-      name: fname,
-      path: "",
-      thumb,
-      uploading: true,
-      progress: 4,
-      error: "",
-      dedup: false,
-    };
-    state.selectedAttachments.push(att);
-    renderSelectedSkillsBar();
-
+  async function uploadSingleAttachmentItem(file, att) {
+    const fname = att.name;
     try {
       const sha256 = await computeFileSha256Hex(file);
       if (sha256) {
@@ -1308,6 +1299,36 @@
       renderSelectedSkillsBar();
       showSnack(`上传失败：${att.error}`);
     }
+  }
+
+  async function uploadFilesWithProgressAndDedup(files) {
+    const queue = [];
+    for (const file of files) {
+      const fname = (file && file.name) ? file.name : `photo_${Date.now()}.jpg`;
+      const isImg = /^image\//i.test(file.type || "") || /\.(png|jpe?g|webp|gif|heic|bmp)$/i.test(fname);
+      const thumb = isImg && typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : "";
+      const att = {
+        id: "web_att_" + Date.now() + "_" + Math.random().toString(16).slice(2, 8),
+        name: fname,
+        path: "",
+        thumb,
+        uploading: true,
+        progress: 0,
+        error: "",
+        dedup: false,
+      };
+      state.selectedAttachments.push(att);
+      queue.push({ file, att });
+    }
+    // Show ALL selected thumbnails immediately before uploading one by one
+    renderSelectedSkillsBar();
+    for (const item of queue) {
+      await uploadSingleAttachmentItem(item.file, item.att);
+    }
+  }
+
+  async function uploadFileWithProgressAndDedup(file) {
+    return uploadFilesWithProgressAndDedup([file]);
   }
 
   async function fetchSkillsForActiveAgent(force) {
@@ -2331,8 +2352,12 @@
     const micBtn = $("immersiveMicBtn");
     const plusBtn = $("immersivePlusBtn");
     if (ta) {
-      ta.style.height = "auto";
-      ta.style.height = Math.max(34, Math.min(120, ta.scrollHeight)) + "px";
+      if (!ta.value) {
+        ta.style.height = "36px";
+      } else {
+        ta.style.height = "auto";
+        ta.style.height = Math.max(36, Math.min(120, ta.scrollHeight)) + "px";
+      }
     }
     const txt = (ta ? ta.value : ($("manualText") ? $("manualText").value : "")).trim();
     const hasPayload = Boolean(
@@ -2383,7 +2408,7 @@
     if ($("readerModelBtn")) $("readerModelBtn").hidden = !isImmersive;
     if ($("immersiveComposerWrap")) $("immersiveComposerWrap").hidden = !isImmersive;
     if (isImmersive && $("immersiveDraftInput")) {
-      $("immersiveDraftInput").placeholder = `发消息给 ${title || "当前会话"}…`;
+      $("immersiveDraftInput").placeholder = "发消息…";
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
       syncImmersiveComposerUi();
       setTimeout(syncImmersiveViewport, 30);
@@ -8846,9 +8871,7 @@
           showSnack("当前电脑未连接，无法上传附件");
           return;
         }
-        for (const file of files) {
-          await uploadFileWithProgressAndDedup(file);
-        }
+        await uploadFilesWithProgressAndDedup(files);
         try { input.value = ""; } catch (_) {}
       });
     }
