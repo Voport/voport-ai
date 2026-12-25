@@ -1,14 +1,32 @@
 """Inject transcribed voice text directly into the active Codex or Antigravity chat input box on macOS."""
 from dataclasses import dataclass
-import json, os, subprocess, threading
+import json, os, subprocess, sys, threading
 from pathlib import Path
 from wire import AGENT_ANTIGRAVITY, AGENT_CODEX
 
 _BUILD_LOCK = threading.Lock()
 
 HOST_DIR = Path(__file__).resolve().parent
-SWIFT_SRC = HOST_DIR / 'macos_injector.swift'
-HELPER_BIN = HOST_DIR / 'bin' / 'voport-injector'
+
+
+def _resolve_bundled_host_path(*rel_parts: str) -> Path:
+    """Resolve bundled helper/source across PyInstaller frozen bundles (`sys._MEIPASS`) and source checkouts."""
+    meipass = getattr(sys, '_MEIPASS', None)
+    candidates: list[Path] = []
+    if meipass:
+        mp = Path(meipass)
+        candidates.append(mp.joinpath('host', *rel_parts))
+        candidates.append(mp.joinpath(*rel_parts))
+    candidates.append(HOST_DIR.joinpath(*rel_parts))
+    candidates.append(HOST_DIR.joinpath('host', *rel_parts))
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+    return candidates[0]
+
+
+SWIFT_SRC = _resolve_bundled_host_path('macos_injector.swift')
+HELPER_BIN = _resolve_bundled_host_path('bin', 'voport-injector')
 
 AGENT_TARGETS = {
     AGENT_CODEX: (

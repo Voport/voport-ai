@@ -369,7 +369,7 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
         "icon": "deepseek",
         "bundle_id": _env_first("VOPORT_TERMINAL_BUNDLE_ID", "PASSPORT_TERMINAL_BUNDLE_ID", default="com.apple.Terminal"),
         "cli": "dsh",
-        "app_paths": [],
+        "app_paths": ["/Applications/DeepSeek Harness.app"],
         "has_quota": False,
         "default_enabled": False,
     },
@@ -961,6 +961,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     auth_required = bool(info.get("auth_required"))
     token_esc = html.escape(str(info.get("token") or ""))
 
+    selected_host = str(info.get("selected_host") or (hosts[0] if hosts else ""))
     host_chips = []
     for h in hosts:
         h_esc = html.escape(h)
@@ -970,7 +971,13 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
             tag = '<span class="tag tag-lan">局域网</span>'
         else:
             tag = '<span class="tag">网络</span>'
-        host_chips.append(f'<div class="host-row"><code>{h_esc}:{port_int}</code>{tag}</div>')
+        is_sel = (h == selected_host)
+        sel_style = ' style="cursor:pointer;border-color:#0284c7;background:rgba(2,132,199,0.08);"' if is_sel else ' style="cursor:pointer;"'
+        sel_badge = '<span class="tag" style="background:#0284c7;color:#fff;margin-left:4px;">当前网页码</span>' if is_sel else ''
+        host_chips.append(
+            f'<div class="host-row" data-select-host="{h_esc}" role="button" tabindex="0" title="点击切换网页直连码使用的地址"{sel_style}>'
+            f'<code>{h_esc}:{port_int}</code><span>{tag}{sel_badge}</span></div>'
+        )
     hosts_html = "".join(host_chips) if host_chips else '<div class="muted">未检测到局域网 IP</div>'
 
     status_class = "badge-ok" if auth_required else "badge-warn"
@@ -1633,7 +1640,37 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     uri: {json.dumps(str(info.get("uri") or ""))},
     web_svg: {json.dumps(web_svg_raw)},
     web_url: {json.dumps(str(info.get("web_url") or ""))},
+    selected_host: {json.dumps(selected_host)},
   }};
+  function bindHostRowClicks() {{
+    if (!hostList) return;
+    hostList.querySelectorAll('[data-select-host]').forEach(function(row) {{
+      row.onclick = function() {{
+        const chosen = row.getAttribute('data-select-host') || '';
+        if (!chosen) return;
+        fetch('/api/pair-info?host=' + encodeURIComponent(chosen))
+          .then(function(r) {{ return r.json(); }})
+          .then(function(d) {{
+            if (d && d.ok) {{
+              latestPairData.svg = d.svg || latestPairData.svg;
+              latestPairData.uri = d.uri || latestPairData.uri;
+              latestPairData.web_svg = d.web_svg || latestPairData.web_svg;
+              latestPairData.web_url = d.web_url || latestPairData.web_url;
+              latestPairData.selected_host = d.selected_host || chosen;
+              if (qrMode === 'web') renderQrMode();
+              hostList.querySelectorAll('[data-select-host]').forEach(function(el) {{
+                const h = el.getAttribute('data-select-host') || '';
+                const active = (h === latestPairData.selected_host);
+                el.style.borderColor = active ? '#0284c7' : '';
+                el.style.background = active ? 'rgba(2,132,199,0.08)' : '';
+              }});
+              showToast('已切换网页直连地址：' + latestPairData.selected_host);
+            }}
+          }})
+          .catch(function() {{ showToast('切换地址失败'); }});
+      }};
+    }});
+  }}
   function renderQrMode() {{
     const isWeb = qrMode === 'web';
     qrBox.innerHTML = isWeb ? (latestPairData.web_svg || latestPairData.svg || '') : (latestPairData.svg || '');
@@ -1666,6 +1703,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   const tokenVal = document.getElementById('token-val');
   const authBadge = document.getElementById('auth-badge');
   const hostList = document.getElementById('host-list');
+  bindHostRowClicks();
   const toast = document.getElementById('toast');
   const rotateBtn = document.getElementById('rotate-btn');
   const disableBtn = document.getElementById('disable-btn');
@@ -2330,7 +2368,7 @@ class MobileCompanionState:
         with self._auth_lock:
             self._auth_token = ""
 
-    def pair_info(self, port: int) -> dict[str, Any]:
+    def pair_info(self, port: int, preferred_host: str | None = None) -> dict[str, Any]:
         hosts = pairing.sort_hosts_for_pairing(local_lan_ips())
         self._ips_cached = list(hosts)
         self._ips_checked_at = time.monotonic()
@@ -2343,7 +2381,8 @@ class MobileCompanionState:
             token=token,
         )
         svg = pairing.render_svg_qr(uri)
-        primary_host = hosts[0] if hosts else "127.0.0.1"
+        pref = (preferred_host or "").strip()
+        primary_host = pref if (pref and pref in hosts) else (hosts[0] if hosts else "127.0.0.1")
         frag_parts: list[str] = []
         if token:
             frag_parts.append(f"token={quote(token, safe='')}")
@@ -2359,6 +2398,7 @@ class MobileCompanionState:
             "svg": svg,
             "web_url": web_url,
             "web_svg": web_svg,
+            "selected_host": primary_host,
             "apk_url": apk_url,
             "apk_svg": apk_svg,
             "name": self.hostname,
@@ -3783,6 +3823,20 @@ class MobileCompanionState:
                         f"[mobile] Deferred hosted queue item {item.get('id')} -> {aid}:{item.get('session_id')} (desktop still busy)",
                         flush=True,
                     )
+                    continue
+                if not res.get("ok"):
+                    retries = int(item.get("_retry_count") or 0) + 1
+                    item["_retry_count"] = retries
+                    item["_idle_streak"] = 0
+                    item["last_error"] = str(res.get("error") or res.get("error_code") or "dispatch_failed")
+                    if retries <= 2:
+                        with self._get_queue_lock():
+                            store.setdefault(qk, []).insert(0, item)
+                    print(
+                        f"[mobile] Hosted queue item {item.get('id')} failed (retry {retries}/2, code={res.get('error_code')}): {item['last_error']}",
+                        flush=True,
+                    )
+                    dispatched.append({"id": item.get("id"), "ok": False, "error": item["last_error"], "result": res})
                     continue
                 self._invalidate_composer_cache(aid)
                 print(
@@ -5326,12 +5380,14 @@ def make_handler(state: MobileCompanionState, http_port: int):
             if parsed.path in ("/pair", "/pair/"):
                 if not self._require_localhost():
                     return
-                self._send_html(render_pair_page_html(state.pair_info(http_port)))
+                pref_host = qs.get("host", [""])[0].strip() or None
+                self._send_html(render_pair_page_html(state.pair_info(http_port, preferred_host=pref_host)))
                 return
             if parsed.path == "/api/pair-info":
                 if not self._require_localhost():
                     return
-                self._send_json(state.pair_info(http_port), allow_cors=False)
+                pref_host = qs.get("host", [""])[0].strip() or None
+                self._send_json(state.pair_info(http_port, preferred_host=pref_host), allow_cors=False)
                 return
             if parsed.path == "/api/ui-wake":
                 if not self._require_localhost():

@@ -873,9 +873,12 @@ class WindowsChatInjector:
         strict_project_new_session: bool = False,
         require_idle: bool = False,
         project_name: str = "",
+        deeplink_url: str = "",
+        project_hint: str = "",
     ) -> InjectionResult:
         del prompt_permission, session_title, session_id, require_window_match, strict_project_new_session, require_idle
-        proj_hint = (project_name or window_title or "").strip()
+        proj_hint = (project_name or project_hint or window_title or "").strip()
+        clean_deeplink = (deeplink_url or "").strip()
         clean = (text or "").strip()
         skill_tokens = [str(s).strip() for s in (skills or []) if str(s or "").strip()]
         if skill_tokens:
@@ -910,6 +913,13 @@ class WindowsChatInjector:
                 previous_clip = backend.get_clipboard_text()
             except Exception:
                 previous_clip = None
+
+        if clean_deeplink and clean_deeplink.lower().startswith("codex://") and hasattr(os, "startfile"):
+            try:
+                os.startfile(clean_deeplink)  # type: ignore[attr-defined]
+                self._sleep(0.45)
+            except Exception:
+                pass
 
         if not backend.focus_window(win.hwnd):
             copied = self._copy_fallback(backend, clean)

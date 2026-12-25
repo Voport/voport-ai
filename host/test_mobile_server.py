@@ -640,6 +640,39 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         self.assertTrue(dispatched[0]["ok"])
         self.assertEqual(state.get_local_queues_summary()["count"], 0)
 
+    def test_pair_info_selects_preferred_host_and_windows_injector_accepts_deeplink(self):
+        import cli_discovery as cd
+        import win_injector as wi
+        state = self._state()
+        with mock.patch.object(ms, "local_lan_ips", return_value=["192.168.1.10", "192.168.61.43", "100.126.208.8"]):
+            p_default = state.pair_info(8768)
+            self.assertEqual(p_default["selected_host"], "192.168.1.10")
+            self.assertIn("http://192.168.1.10:8768/m/", p_default["web_url"])
+            p_alt = state.pair_info(8768, preferred_host="100.126.208.8")
+            self.assertEqual(p_alt["selected_host"], "100.126.208.8")
+            self.assertIn("http://100.126.208.8:8768/m/", p_alt["web_url"])
+
+        # Verify WindowsChatInjector.inject_target accepts deeplink_url and project_hint without TypeError
+        fake_backend = mock.Mock()
+        fake_backend.enum_windows.return_value = [
+            wi.WindowInfo(hwnd=1, pid=100, title="ChatGPT", process_name="Codex.exe")
+        ]
+        fake_backend.focus_window.return_value = True
+        fake_backend.get_clipboard_text.return_value = ""
+        win_inj = wi.WindowsChatInjector(backend=fake_backend, sleep_fn=lambda _: None)
+        res = win_inj.inject_target(
+            bundle_id="com.openai.codex",
+            agent_name="Codex",
+            text="测试 Windows 定向发送",
+            auto_send=True,
+            session_id="01a2-test",
+            deeplink_url="codex://threads/01a2-test",
+            project_hint="AI-Passport",
+        )
+        self.assertEqual(res.agent_name, "Codex")
+        self.assertIn("dsh", cd._WIN_REGISTRY_KEYWORDS)
+        self.assertIn("dsh", cd._WIN_APP_EXE_NAMES)
+
     def test_host_managed_queue_steer_pops_and_interrupts_once(self):
         state = self._state()
         state._sessions_cache = {"sessions": [

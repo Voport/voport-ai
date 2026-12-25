@@ -22,6 +22,7 @@ _WIN_REGISTRY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "claude-desktop": ("claude",),
     "workbuddy": ("workbuddy",),
     "codebuddy": ("codebuddy",),
+    "dsh": ("deepseek harness", "deepseek"),
 }
 
 _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
@@ -30,6 +31,7 @@ _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
     "claude-desktop": ("claude.exe",),
     "workbuddy": ("workbuddy.exe",),
     "codebuddy": ("codebuddy.exe",),
+    "dsh": ("deepseek harness.exe", "deepseek-harness.exe", "deepseek.exe", "dsh.exe"),
 }
 
 
@@ -225,6 +227,14 @@ def is_windows_app_installed(agent_id: str) -> bool:
             (local_app / "Programs" / "CodeBuddy").is_dir()
             or (prog_files / "CodeBuddy").is_dir()
             or (prog_files_x86 / "CodeBuddy").is_dir()
+        ):
+            return True
+    elif agent_id == "dsh":
+        if (
+            (local_app / "Programs" / "DeepSeek Harness").is_dir()
+            or (local_app / "DeepSeek Harness").is_dir()
+            or (prog_files / "DeepSeek Harness").is_dir()
+            or (prog_files_x86 / "DeepSeek Harness").is_dir()
         ):
             return True
 

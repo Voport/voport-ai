@@ -435,4 +435,18 @@ class ChatInjectorTests(unittest.TestCase):
   self.assertEqual(ctx.exception.code,'target_session_busy')
   self.assertFalse(ctx.exception.copied_to_clipboard)
 
+ def test_resolve_bundled_host_path_prefers_meipass_host_subdir(self):
+  import sys,tempfile
+  from pathlib import Path
+  from unittest import mock
+  import chat_injector as ci
+  with tempfile.TemporaryDirectory() as td:
+   mp=Path(td)/'Frameworks'
+   bundled=mp/'host'/'bin'/'voport-injector'
+   bundled.parent.mkdir(parents=True,exist_ok=True)
+   bundled.write_bytes(b'bin')
+   with mock.patch.object(sys,'_MEIPASS',str(mp),create=True):
+    resolved=ci._resolve_bundled_host_path('bin','voport-injector')
+   self.assertEqual(resolved,bundled)
+
 if __name__=='__main__':unittest.main()

@@ -2,6 +2,17 @@
 (function () {
   "use strict";
 
+  // Compatibility polyfill for older Android System WebView (< 85) lacking String.prototype.replaceAll
+  if (typeof String.prototype.replaceAll !== "function") {
+    String.prototype.replaceAll = function (search, replacement) {
+      if (search instanceof RegExp) {
+        if (!search.global) throw new TypeError("replaceAll must be called with a global RegExp");
+        return this.replace(search, replacement);
+      }
+      return this.split(String(search)).join(String(replacement));
+    };
+  }
+
   const SUPPORTED = ["en", "zh-CN", "zh-TW", "ja", "ko", "es"];
   const DEFAULT_LOCALE = "en";
   let PACK = { default_locale: DEFAULT_LOCALE, supported_locales: SUPPORTED, locale_names: {}, messages: {} };
@@ -90,7 +101,7 @@
     if (!text) text = String(key || "");
     if (vars && typeof vars === "object") {
       Object.keys(vars).forEach((k) => {
-        text = text.replaceAll(`{${k}}`, String(vars[k] ?? ""));
+        text = text.split("{" + k + "}").join(String(vars[k] != null ? vars[k] : ""));
       });
     }
     return text;

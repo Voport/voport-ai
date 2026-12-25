@@ -1058,8 +1058,21 @@
 
   <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
 
-  <script src="assets/loading/voport-loader.js?v=238"></script>
-  <script src="i18n.js?v=238"></script>
-  <script src="app.js?v=238"></script>
+  <script>
+    // Fail-safe splash dismissal: even if an older WebView throws during script init, never trap on blue splash.
+    setTimeout(function () {
+      try {
+        var ov = document.getElementById("vpBootOverlay");
+        if (ov && !ov.hidden) {
+          document.body.classList.remove("vp-boot-active");
+          ov.classList.add("is-leaving");
+          setTimeout(function () { ov.hidden = true; }, 350);
+        }
+      } catch (_) {}
+    }, 5200);
+  </script>
+  <script src="assets/loading/voport-loader.js?v=239"></script>
+  <script src="i18n.js?v=239"></script>
+  <script src="app.js?v=239"></script>
 </body>
 </html>
