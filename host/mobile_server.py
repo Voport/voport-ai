@@ -6028,11 +6028,28 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.close_connection = True
                 return
 
-            if parsed.path in ("/voport.apk", "/api/apk"):
-                apk = find_apk_path()
+            if parsed.path in ("/voport.apk", "/api/apk") or (
+                parsed.path.startswith("/VoPort-Android-") and parsed.path.endswith(".apk")
+            ):
+                apk = None
+                if parsed.path.startswith("/VoPort-Android-"):
+                    cand = ROOT / "android" / "build" / Path(parsed.path).name
+                    if cand.is_file():
+                        apk = cand
+                if apk is None:
+                    apk = find_apk_path()
                 if apk is None:
                     self._send_json({"ok": False, "error": "本机未找到已构建的 APK"}, status=404)
                     return
+                dl_name = apk.name
+                if dl_name == "voport.apk":
+                    ver_apks = sorted(
+                        (apk.parent).glob("VoPort-Android-v*-b*.apk"),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
+                    )
+                    if ver_apks:
+                        dl_name = ver_apks[0].name
                 try:
                     raw = apk.read_bytes()
                 except OSError:
@@ -6041,7 +6058,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 try:
                     self.send_response(200)
                     self.send_header("Content-Type", "application/vnd.android.package-archive")
-                    self.send_header("Content-Disposition", 'attachment; filename="voport.apk"')
+                    self.send_header("Content-Disposition", f'attachment; filename="{dl_name}"')
                     self.send_header("Content-Length", str(len(raw)))
                     self.send_header("Connection", "close")
                     self.send_header("Cache-Control", "no-store")

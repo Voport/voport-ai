@@ -2346,7 +2346,12 @@
     if (inImmersive && slot) {
       if (tray.parentNode !== slot) slot.appendChild(tray);
     } else if (box) {
-      if (tray.parentNode !== box) box.appendChild(tray);
+      const inputWrap = box.querySelector(".compose-input-wrap");
+      if (inputWrap && tray.nextSibling !== inputWrap) {
+        box.insertBefore(tray, inputWrap);
+      } else if (tray.parentNode !== box) {
+        box.appendChild(tray);
+      }
     }
   }
 

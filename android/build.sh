@@ -129,4 +129,13 @@ apksigner sign \
   "$BUILD_DIR/app-aligned.apk"
 
 apksigner verify --verbose "$BUILD_DIR/voport.apk" | grep -E "Verifies|Verified"
-ls -lh "$BUILD_DIR/voport.apk"
+
+VER_NAME="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$APP_MAIN/AndroidManifest.xml" | head -n 1)"
+VER_CODE="$(sed -n 's/.*android:versionCode="\([^"]*\)".*/\1/p' "$APP_MAIN/AndroidManifest.xml" | head -n 1)"
+if [ -n "$VER_NAME" ] && [ -n "$VER_CODE" ]; then
+  VERSIONED_APK="$BUILD_DIR/VoPort-Android-v${VER_NAME}-b${VER_CODE}.apk"
+  cp "$BUILD_DIR/voport.apk" "$VERSIONED_APK"
+  ls -lh "$BUILD_DIR/voport.apk" "$VERSIONED_APK"
+else
+  ls -lh "$BUILD_DIR/voport.apk"
+fi

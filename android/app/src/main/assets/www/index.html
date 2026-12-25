@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=250">
+  <link rel="stylesheet" href="styles.css?v=251">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -283,36 +283,7 @@
               </div>
             </div>
 
-            <div class="compose-input-wrap">
-              <div id="composeGhostLayer" class="compose-ghost-layer" aria-hidden="true" hidden><span id="composeGhostText" class="compose-ghost-text"></span></div>
-              <textarea id="manualText" class="compose-textarea" rows="3" placeholder="输入内容到 Codex，或按麦克风识别后编辑再点发送…" autocomplete="off"></textarea>
-            </div>
-
-            <div class="compose-footer">
-              <button id="skillPickerBtn" class="compose-plus-btn" type="button" data-active="false" aria-label="添加 Skill、MCP 或附件" title="添加 Skill、MCP 或附件">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14"></path>
-                </svg>
-                <span id="composePlusBadge" class="compose-plus-badge mono" hidden>0</span>
-              </button>
-              <input id="attachFileInput" type="file" accept="image/*,*/*" multiple style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;" aria-hidden="true">
-              <button id="micBtn" class="mic-pill-btn mic-wide-btn" type="button" data-recording="false" data-cancel="false" aria-label="语音识别">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="9" y="2.5" width="6" height="11" rx="3"></rect>
-                  <path d="M5 10.5a7 7 0 0 0 14 0"></path>
-                  <path d="M12 17.5v4"></path>
-                </svg>
-                <span id="micBtnLabel" data-i18n="input.hold_to_talk">按住说话</span>
-              </button>
-              <button id="submitBtn" class="compose-icon-btn send-plane-btn" type="button" data-agent="codex" aria-label="发送">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M20.6 3.4L3.6 10.6c-.7.3-.65 1.3.08 1.54l6.36 2.12 2.12 6.36c.24.73 1.24.78 1.54.08L20.6 3.4Z" fill="currentColor"></path>
-                  <path d="M20.2 3.8L10.1 13.9" stroke="var(--send-plane-crease, rgba(0, 0, 0, 0.22))" stroke-width="1.4" stroke-linecap="round"></path>
-                </svg>
-              </button>
-            </div>
-
-            <!-- Discord-Style Inline +/× Bottom Tray (Unified inside #composeBox) -->
+            <!-- Discord-Style Inline +/× Tray (Pops upward above input in both Compact & Immersive modes) -->
             <div id="composeTray" class="compose-tray" hidden>
               <div id="composeTraySearchWrap" class="compose-tray-search" hidden>
                 <input id="skillSearchInput" class="host-input" type="search" placeholder="筛选本机 Skill 或 MCP…" data-i18n-placeholder="input.search_skill_mcp" autocomplete="off" spellcheck="false">
@@ -352,6 +323,37 @@
                 </button>
               </div>
             </div>
+
+            <div class="compose-input-wrap">
+              <div id="composeGhostLayer" class="compose-ghost-layer" aria-hidden="true" hidden><span id="composeGhostText" class="compose-ghost-text"></span></div>
+              <textarea id="manualText" class="compose-textarea" rows="3" placeholder="输入内容到 Codex，或按麦克风识别后编辑再点发送…" autocomplete="off"></textarea>
+            </div>
+
+            <div class="compose-footer">
+              <button id="skillPickerBtn" class="compose-plus-btn" type="button" data-active="false" aria-label="添加 Skill、MCP 或附件" title="添加 Skill、MCP 或附件">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                <span id="composePlusBadge" class="compose-plus-badge mono" hidden>0</span>
+              </button>
+              <input id="attachFileInput" type="file" accept="image/*,*/*" multiple style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;" aria-hidden="true">
+              <button id="micBtn" class="mic-pill-btn mic-wide-btn" type="button" data-recording="false" data-cancel="false" aria-label="语音识别">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="2.5" width="6" height="11" rx="3"></rect>
+                  <path d="M5 10.5a7 7 0 0 0 14 0"></path>
+                  <path d="M12 17.5v4"></path>
+                </svg>
+                <span id="micBtnLabel" data-i18n="input.hold_to_talk">按住说话</span>
+              </button>
+              <button id="submitBtn" class="compose-icon-btn send-plane-btn" type="button" data-agent="codex" aria-label="发送">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M20.6 3.4L3.6 10.6c-.7.3-.65 1.3.08 1.54l6.36 2.12 2.12 6.36c.24.73 1.24.78 1.54.08L20.6 3.4Z" fill="currentColor"></path>
+                  <path d="M20.2 3.8L10.1 13.9" stroke="var(--send-plane-crease, rgba(0, 0, 0, 0.22))" stroke-width="1.4" stroke-linecap="round"></path>
+                </svg>
+              </button>
+            </div>
+
+            <!-- composeTray moved above .compose-input-wrap for upward pop -->
           </div>
         </div>
       </section>
@@ -802,7 +804,7 @@
           </div>
         </article>
         </div>
-        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 250)</span></div>
+        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 251)</span></div>
       </section>
     </main>
 
@@ -959,7 +961,7 @@
                   <button id="readerFontIncBtn" class="reader-font-btn" type="button" aria-label="放大字号">A+</button>
                 </div>
               </div>
-              <button id="readerCopyAllMenuBtn" class="reader-more-item" type="button">📋 复制全部回复</button>
+              <button id="readerCopyAllMenuBtn" class="reader-more-item" type="button">📋 复制最新完整回复</button>
             </div>
           </div>
           <button id="closeReplyReaderBtn" class="sheet-close-btn" type="button" aria-label="关闭完整回复">×</button>

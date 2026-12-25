@@ -1406,9 +1406,9 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   flex-shrink: 0;
 }
 .reader-back-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 30px;
+  height: 36px;
+  border-radius: 10px;
   border: none;
   background: transparent;
   color: var(--ink);
@@ -1418,7 +1418,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   flex-shrink: 0;
   cursor: pointer;
   margin-left: -6px;
-  margin-right: 2px;
+  margin-right: -2px;
   position: relative;
   z-index: 5;
   -webkit-tap-highlight-color: transparent;
@@ -1437,7 +1437,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-right: 4px;
+  margin-right: 2px;
 }
 .reader-agent-icon[hidden] { display: none; }
 .reader-agent-icon img {
@@ -1553,6 +1553,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   padding-left: 10px;
   padding-right: 10px;
   min-height: 44px;
+  gap: 5px;
   flex-shrink: 0;
 }
 #replyReaderDrawer.is-immersive-chat .reply-reader-head-main {
