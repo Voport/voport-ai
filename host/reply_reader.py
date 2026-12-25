@@ -347,6 +347,23 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                         entry["ts"] = ts
                         entry["start_ts"] = ts
                     parsed.append(entry)
+            elif (
+                otype == "response_item"
+                and payload.get("type") == "function_call_output"
+                and str(payload.get("name") or "").strip().lower() == "automation_run"
+            ):
+                from adapters.codex import extract_scheduled_task_prompt
+                sched_txt = extract_scheduled_task_prompt(str(payload.get("output") or ""))
+                if sched_txt:
+                    pending_assistant_imgs.clear()
+                    last_task_complete_msg = ""
+                    last_task_complete_ts = None
+                    if not parsed or parsed[-1]["role"] != "user" or parsed[-1]["text"] != sched_txt:
+                        entry = {"role": "user", "text": sched_txt}
+                        if ts is not None:
+                            entry["ts"] = ts
+                            entry["start_ts"] = ts
+                        parsed.append(entry)
             elif otype == "event_msg" and payload.get("type") == "item_completed":
                 item = payload.get("item")
                 if isinstance(item, dict):

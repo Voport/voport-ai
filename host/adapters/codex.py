@@ -214,6 +214,28 @@ _CODEX_HARNESS_TAIL_RE = re.compile(
     r"\n*<(?:codex_internal_context(?:\s+[^>\n]*)?>|skill>\s*\n\s*<name>|INSTRUCTIONS>|environment_context>|goal_objective>|collaboration_mode>)[\s\S]*$",
     re.IGNORECASE,
 )
+_CODEX_HEARTBEAT_BLOCK_RE = re.compile(
+    r"\n*<heartbeat\b[^>]*>[\s\S]*?</heartbeat>\s*",
+    re.IGNORECASE,
+)
+_CODEX_HEARTBEAT_INSTRUCTIONS_RE = re.compile(
+    r"<instructions\b[^>]*>([\s\S]*?)</instructions>",
+    re.IGNORECASE,
+)
+
+
+def extract_scheduled_task_prompt(raw_output: str) -> str:
+    """Extract human-readable prompt text from a Codex `automation_run` `<heartbeat>` payload."""
+    s = (raw_output or "").strip()
+    if not s:
+        return ""
+    m = _CODEX_HEARTBEAT_INSTRUCTIONS_RE.search(s)
+    body = (m.group(1) if m else s).strip()
+    if not body:
+        return ""
+    return f"⏰ 定时任务\n{body}"
+
+
 _CODEX_SKILL_LINK_RE = re.compile(r"\[(\$[a-zA-Z0-9_:\-]+)\]\([^)\n]*SKILL\.md[^)\n]*\)", re.IGNORECASE)
 _CODEX_FILES_MENTIONED_RE = re.compile(
     r"^[ \t]*#[ \t]*Files mentioned by the user:[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*##[ \t]*My request:[ \t]*(?:\r?\n|$)",
@@ -411,4 +433,5 @@ class CodexAdapter(AgentAdapter):
         raw = (text or "").strip()
         if not raw:
             return ""
-        return _clean_codex_directives(_strip_commonmark_hardbreaks(raw))
+        cleaned = _CODEX_HEARTBEAT_BLOCK_RE.sub("", raw).strip()
+        return _clean_codex_directives(_strip_commonmark_hardbreaks(cleaned))

@@ -1502,6 +1502,58 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(res["turns"][1]["images"][0]["src"], "/Users/ava/.codex/generated_images/t1/img1.png")
             self.assertIn("https://example.com", res["turns"][1]["text"])
 
+    def test_codex_scheduled_automation_run_splits_turns_and_strips_heartbeat(self):
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            sid = "01a28e2e-70f4-7ee0-baf0-58dd046ed5ef"
+            sdir = home / ".codex" / "sessions" / "2026" / "12" / "24"
+            sdir.mkdir(parents=True, exist_ok=True)
+            rollout = sdir / f"rollout-2026-12-24T03-56-00-{sid}.jsonl"
+            lines = [
+                json.dumps({
+                    "timestamp": "2026-12-24T03:56:34Z",
+                    "type": "response_item",
+                    "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "30分钟后定时检查发布结果"}]},
+                }),
+                json.dumps({
+                    "timestamp": "2026-12-24T03:57:18Z",
+                    "type": "response_item",
+                    "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "已安排好 12:32 自动检查。"}]},
+                }),
+                json.dumps({
+                    "timestamp": "2026-12-24T04:32:09Z",
+                    "type": "response_item",
+                    "payload": {
+                        "type": "function_call_output",
+                        "name": "automation_run",
+                        "output": "<heartbeat>\n  <automation_id>abc</automation_id>\n  <instructions>\n核实 12:26:58 知乎自动发布结果。\n  </instructions>\n</heartbeat>",
+                    },
+                }),
+                json.dumps({
+                    "timestamp": "2026-12-24T04:33:07Z",
+                    "type": "response_item",
+                    "payload": {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": "本次定时发布检查完成。\n\n<heartbeat>\n  <decision>NOTIFY</decision>\n  <message>检查完成</message>\n</heartbeat>"}],
+                    },
+                }),
+            ]
+            rollout.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            res = rr.get_session_full_reply(f"codex:{sid}", max_turns=3, home=home)
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(res["turns"]), 4)
+            self.assertEqual(res["turns"][0]["role"], "user")
+            self.assertEqual(res["turns"][1]["role"], "assistant")
+            self.assertEqual(res["turns"][1]["text"], "已安排好 12:32 自动检查。")
+            self.assertEqual(res["turns"][2]["role"], "user")
+            self.assertIn("⏰ 定时任务", res["turns"][2]["text"])
+            self.assertIn("核实 12:26:58 知乎自动发布结果", res["turns"][2]["text"])
+            self.assertEqual(res["turns"][3]["role"], "assistant")
+            self.assertEqual(res["turns"][3]["text"], "本次定时发布检查完成。")
+            self.assertNotIn("<heartbeat>", res["turns"][3]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()
