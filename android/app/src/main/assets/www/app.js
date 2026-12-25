@@ -5918,7 +5918,7 @@
     const displayTitle = groupProj
       ? stripProjectPrefixFromTitle(sess.title || "", groupProj)
       : (sess.title || "");
-    const hasDraft = hasSessionDraft(sess.id, ag.id);
+    const hasDraft = hasSessionDraft(sess.id, sess.agent || state.agent);
     return `
       <div class="${rowCls}"${attrStr}>
         <canvas class="px-core-canvas xs" data-core-key="mini:${escapeHtml(sess.id)}" data-lc="${escapeHtml(sess.lifecycle || "idle")}" data-act="${escapeHtml(sess.activity || "thinking")}" aria-hidden="true"></canvas>
