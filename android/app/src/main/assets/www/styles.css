@@ -1603,6 +1603,15 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   padding-bottom: 8px !important;
 }
 .dc-composer-wrap[hidden] { display: none; }
+.dc-queue-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dc-queue-bar[hidden] { display: none; }
+.dc-queue-bar .sess-queue-box {
+  margin-top: 0;
+}
 .dc-selected-bar {
   display: flex;
   flex-wrap: nowrap;

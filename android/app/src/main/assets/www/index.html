@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=252">
+  <link rel="stylesheet" href="styles.css?v=253">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -612,10 +612,10 @@
           </div>
           <div class="settings-row-group">
             <span class="field-label">会话输入模式</span>
-            <span class="settings-sub">快捷分栏：在列表页原地输入快速发送 · 沉浸聊天：点选会话进入全屏对话页（类 Discord 单行输入栏）</span>
+            <span class="settings-sub">全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送</span>
             <div class="seg-2" role="group" aria-label="会话输入模式">
-              <button type="button" data-input-mode="compact" class="active">快捷分栏</button>
-              <button type="button" data-input-mode="immersive">沉浸聊天</button>
+              <button type="button" data-input-mode="immersive" class="active">全屏对话</button>
+              <button type="button" data-input-mode="compact">列表直输</button>
             </div>
           </div>
           <div class="settings-switch-row">
@@ -804,7 +804,7 @@
           </div>
         </article>
         </div>
-        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 252)</span></div>
+        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 253)</span></div>
       </section>
     </main>
 
@@ -974,6 +974,7 @@
         </div>
       </div>
       <div id="immersiveComposerWrap" class="dc-composer-wrap" hidden>
+        <div id="immersiveQueueBar" class="dc-queue-bar" hidden></div>
         <div id="immersiveSelectedBar" class="dc-selected-bar" hidden></div>
         <div id="immersiveTraySlot" class="dc-tray-slot"></div>
         <div class="dc-composer-pill">

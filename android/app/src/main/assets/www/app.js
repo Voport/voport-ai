@@ -165,7 +165,7 @@
     directSendMode: false,
     pendingStopSessId: "",
     pendingStopAgentId: "",
-    inputMode: prefGet("input_mode_v1", "compact") === "immersive" ? "immersive" : "compact",
+    inputMode: prefGet("input_mode_v1", "immersive") === "compact" ? "compact" : "immersive",
     readerImmersive: false,
     sessionDrafts: (() => {
       try {
@@ -975,7 +975,9 @@
     const hostName = state.activeHostLabel || getDeviceDisplayName(getActiveDevice());
     const sel = getSelectedSession(state.agent);
     const newDraft = getNewSessionDraft(state.agent);
-    const shouldShowCompose = !!(sel || newDraft || state.recording);
+    const shouldShowCompose = state.inputMode === "immersive"
+      ? !!(newDraft || state.recording)
+      : !!(sel || newDraft || state.recording);
     const box = $("composeBox");
     if (box) {
       box.dataset.agent = state.agent;
@@ -2398,6 +2400,32 @@
     }
   }
 
+  function renderImmersiveQueueBar() {
+    const bar = $("immersiveQueueBar");
+    if (!bar) return;
+    if (!state.readerImmersive || !state.readerSessionMeta || !state.readerSessionMeta.id) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    const meta = state.readerSessionMeta;
+    const allSess = (state.sessionsData && Array.isArray(state.sessionsData.sessions)) ? state.sessionsData.sessions : [];
+    const sess = allSess.find((s) => s && s.id === meta.id) || {
+      id: meta.id,
+      agent: meta.agent || state.agent,
+      title: meta.title || "",
+      lifecycle: "running",
+    };
+    const queued = getQueuedMessagesForSession(sess);
+    if (!queued.length) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = queueBoxHtml(sess, queued);
+  }
+
   function applyInputModeUi() {
     document.querySelectorAll("[data-input-mode]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.inputMode === state.inputMode);
@@ -2430,6 +2458,7 @@
       $("immersiveDraftInput").placeholder = "发消息…";
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
       syncImmersiveComposerUi();
+      renderImmersiveQueueBar();
       setTimeout(syncImmersiveViewport, 30);
     } else {
       resetImmersiveViewport();
@@ -2492,7 +2521,12 @@
     if (state.readerImmersive) {
       saveActiveSessionDraft();
       state.readerImmersive = false;
+      if (state.inputMode === "immersive") {
+        delete state.selectedSessionByAgent[state.agent];
+        updateComposeMeta();
+      }
     }
+    renderImmersiveQueueBar();
     resetImmersiveViewport();
     const drawer = $("replyReaderDrawer");
     if (drawer) {
@@ -3136,6 +3170,7 @@
     }
     renderAgentSessionsPanel();
     renderActivityView();
+    renderImmersiveQueueBar();
     try {
       await apiJson("/api/composer/queue-dismiss", {
         method: "POST",
@@ -5924,7 +5959,7 @@
 
   function miniSessionRowHtml(sess, opts) {
     const selectable = !!(opts && opts.selectable);
-    const selected = !!(opts && opts.selected);
+    const selected = state.inputMode === "immersive" ? false : !!(opts && opts.selected);
     const tone = sessionTone(sess);
     const active = sess.lifecycle === "running" || sess.lifecycle === "waiting_approval" || sess.lifecycle === "waiting_answer";
     const timeBadge = active ? formatElapsedSec(sess.elapsed_sec) : formatRelativeAge(sess.updated_at_epoch);
@@ -8915,12 +8950,17 @@
     applyInputModeUi();
     document.querySelectorAll("[data-input-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const mode = btn.dataset.inputMode === "immersive" ? "immersive" : "compact";
+        const mode = btn.dataset.inputMode === "compact" ? "compact" : "immersive";
         state.inputMode = mode;
         prefSet("input_mode_v1", mode);
         applyInputModeUi();
+        if (mode === "immersive") {
+          delete state.selectedSessionByAgent[state.agent];
+        }
+        updateComposeMeta();
+        renderAgentSessionsPanel();
         haptic("click");
-        showSnack(mode === "immersive" ? "已切换为沉浸聊天模式" : "已切换为快捷分栏模式");
+        showSnack(mode === "immersive" ? "已切换为全屏对话模式" : "已切换为列表直输模式");
       });
     });
     if ($("manualText")) {
@@ -8984,6 +9024,34 @@
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncImmersiveViewport);
       window.visualViewport.addEventListener("scroll", syncImmersiveViewport);
+    }
+    if ($("immersiveQueueBar")) {
+      $("immersiveQueueBar").addEventListener("click", (e) => {
+        const steerBtn = e.target && e.target.closest ? e.target.closest("[data-queue-steer]") : null;
+        if (steerBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          steerQueuedMessage(
+            steerBtn.dataset.queueSteer || "",
+            steerBtn.dataset.queueText || "",
+            steerBtn.dataset.queueSess || "",
+            steerBtn.dataset.queueTitle || "",
+            steerBtn.dataset.queueAgent || state.agent
+          );
+          setTimeout(renderImmersiveQueueBar, 250);
+          return;
+        }
+        const dismissBtn = e.target && e.target.closest ? e.target.closest("[data-queue-dismiss]") : null;
+        if (dismissBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissQueuedMessage(
+            dismissBtn.dataset.queueDismiss || "",
+            dismissBtn.dataset.queueSess || "",
+            dismissBtn.dataset.queueAgent || state.agent
+          );
+        }
+      });
     }
     if ($("immersiveSelectedBar")) {
       $("immersiveSelectedBar").addEventListener("click", (e) => {
