@@ -415,4 +415,24 @@ class ChatInjectorTests(unittest.TestCase):
   self.assertFalse(ctx.exception.copied_to_clipboard)
   self.assertIn('设备维护',str(ctx.exception))
 
+ def test_require_idle_passes_flag_and_aborts_when_target_session_busy(self):
+  from chat_injector import MacChatInjector,ChatInjectionError
+  inj=MacChatInjector()
+  seen_args=[]
+  def fake_helper(args,stdin_text=None,timeout=22):
+   seen_args.extend(args)
+   return {'ok':False,'code':'target_session_busy','message':'Codex 当前仍在生成回复'}
+  inj._run_helper=fake_helper
+  with self.assertRaises(ChatInjectionError) as ctx:
+   inj.inject_target(
+    bundle_id='com.openai.codex',
+    agent_name='Codex',
+    text='排队消息',
+    auto_send=True,
+    require_idle=True,
+   )
+  self.assertIn('--require-idle',seen_args)
+  self.assertEqual(ctx.exception.code,'target_session_busy')
+  self.assertFalse(ctx.exception.copied_to_clipboard)
+
 if __name__=='__main__':unittest.main()

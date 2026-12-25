@@ -282,6 +282,7 @@ class TestMobileServerParsing(unittest.TestCase):
                 self.assertEqual(fake_injector.inject_target.call_args.kwargs.get("session_id"), "conv-idle")
 
                 # 3. Antigravity sidebar switch failure on an idle session MUST return ok=False (never fake success!)
+                state._last_sent_to_session.clear()
                 fake_injector.inject_target.side_effect = ms.ChatInjectionError(
                     "未在桌面左侧边栏找到该会话", code="session_not_found_in_sidebar"
                 )
@@ -580,14 +581,63 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         state._clear_queued_messages("antigravity", "antigravity:a1", queue_id=r1["queued_item"]["id"])
         self.assertEqual([it["text"] for it in state.get_local_queues_summary()["items"]], ["第二条排队"])
 
-        # 3. Session finishes -> auto-dispatcher pops and sends ONLY #2 (never #1!)
+        # 3. Session finishes -> 1st idle poll debounces (does NOT dispatch prematurely),
+        #    2nd consecutive idle poll dispatches ONLY #2 (never #1!) with require_idle=True
         state._sessions_cache["sessions"][0]["lifecycle"] = "succeeded"
         with mock.patch.object(state, "get_sessions", return_value=state._sessions_cache):
+            first_poll = state.dispatch_due_hosted_queues()
+            self.assertEqual(first_poll, [])
+            fake.inject_target.assert_not_called()
             dispatched = state.dispatch_due_hosted_queues()
         self.assertEqual(len(dispatched), 1)
         self.assertTrue(dispatched[0]["ok"])
         fake.inject_target.assert_called_once()
         self.assertEqual(fake.inject_target.call_args.kwargs.get("text"), "第二条排队")
+        self.assertTrue(fake.inject_target.call_args.kwargs.get("require_idle"))
+        self.assertEqual(state.get_local_queues_summary()["count"], 0)
+
+    def test_host_managed_queue_requeues_when_desktop_still_busy_and_post_send_grace(self):
+        from chat_injector import ChatInjectionError
+        state = self._state()
+        state._sessions_cache = {"sessions": [
+            {"id": "codex:c1", "raw_session_id": "c1", "agent": "codex", "lifecycle": "succeeded", "title": "演示会话"},
+        ]}
+        fake = mock.Mock()
+        fake.inject_target.return_value = SimpleNamespace(
+            app_name="Codex", focus_strategy="sidebar_switch", paste_verified=True, window_title="ChatGPT"
+        )
+        state.injector = fake
+
+        # 1. First message sends immediately (session idle), recording post-send grace window
+        r0 = state.inject_text("codex", "第一条指令", auto_send=True, target_session_id="codex:c1")
+        self.assertTrue(r0["ok"] and not r0.get("hosted_queue"))
+        self.assertEqual(fake.inject_target.call_count, 1)
+
+        # 2. Rapid follow-up within 3s grace window MUST be held in host queue even if cache still says succeeded
+        r1 = state.inject_text("codex", "紧跟的排队指令", auto_send=True, target_session_id="codex:c1")
+        self.assertTrue(r1["ok"] and r1.get("hosted_queue"))
+        self.assertEqual(fake.inject_target.call_count, 1)
+
+        # 3. Expire post-send grace, but desktop injector reports target_session_busy -> MUST re-queue at head!
+        state._last_sent_to_session.clear()
+        fake.inject_target.side_effect = ChatInjectionError("仍在生成", code="target_session_busy", copied_to_clipboard=False)
+        with mock.patch.object(state, "get_sessions", return_value=state._sessions_cache):
+            self.assertEqual(state.dispatch_due_hosted_queues(), [])
+            res_busy = state.dispatch_due_hosted_queues()
+        self.assertEqual(res_busy, [])
+        self.assertEqual(state.get_local_queues_summary()["count"], 1)
+        self.assertEqual(state.get_local_queues_summary()["items"][0]["text"], "紧跟的排队指令")
+
+        # 4. Once desktop is truly idle, next 2 polls dispatch cleanly
+        fake.inject_target.side_effect = None
+        fake.inject_target.return_value = SimpleNamespace(
+            app_name="Codex", focus_strategy="sidebar_switch", paste_verified=True, window_title="ChatGPT"
+        )
+        with mock.patch.object(state, "get_sessions", return_value=state._sessions_cache):
+            self.assertEqual(state.dispatch_due_hosted_queues(), [])
+            dispatched = state.dispatch_due_hosted_queues()
+        self.assertEqual(len(dispatched), 1)
+        self.assertTrue(dispatched[0]["ok"])
         self.assertEqual(state.get_local_queues_summary()["count"], 0)
 
     def test_host_managed_queue_steer_pops_and_interrupts_once(self):

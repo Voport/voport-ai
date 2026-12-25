@@ -871,9 +871,10 @@ class WindowsChatInjector:
         interrupt_first: bool = False,
         new_session: bool = False,
         strict_project_new_session: bool = False,
+        require_idle: bool = False,
         project_name: str = "",
     ) -> InjectionResult:
-        del prompt_permission, session_title, session_id, require_window_match, strict_project_new_session
+        del prompt_permission, session_title, session_id, require_window_match, strict_project_new_session, require_idle
         proj_hint = (project_name or window_title or "").strip()
         clean = (text or "").strip()
         skill_tokens = [str(s).strip() for s in (skills or []) if str(s or "").strip()]

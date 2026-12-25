@@ -2632,6 +2632,7 @@ let autoSend = args["--auto-send"] == "true"
 let interruptFirst = args["--interrupt-first"] != nil
 let newSessionFlag = args["--new-session"] != nil
 let strictProjectNewSession = args["--strict-project-new-session"] != nil
+let requireIdle = args["--require-idle"] != nil
 let promptPerm = args["--prompt"] == "true"
 let sessionIdArg = (args["--session-id"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 let deeplinkArg = (args["--deeplink"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2783,6 +2784,23 @@ if newSessionFlag, let w = win {
     let newStrat = newRes.strategy
     switchPrefix = switchPrefix.isEmpty ? newStrat : "\(switchPrefix):\(newStrat)"
     forceRefocusComposer = true
+}
+
+if requireIdle && !interruptFirst, let w = win {
+    if let match = inspectComposer(win: w), match.stopButton != nil {
+        emitJSON(InjectorOutput(
+            ok: false,
+            code: "target_session_busy",
+            message: "\(appName) 当前仍在生成回复，已中止注入以保留在服务端排队",
+            bundleId: bundleId,
+            appName: appName,
+            focusStrategy: switchPrefix.isEmpty ? nil : switchPrefix,
+            focusedRole: nil,
+            focusedLabel: nil,
+            trusted: true,
+            windowTitle: matchedWindowTitle.isEmpty ? nil : matchedWindowTitle
+        ), exitCode: 5)
+    }
 }
 
 if interruptFirst, let w = win {

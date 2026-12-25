@@ -3494,11 +3494,55 @@ class MobileCompanionState:
             else:
                 cache.clear()
 
+    def _record_session_send_ts(self, session_id: str | None) -> None:
+        sid = (session_id or "").strip()
+        if not sid:
+            return
+        ts_map = getattr(self, "_last_sent_to_session", None)
+        if not isinstance(ts_map, dict):
+            ts_map = {}
+            self._last_sent_to_session = ts_map
+        now = time.monotonic()
+        ts_map[sid] = now
+        raw_sid = sid.split(":", 1)[1] if ":" in sid else sid
+        if raw_sid:
+            ts_map[raw_sid] = now
+
+    def _is_within_post_send_grace(self, session_id: str | None, grace_sec: float = 3.0) -> bool:
+        sid = (session_id or "").strip()
+        if not sid:
+            return False
+        ts_map = getattr(self, "_last_sent_to_session", None)
+        if not isinstance(ts_map, dict):
+            return False
+        now = time.monotonic()
+        raw_sid = sid.split(":", 1)[1] if ":" in sid else sid
+        for key in (sid, raw_sid):
+            if key and key in ts_map and (now - float(ts_map[key])) < grace_sec:
+                return True
+        return False
+
     def _is_target_busy(self, agent_info: dict[str, Any], session_id: str | None = None) -> bool:
         if session_id:
+            # Guard 1: if we just injected a message into this session (<3s ago), the Agent
+            # may not have flushed its first JSONL line yet — treat as busy so follow-up
+            # messages are held in the host-managed queue instead of colliding.
+            if self._is_within_post_send_grace(session_id, grace_sec=3.0):
+                return True
+            # Guard 2: refresh session snapshot if cache is stale (>1.5s) in live runtime.
+            cache_at = float(getattr(self, "_sessions_cache_at", 0.0) or 0.0)
+            if self._sessions_cache is None or (cache_at > 0.0 and (time.monotonic() - cache_at) > 1.5):
+                try:
+                    self.get_sessions(force=True)
+                except Exception:
+                    pass
             rec = self._find_session_record(session_id)
             if rec:
-                return str(rec.get("lifecycle") or rec.get("state") or "").lower() == "running"
+                return str(rec.get("lifecycle") or rec.get("state") or "").lower() in (
+                    "running",
+                    "waiting_approval",
+                    "waiting_answer",
+                )
             return False
         if self.injector is not None and hasattr(self.injector, "inspect_composer"):
             try:
@@ -3633,8 +3677,18 @@ class MobileCompanionState:
                         return arr.pop(idx)
         return None
 
-    def dispatch_due_hosted_queues(self) -> list[dict[str, Any]]:
-        """Dispatch FIFO head of any host-managed queue whose target session is no longer busy."""
+    def dispatch_due_hosted_queues(self, min_idle_polls: int = 2) -> list[dict[str, Any]]:
+        """Dispatch FIFO head of any host-managed queue whose target session is genuinely idle.
+
+        Safety guarantees:
+        - Requires `min_idle_polls` consecutive idle observations (~3s at 1.5s poll interval)
+          so brief pauses between tool calls never trigger premature injection.
+        - Never optimistically dispatches when a session is missing from the latest snapshot
+          or still within the post-send grace window.
+        - Passes `require_idle=True` (`--require-idle`) to the desktop injector so if the
+          desktop composer still shows a Stop button, injection aborts WITHOUT pasting and
+          the item is placed back at the head of the host-managed queue.
+        """
         store = self._get_pending_queue_store()
         has_hosted = False
         with self._get_queue_lock():
@@ -3663,8 +3717,9 @@ class MobileCompanionState:
                 if raw_id:
                     busy_by_sid[raw_id] = is_busy
 
-        due: list[dict[str, Any]] = []
+        due: list[tuple[str, dict[str, Any]]] = []
         now_epoch = time.time()
+        required_polls = max(1, int(min_idle_polls))
         with self._get_queue_lock():
             for qk in list(store.keys()):
                 arr = store.get(qk) or []
@@ -3678,12 +3733,25 @@ class MobileCompanionState:
                     continue
                 sid = str(head.get("session_id") or "")
                 raw_sid = sid.split(":", 1)[1] if ":" in sid else sid
-                if sid and (busy_by_sid.get(sid, False) or (raw_sid and busy_by_sid.get(raw_sid, False))):
+                if sid:
+                    known = (sid in busy_by_sid) or (bool(raw_sid) and raw_sid in busy_by_sid)
+                    is_busy = (
+                        not known
+                        or busy_by_sid.get(sid, False)
+                        or (bool(raw_sid) and busy_by_sid.get(raw_sid, False))
+                        or self._is_within_post_send_grace(sid, grace_sec=3.0)
+                    )
+                    if is_busy:
+                        head["_idle_streak"] = 0
+                        continue
+                streak = int(head.get("_idle_streak") or 0) + 1
+                head["_idle_streak"] = streak
+                if streak < required_polls:
                     continue
-                due.append(arr.pop(0))
+                due.append((qk, arr.pop(0)))
 
         dispatched: list[dict[str, Any]] = []
-        for item in due:
+        for qk, item in due:
             aid = str(item.get("agent") or "codex")
             payload = item.get("dispatch_payload") or {}
             txt = str(payload.get("text") or item.get("text") or "").strip()
@@ -3704,7 +3772,18 @@ class MobileCompanionState:
                     skills=list(payload.get("skills") or []) or None,
                     interrupt_first=False,
                     bypass_queue=True,
+                    require_idle=True,
                 )
+                if not res.get("ok") and res.get("error_code") == "target_session_busy":
+                    # Desktop composer still has an active Stop button — put back at head and keep waiting!
+                    item["_idle_streak"] = 0
+                    with self._get_queue_lock():
+                        store.setdefault(qk, []).insert(0, item)
+                    print(
+                        f"[mobile] Deferred hosted queue item {item.get('id')} -> {aid}:{item.get('session_id')} (desktop still busy)",
+                        flush=True,
+                    )
+                    continue
                 self._invalidate_composer_cache(aid)
                 print(
                     f"[mobile] Auto-dispatched hosted queue item {item.get('id')} -> {aid}:{item.get('session_id')} (ok={res.get('ok')})",
@@ -4561,6 +4640,7 @@ class MobileCompanionState:
         project_name: str | None = None,
         project_cwd: str | None = None,
         bypass_queue: bool = False,
+        require_idle: bool = False,
     ) -> dict[str, Any]:
         agent_key = agent_info["id"]
         clean_sid = "" if new_session else (target_session_id or "").strip()
@@ -4571,6 +4651,8 @@ class MobileCompanionState:
         skill_kwargs: dict[str, Any] = {"skills": skill_tokens} if skill_tokens else {}
         if interrupt_first:
             skill_kwargs["interrupt_first"] = True
+        if require_idle:
+            skill_kwargs["require_idle"] = True
         if new_session:
             skill_kwargs["new_session"] = True
             if clean_proj and clean_proj != "未归类对话":
@@ -4694,6 +4776,8 @@ class MobileCompanionState:
                         **extra_route_kwargs,
                     )
                     drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+                    if auto_send and clean_sid:
+                        self._record_session_send_ts(clean_sid)
                     queued_item = None
                     if auto_send and interrupt_first:
                         self._clear_queued_messages(agent_key, clean_sid or None)
@@ -4794,6 +4878,8 @@ class MobileCompanionState:
                         **skill_kwargs,
                     )
                     drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+                    if auto_send and clean_sid:
+                        self._record_session_send_ts(clean_sid)
                     queued_item = None
                     if auto_send and interrupt_first:
                         self._clear_queued_messages(agent_key, clean_sid or None)

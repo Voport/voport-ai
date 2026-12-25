@@ -189,6 +189,7 @@ class MacChatInjector:
         interrupt_first=False,
         new_session=False,
         strict_project_new_session=False,
+        require_idle=False,
         deeplink_url=None,
         project_hint=None,
     ):
@@ -208,6 +209,8 @@ class MacChatInjector:
             args.append('--new-session')
         if strict_project_new_session:
             args.append('--strict-project-new-session')
+        if require_idle:
+            args.append('--require-idle')
         if prompt_permission:
             args.append('--prompt')
         if session_id:
@@ -242,6 +245,7 @@ class MacChatInjector:
             'session_switch_unverified',
             'window_not_found',
             'project_new_session_not_found',
+            'target_session_busy',
         ):
             raise ChatInjectionError(
                 payload.get('message') or f'未找到匹配的 {agent_name} 桌面会话',
