@@ -679,6 +679,10 @@ class QuotaStore:
                     conn.execute("DELETE FROM upload_hashes WHERE sha256 = ?", (h,))
                     conn.commit()
                     return None
+                try:
+                    os.utime(p, None)
+                except OSError:
+                    pass
                 return {
                     "sha256": str(row["sha256"]),
                     "path": str(p),
@@ -689,6 +693,31 @@ class QuotaStore:
                 }
             finally:
                 conn.close()
+
+    def prune_upload_hashes(self, removed_paths: list[str] | None = None) -> int:
+        """Delete upload_hashes rows for explicitly removed paths and any missing files on disk."""
+        removed_set = {str(p) for p in (removed_paths or []) if p}
+        pruned = 0
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute("SELECT sha256, path FROM upload_hashes").fetchall()
+                stale_hashes: list[str] = []
+                for row in rows:
+                    sha = str(row["sha256"])
+                    p_str = str(row["path"] or "")
+                    if p_str in removed_set or not p_str or not Path(p_str).is_file():
+                        stale_hashes.append(sha)
+                if stale_hashes:
+                    conn.executemany(
+                        "DELETE FROM upload_hashes WHERE sha256 = ?",
+                        [(h,) for h in stale_hashes],
+                    )
+                    conn.commit()
+                    pruned = len(stale_hashes)
+            finally:
+                conn.close()
+        return pruned
 
     def record_upload_hash(self, sha256: str, path: str, filename: str, size: int, mime: str = "") -> None:
         h = str(sha256 or "").strip().lower()

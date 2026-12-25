@@ -83,6 +83,15 @@ class TestQuotaStore(unittest.TestCase):
             img.unlink()
             self.assertIsNone(store.lookup_upload_hash(sha))
 
+            # Explicit prune_upload_hashes removes both deleted and listed paths
+            img2 = root / "sample2.jpg"
+            img2.write_bytes(b"another-image")
+            sha2 = "b" * 64
+            store.record_upload_hash(sha2, str(img2), "sample2.jpg", 13, "image/jpeg")
+            pruned = store.prune_upload_hashes([str(img2)])
+            self.assertEqual(pruned, 1)
+            self.assertIsNone(store.lookup_upload_hash(sha2))
+
 
 if __name__ == "__main__":
     unittest.main()

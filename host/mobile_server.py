@@ -3559,6 +3559,7 @@ class MobileCompanionState:
         now = float(now_epoch if now_epoch is not None else time.time())
         removed_count = 0
         removed_bytes = 0
+        removed_paths: list[str] = []
         with self._upload_cleanup_lock:
             enabled = bool(self._upload_cleanup_enabled)
             days = 30 if int(self._upload_cleanup_days) == 30 else 7
@@ -3573,11 +3574,16 @@ class MobileCompanionState:
                             st = p.stat()
                             if st.st_mtime < cutoff:
                                 p.unlink()
+                                removed_paths.append(str(p))
                                 removed_count += 1
                                 removed_bytes += st.st_size
                         except OSError:
                             continue
                 except OSError:
+                    pass
+                try:
+                    self.quota_store.prune_upload_hashes(removed_paths)
+                except Exception:
                     pass
                 self._upload_last_cleanup_mono = time.monotonic()
                 if removed_count > 0:
