@@ -5036,19 +5036,23 @@ class MobileCompanionState:
         return None
 
     def _record_sent_history(
-        self, agent_key: str, text: str, auto_send: bool, source: str
+        self, agent_key: str, text: str, auto_send: bool, source: str, *, dedup_recent: bool = False
     ) -> tuple[dict[str, list[str]], dict[str, list[dict[str, Any]]]]:
         with self.drafts_lock:
             self.drafts.setdefault(agent_key, [])
+            recent = self.history.get(agent_key, [])[-5:]
+            is_dup = dedup_recent and any(item.get("text") == text for item in recent)
             if auto_send:
                 self.drafts[agent_key].clear()
                 for item in self.history.get(agent_key, []):
                     if item.get("status") == "draft":
                         item["status"] = "sent"
-                self._append_history_locked(agent_key, text, "sent", source)
+                if not is_dup:
+                    self._append_history_locked(agent_key, text, "sent", source)
             else:
                 self.drafts[agent_key].append(text)
-                self._append_history_locked(agent_key, text, "draft", source)
+                if not is_dup:
+                    self._append_history_locked(agent_key, text, "draft", source)
             drafts_copy = {k: list(v) for k, v in self.drafts.items()}
             history_copy = {k: [dict(x) for x in v] for k, v in self.history.items()}
         if auto_send:
@@ -5229,7 +5233,7 @@ class MobileCompanionState:
                     "segments": segments,
                 },
             )
-            drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+            drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
             self._invalidate_composer_cache(agent_key)
             print(
                 f"[mobile] Held in host-managed queue ({agent_info['name']} session={raw_sid_q[:12]}, id={queued_item['id']}): {display_text}",
@@ -5313,7 +5317,7 @@ class MobileCompanionState:
                         **skill_kwargs,
                         **extra_route_kwargs,
                     )
-                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
                     if auto_send and clean_sid:
                         self._record_session_send_ts(clean_sid)
                     queued_item = None
@@ -5415,7 +5419,7 @@ class MobileCompanionState:
                         require_window_match=True,
                         **skill_kwargs,
                     )
-                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
                     if auto_send and clean_sid:
                         self._record_session_send_ts(clean_sid)
                     queued_item = None
@@ -5522,7 +5526,7 @@ class MobileCompanionState:
                 agent_id=LEGACY_AGENT_IDS.get(agent_key, -1),
                 **skill_kwargs,
             )
-            drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source)
+            drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
             queued_item = None
             if auto_send and interrupt_first:
                 self._clear_queued_messages(agent_key, clean_sid or None)

@@ -13,6 +13,25 @@ from unittest import mock
 import mobile_server as ms
 import pairing
 
+_PAIR_TEST_TMPDIR: tempfile.TemporaryDirectory | None = None
+_PAIR_ORIG_HISTORY_FILE: Path | None = None
+
+
+def setUpModule() -> None:
+    global _PAIR_TEST_TMPDIR, _PAIR_ORIG_HISTORY_FILE
+    _PAIR_TEST_TMPDIR = tempfile.TemporaryDirectory(prefix="voport_test_pair_")
+    _PAIR_ORIG_HISTORY_FILE = ms.HISTORY_FILE
+    ms.HISTORY_FILE = Path(_PAIR_TEST_TMPDIR.name) / "mobile_history.json"
+
+
+def tearDownModule() -> None:
+    global _PAIR_TEST_TMPDIR, _PAIR_ORIG_HISTORY_FILE
+    if _PAIR_ORIG_HISTORY_FILE is not None:
+        ms.HISTORY_FILE = _PAIR_ORIG_HISTORY_FILE
+    if _PAIR_TEST_TMPDIR is not None:
+        _PAIR_TEST_TMPDIR.cleanup()
+        _PAIR_TEST_TMPDIR = None
+
 
 def _gf_poly_eval(coeffs: list[int], x: int) -> int:
     acc = 0
@@ -428,6 +447,137 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 perm = inj.check_permission()
                 val = bool(perm[0]) if isinstance(perm, tuple) else bool(perm)
                 self.assertIsInstance(val, bool)
+
+    def test_desktop_console_resizable_and_upgraded_layout(self):
+        import tray_app
+
+        with tempfile.TemporaryDirectory() as td:
+            sf = Path(td) / "ui_window_state.json"
+            self.assertEqual(
+                tray_app.load_ui_window_size(sf),
+                (tray_app.DEFAULT_UI_WIDTH, tray_app.DEFAULT_UI_HEIGHT),
+            )
+            tray_app.save_ui_window_size(1120, 740, sf)
+            self.assertEqual(tray_app.load_ui_window_size(sf), (1120, 740))
+            tray_app.save_ui_window_size(200, 100, sf)
+            self.assertEqual(
+                tray_app.load_ui_window_size(sf),
+                (tray_app.MIN_UI_WIDTH, tray_app.MIN_UI_HEIGHT),
+            )
+
+        tray_src = (Path(__file__).resolve().parent / "tray_app.py").read_text(encoding="utf-8")
+        self.assertNotIn("resizable=False", tray_src)
+        self.assertIn("resizable=True", tray_src)
+        self.assertIn("重启桥接服务", tray_src)
+        self.assertIn("打开日志目录", tray_src)
+
+        pair_html = ms.render_pair_page_html(self.state.pair_info(self.port))
+        self.assertIn('data-pair-nav="balances"', pair_html)
+        self.assertIn('id="view-balances"', pair_html)
+        self.assertIn('id="nav-badge-balances"', pair_html)
+        self.assertIn('id="nav-badge-devices"', pair_html)
+        self.assertIn('id="pair-lang-btn"', pair_html)
+        self.assertIn('id="open-logs-btn"', pair_html)
+        self.assertNotIn("color:#0f172a", pair_html)
+        self.assertNotIn("color:#475569", pair_html)
+
+    def test_antigravity_ignores_ax_choice_false_positives(self):
+        fake_inj = mock.MagicMock()
+        fake_inj.inspect_prompt.return_value = {
+            "ok": True,
+            "found": True,
+            "kind": "choice",
+            "title": "2 台在线 · 共 3 台",
+            "options": [
+                {"index": 0, "label": "Display the source diff", "selected": True},
+                {"index": 1, "label": "Display the rich diff", "selected": False},
+            ],
+            "actions": [{"id": "submit", "label": "Submit"}],
+        }
+        orig_inj = self.state.injector
+        self.state.injector = fake_inj
+        try:
+            with mock.patch.object(
+                ms.get_adapter("antigravity"),
+                "find_pending_prompt",
+                return_value={"found": False},
+            ):
+                res = self.state.get_interactive_prompt("antigravity")
+                self.assertTrue(res["ok"])
+                self.assertFalse(res["found"])
+
+                # Genuine approval dialog from AX must still pass through
+                fake_inj.inspect_prompt.return_value = {
+                    "ok": True,
+                    "found": True,
+                    "kind": "approval",
+                    "title": "Run shell command?",
+                    "options": [],
+                    "actions": [
+                        {"id": "approve", "label": "Allow"},
+                        {"id": "deny", "label": "Deny"},
+                    ],
+                }
+                self.state._prompt_cache = {}
+                res2 = self.state.get_interactive_prompt("antigravity")
+                self.assertTrue(res2["ok"])
+                self.assertTrue(res2["found"])
+                self.assertEqual(res2["kind"], "approval")
+        finally:
+            self.state.injector = orig_inj
+
+    def test_hosted_queue_persists_across_server_restart(self):
+        cls = type(self.state)
+        with tempfile.TemporaryDirectory() as td:
+            qfile = Path(td) / "hosted_queues.json"
+            s1 = cls.__new__(cls)
+            s1._hosted_queue_path = qfile
+            s1._sessions_cache = None
+            item = s1._record_queued_message(
+                "antigravity",
+                "antigravity:sess-1",
+                "重启后也绝对不能丢的消息",
+                hosted=True,
+                dispatch_payload={"text": "重启后也绝对不能丢的消息", "target_session_id": "antigravity:sess-1"},
+                session_title="测试会话",
+            )
+            self.assertTrue(qfile.is_file())
+
+            # Simulate fresh server process restart
+            s2 = cls.__new__(cls)
+            s2._hosted_queue_path = qfile
+            restored = s2._get_pending_queue_store()
+            qkey = s2._composer_queue_key("antigravity", "antigravity:sess-1")
+            self.assertEqual(len(restored.get(qkey) or []), 1)
+            self.assertEqual(restored[qkey][0]["id"], item["id"])
+            self.assertEqual(restored[qkey][0]["text"], "重启后也绝对不能丢的消息")
+            self.assertEqual(restored[qkey][0]["dispatch_payload"]["target_session_id"], "antigravity:sess-1")
+
+            # Cancelling removes persisted file cleanly
+            s2._clear_queued_messages("antigravity", "antigravity:sess-1", queue_id=item["id"])
+            self.assertFalse(qfile.exists())
+
+    def test_retry_session_invokes_injector_click_retry(self):
+        fake_inj = mock.MagicMock()
+        fake_inj.click_retry.return_value = {
+            "ok": True,
+            "code": "ok",
+            "message": "已点击桌面端「Retry」重试",
+            "strategy": "ax_retry_button",
+        }
+        orig_inj = self.state.injector
+        self.state.injector = fake_inj
+        try:
+            res = self.state.retry_session(
+                "antigravity",
+                session_id="antigravity:conv-1",
+                session_title="My Session",
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["strategy"], "ax_retry_button")
+            fake_inj.click_retry.assert_called_once()
+        finally:
+            self.state.injector = orig_inj
 
 
 if __name__ == "__main__":

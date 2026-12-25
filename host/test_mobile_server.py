@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import base64
 import json
+import os
 import tempfile
 import time
 import unittest
@@ -11,6 +14,33 @@ from zoneinfo import ZoneInfo
 
 import mobile_server as ms
 import workbuddy_usage
+
+_TEST_TMPDIR: tempfile.TemporaryDirectory | None = None
+_ORIG_HISTORY_FILE: Path | None = None
+_ORIG_HOSTED_QUEUE_ENV: str | None = None
+
+
+def setUpModule() -> None:
+    """Isolate persisted history & hosted-queue files so tests never pollute real user data."""
+    global _TEST_TMPDIR, _ORIG_HISTORY_FILE, _ORIG_HOSTED_QUEUE_ENV
+    _TEST_TMPDIR = tempfile.TemporaryDirectory(prefix="voport_test_ms_")
+    _ORIG_HISTORY_FILE = ms.HISTORY_FILE
+    _ORIG_HOSTED_QUEUE_ENV = os.environ.get("VOPORT_HOSTED_QUEUE_PATH")
+    ms.HISTORY_FILE = Path(_TEST_TMPDIR.name) / "mobile_history.json"
+    os.environ["VOPORT_HOSTED_QUEUE_PATH"] = "none"
+
+
+def tearDownModule() -> None:
+    global _TEST_TMPDIR, _ORIG_HISTORY_FILE, _ORIG_HOSTED_QUEUE_ENV
+    if _ORIG_HISTORY_FILE is not None:
+        ms.HISTORY_FILE = _ORIG_HISTORY_FILE
+    if _ORIG_HOSTED_QUEUE_ENV is None:
+        os.environ.pop("VOPORT_HOSTED_QUEUE_PATH", None)
+    else:
+        os.environ["VOPORT_HOSTED_QUEUE_PATH"] = _ORIG_HOSTED_QUEUE_ENV
+    if _TEST_TMPDIR is not None:
+        _TEST_TMPDIR.cleanup()
+        _TEST_TMPDIR = None
 
 
 class TestMobileServerParsing(unittest.TestCase):
@@ -597,6 +627,9 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         self.assertEqual(fake.inject_target.call_args.kwargs.get("text"), "第二条排队")
         self.assertTrue(fake.inject_target.call_args.kwargs.get("require_idle"))
         self.assertEqual(state.get_local_queues_summary()["count"], 0)
+        # Auto-dispatching a hosted queue item must NOT duplicate it in mobile_history
+        ag_hist = [h["text"] for h in state.get_history().get("antigravity", [])]
+        self.assertEqual(ag_hist.count("第二条排队"), 1)
 
     def test_host_managed_queue_requeues_when_desktop_still_busy_and_post_send_grace(self):
         from chat_injector import ChatInjectionError
