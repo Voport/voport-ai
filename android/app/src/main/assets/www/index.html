@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=255">
+  <link rel="stylesheet" href="styles.css?v=256">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -369,7 +369,7 @@
               <span class="settings-sec-pill">独立皮肤与 Agent</span>
             </div>
             <article class="settings-card settings-computers-card">
-              <span class="settings-sub" data-i18n="set.devices_sub">点左侧切换当前电脑，点右侧「配置」一站式管理连接、Agent 与专属皮肤</span>
+              <span class="settings-sub" data-i18n="set.devices_sub">点左侧切换当前电脑，点右侧「皮肤与 Agent」管理该电脑的专属设置</span>
 
               <div id="deviceList" class="device-list"></div>
 
@@ -471,12 +471,13 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.3 · b255</span>
+                <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.3 · b256</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 255)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 256)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -506,6 +507,10 @@
                   <span class="kv-k" data-i18n="set.kv_link">连接链路</span><span id="sheetTransport" class="kv-v mono">--</span>
                   <span class="kv-k" data-i18n="set.kv_asr">离线语音引擎</span><span id="sheetAsr" class="kv-v">--</span>
                   <span class="kv-k" data-i18n="set.kv_perm">系统控制权限</span><span id="sheetPerm" class="kv-v">--</span>
+                </div>
+                <div class="device-detail-actions" id="deviceDetailActions">
+                  <button type="button" class="btn-tonal" id="deviceDetailRenameBtn">重命名备注</button>
+                  <button type="button" class="btn-danger-tonal" id="deviceDetailDeleteBtn">移除此电脑</button>
                 </div>
               </article>
 
@@ -868,16 +873,32 @@
             <div class="settings-group" data-settings-panel="about" hidden>
               <article class="settings-card" id="appUpdateCard">
                 <div class="settings-card-head">
-                  <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
-                  <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）拉取新版并校验 SHA-256</span>
+                  <div class="settings-title-bar">
+                    <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
+                    <span class="settings-count-badge mono" id="appUpdateVerPill">v1.4.3</span>
+                  </div>
+                  <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）检查最新版本并校验 SHA-256</span>
                 </div>
                 <div class="update-progress-wrap" id="appUpdateProgressWrap" hidden>
                   <div class="update-progress-track"><div class="update-progress-bar" id="appUpdateProgressBar"></div></div>
                 </div>
                 <div class="update-actions-row">
-                  <button type="button" class="btn-secondary" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
-                  <button type="button" class="btn-primary" id="btnApplyUpdate" hidden>升级到最新版本</button>
+                  <button type="button" class="btn-tonal" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
+                  <button type="button" class="btn-filled" id="btnApplyUpdate" hidden>升级到最新版本</button>
                   <button type="button" class="btn-ghost" id="btnOpenRelease" data-i18n="update.open_release">打开发布页 ↗</button>
+                </div>
+              </article>
+
+              <article class="settings-card github-star-card" id="githubStarCard">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading">喜欢 VoPort AI？送我们一颗 ★ Star</h2>
+                  <span class="settings-sub">VoPort AI 完全开源免费。如果它让你的 AI 工作流更顺手，欢迎去 GitHub 点一颗 Star，这是我们持续更新的最大动力！</span>
+                </div>
+                <div class="update-actions-row">
+                  <button type="button" class="btn-github-star" id="btnStarGithub">
+                    <span aria-hidden="true">★</span>
+                    <span>去 GitHub 点 Star 支持 ↗</span>
+                  </button>
                 </div>
               </article>
             </div>
@@ -1007,6 +1028,18 @@
         <button id="renameSaveBtn" class="btn-filled" type="submit" data-i18n="modal.save">保存</button>
       </div>
     </form>
+  </div>
+
+  <!-- Center Modal: Confirm Delete Computer -->
+  <div id="confirmDeleteDeviceModal" class="center-modal" role="dialog" aria-modal="true" aria-labelledby="confirmDelTitle" hidden>
+    <div class="center-modal-card">
+      <h2 id="confirmDelTitle" class="modal-title">移除这台电脑？</h2>
+      <p id="confirmDelDesc" class="modal-subtitle">确定要移除这台电脑吗？移除后可随时重新扫码配对。</p>
+      <div class="modal-actions-row">
+        <button id="confirmDelCancelBtn" class="btn-tonal" type="button">取消</button>
+        <button id="confirmDelOkBtn" class="btn-danger-filled" type="button">确认移除</button>
+      </div>
+    </div>
   </div>
 
   <!-- Bottom Sheet Drawer: Full Session Reply Reader (On-Demand Markdown) -->
@@ -1223,6 +1256,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=255"></script>
+  <script src="app.js?v=256"></script>
 </body>
 </html>

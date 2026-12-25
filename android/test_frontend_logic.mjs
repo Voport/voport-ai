@@ -375,4 +375,9 @@ test("Settings uses Scheme B scoped directory (per-computer all-in-one + global 
   assert.match(appJs, /function closeSettingsDetail\(/, "closeSettingsDetail must exist");
   assert.match(appJs, /function updateSettingsSummaries\(/, "updateSettingsSummaries must exist");
   assert.match(stylesCss, /@media \(min-width: 720px\)\s*\{\s*\.settings-split-shell/, "Wide screens >= 720px must switch to split layout");
+  assert.doesNotMatch(appJs, /\bgetDeviceBaseUrl\b/, "checkForAppUpdate must not call undefined getDeviceBaseUrl");
+  assert.match(indexHtml, /id="settingsUpdateDot"/, "About row must include update red dot");
+  assert.match(indexHtml, /id="btnStarGithub"/, "About page must include GitHub Star button");
+  assert.match(indexHtml, /id="confirmDeleteDeviceModal"/, "Deleting a computer must require confirmation modal");
+  assert.match(appJs, /皮肤与 Agent ›/, "Computer row CTA must clearly advertise Skin & Agent settings");
 });

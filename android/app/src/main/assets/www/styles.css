@@ -6721,5 +6721,109 @@ body.desk-mode-active .app-shell {
   background: var(--swiss-accent);
 }
 
+/* Update badge red dot, tactile buttons, GitHub Star CTA & per-computer Danger actions */
+.settings-update-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #ef4444 22%, transparent);
+  flex-shrink: 0;
+}
+.settings-dir-summary.has-update {
+  color: #ef4444;
+  font-weight: 700;
+}
+.update-actions-row .btn-tonal,
+.update-actions-row .btn-filled,
+.update-actions-row .btn-ghost {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.update-actions-row .btn-tonal {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+.update-actions-row .btn-filled {
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-ink);
+  border: 1px solid var(--primary-btn-bg);
+}
+
+.github-star-card {
+  border-color: color-mix(in srgb, #f59e0b 32%, var(--line-strong));
+  background: color-mix(in srgb, #f59e0b 6%, var(--surface));
+}
+.btn-github-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, #f59e0b 48%, transparent);
+  background: color-mix(in srgb, #f59e0b 16%, var(--surface));
+  color: #d97706;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .btn-github-star {
+  color: #fbbf24;
+}
+.btn-github-star:active {
+  transform: scale(0.98);
+}
+
+.device-detail-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 4px;
+}
+.device-detail-actions .btn-tonal,
+.device-detail-actions .btn-danger-tonal {
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-danger-tonal {
+  background: color-mix(in srgb, #ef4444 10%, var(--surface-2));
+  color: #ef4444;
+  border: 1px solid color-mix(in srgb, #ef4444 28%, transparent);
+}
+.btn-danger-filled {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:root[data-skin="agentpager"] .btn-github-star,
+:root[data-skin="agentpager"] .btn-danger-tonal,
+:root[data-skin="agentpager"] .btn-danger-filled,
+:root[data-skin="agentpager"] .update-actions-row .btn-tonal,
+:root[data-skin="agentpager"] .update-actions-row .btn-filled,
+:root[data-skin="agentpager"] .update-actions-row .btn-ghost {
+  border-radius: 0;
+}
+
+
 
 

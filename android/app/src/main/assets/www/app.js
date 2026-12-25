@@ -4301,15 +4301,7 @@
             </span>
           </button>
           <div class="device-actions">
-            <button class="device-config-btn" type="button" data-config-dev="${escapeHtml(dev.id)}" aria-label="配置该电脑">配置 ›</button>
-            ${dev.builtin ? "" : `
-              <button class="device-edit-btn" type="button" data-rename-dev="${escapeHtml(dev.id)}" aria-label="重命名电脑">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>
-              </button>
-              <button class="device-del-btn" type="button" data-del-dev="${escapeHtml(dev.id)}" aria-label="删除设备">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"></path></svg>
-              </button>
-            `}
+            <button class="device-config-btn" type="button" data-config-dev="${escapeHtml(dev.id)}" aria-label="配置该电脑的皮肤与 Agent">皮肤与 Agent ›</button>
           </div>
         </div>
       `;
@@ -4336,30 +4328,39 @@
         openSettingsDetail("devices", true);
       });
     });
+    });
+  }
 
-    container.querySelectorAll("[data-rename-dev]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        haptic("click");
-        openRenameModal(btn.dataset.renameDev);
-      });
-    });
+  function openDeleteDeviceConfirm(devId) {
+    const dev = state.devices.find((d) => d.id === devId);
+    if (!dev || dev.builtin) return;
+    state.deletingDeviceId = dev.id;
+    const name = getDeviceDisplayName(dev);
+    if ($("confirmDelDesc")) {
+      $("confirmDelDesc").textContent = `确定要移除电脑「${name}」吗？移除后可随时重新扫码配对。`;
+    }
+    if ($("confirmDeleteDeviceModal")) $("confirmDeleteDeviceModal").hidden = false;
+  }
 
-    container.querySelectorAll("[data-del-dev]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.delDev;
-        haptic("click");
-        state.devices = state.devices.filter((d) => d.id !== id);
-        state.hostPool.delete(id);
-        if (state.activeDeviceId === id) {
-          state.activeDeviceId = state.devices[0] ? state.devices[0].id : "";
-        }
-        saveDevices();
-        renderDeviceList();
-        renderHostDropdown();
-        showSnack("已移除该电脑");
-      });
-    });
-    });
+  function closeDeleteDeviceConfirm() {
+    state.deletingDeviceId = null;
+    if ($("confirmDeleteDeviceModal")) $("confirmDeleteDeviceModal").hidden = true;
+  }
+
+  function confirmDeleteDevice() {
+    const id = state.deletingDeviceId;
+    closeDeleteDeviceConfirm();
+    if (!id) return;
+    state.devices = state.devices.filter((d) => d.id !== id);
+    state.hostPool.delete(id);
+    if (state.activeDeviceId === id) {
+      state.activeDeviceId = state.devices[0] ? state.devices[0].id : "";
+    }
+    saveDevices();
+    renderDeviceList();
+    renderHostDropdown();
+    closeSettingsDetail();
+    showSnack("已移除该电脑");
   }
 
   function renderDiscoveredHosts() {
@@ -8380,6 +8381,7 @@
     if ($("replyReaderDrawer") && !$("replyReaderDrawer").hidden) { closeReplyReader(); return true; }
     if (state.composeTrayOpen) { closeSkillPicker(); return true; }
     if ($("historyDrawer") && !$("historyDrawer").hidden) { closeHistoryDrawer(); return true; }
+    if ($("confirmDeleteDeviceModal") && !$("confirmDeleteDeviceModal").hidden) { closeDeleteDeviceConfirm(); return true; }
     if (state.tab === "settings" && $("settingsSplitShell") && $("settingsSplitShell").classList.contains("is-detail-open")) {
       closeSettingsDetail();
       return true;
@@ -8567,6 +8569,7 @@
     if ($("settingsDetailTitle")) $("settingsDetailTitle").textContent = dTitle;
     if ($("settingsDetailScope")) $("settingsDetailScope").textContent = dScope;
     if ($("deviceDetailHeading")) $("deviceDetailHeading").textContent = `${curDevName} · 连接状态`;
+    if ($("deviceDetailActions")) $("deviceDetailActions").hidden = !curDev || !!curDev.builtin;
     if (resetScroll && state.tab === "settings" && $("mainScroll")) {
       $("mainScroll").scrollTop = 0;
     }
@@ -8767,6 +8770,39 @@
       $("settingsBackBtn").addEventListener("click", () => {
         haptic("click");
         closeSettingsDetail();
+      });
+    }
+    if ($("deviceDetailRenameBtn")) {
+      $("deviceDetailRenameBtn").addEventListener("click", () => {
+        const dev = getActiveDevice();
+        if (!dev) return;
+        haptic("click");
+        openRenameModal(dev.id);
+      });
+    }
+    if ($("deviceDetailDeleteBtn")) {
+      $("deviceDetailDeleteBtn").addEventListener("click", () => {
+        const dev = getActiveDevice();
+        if (!dev) return;
+        haptic("click");
+        openDeleteDeviceConfirm(dev.id);
+      });
+    }
+    if ($("confirmDelCancelBtn")) {
+      $("confirmDelCancelBtn").addEventListener("click", () => {
+        haptic("click");
+        closeDeleteDeviceConfirm();
+      });
+    }
+    if ($("confirmDelOkBtn")) {
+      $("confirmDelOkBtn").addEventListener("click", () => {
+        haptic("click");
+        confirmDeleteDevice();
+      });
+    }
+    if ($("confirmDeleteDeviceModal")) {
+      $("confirmDeleteDeviceModal").addEventListener("click", (e) => {
+        if (e.target === $("confirmDeleteDeviceModal")) closeDeleteDeviceConfirm();
       });
     }
     if ($("hapticEnabledToggle")) {
@@ -10013,16 +10049,31 @@
     }
   };
 
-  async function checkForAppUpdate(force) {
+  function setAppUpdateBadge(hasNewer, latestTag) {
+    const dot = $("settingsUpdateDot");
+    const sum = $("sumSetAbout");
+    if (dot) dot.hidden = !hasNewer;
+    if (sum) {
+      sum.classList.toggle("has-update", !!hasNewer);
+      if (hasNewer && latestTag) {
+        sum.textContent = `新版本 ${latestTag}`;
+      } else {
+        sum.textContent = `v${APP_CURRENT_VERSION} · 最新`;
+      }
+    }
+  }
+
+  async function checkForAppUpdate(force, opts) {
+    const silent = !!(opts && opts.silent);
     const subEl = $("appUpdateSub");
     const applyBtn = $("btnApplyUpdate");
     const checkBtn = $("btnCheckUpdate");
-    if (checkBtn) checkBtn.disabled = true;
-    if (subEl) subEl.textContent = t("update.checking");
+    if (!silent && checkBtn) checkBtn.disabled = true;
+    if (!silent && subEl) subEl.textContent = t("update.checking");
     try {
       let info = null;
       const dev = getActiveDevice();
-      const baseUrl = dev ? getDeviceBaseUrl(dev) : "";
+      const baseUrl = String(state.activeBaseUrl || "").replace(/\/+$/, "");
       if (baseUrl) {
         try {
           const res = await nativeRequest(
@@ -10030,31 +10081,40 @@
             `${baseUrl}/api/update/check${force ? "?force=1" : ""}`,
             "",
             12000,
-            dev.token || "",
+            (dev && dev.token) || "",
           );
           if (res.ok && res.body) {
             const parsed = JSON.parse(res.body);
             if (parsed && parsed.ok && parsed.latest_tag) {
               info = parsed;
               info._proxyBase = baseUrl;
-              info._proxyToken = dev.token || "";
+              info._proxyToken = (dev && dev.token) || "";
             }
           }
         } catch (_) {}
       }
       if (!info) {
-        const ghRes = await nativeRequest(
-          "GET",
-          "https://api.github.com/repos/Voport/voport-ai/releases/latest",
-          "",
-          12000,
-          "",
-        );
-        if (!ghRes.ok || !ghRes.body) {
-          throw new Error(`HTTP ${ghRes.status || 0}`);
+        let gh = null;
+        if (native && typeof native.httpRequest === "function") {
+          const ghRes = await nativeRequest(
+            "GET",
+            "https://api.github.com/repos/Voport/voport-ai/releases/latest",
+            "",
+            12000,
+            "",
+          );
+          if (!ghRes.ok || !ghRes.body) {
+            throw new Error(`GitHub HTTP ${ghRes.status || 0}`);
+          }
+          gh = JSON.parse(ghRes.body);
+        } else {
+          const resp = await fetch("https://api.github.com/repos/Voport/voport-ai/releases/latest", {
+            headers: { Accept: "application/vnd.github+json" },
+          });
+          if (!resp.ok) throw new Error(`GitHub HTTP ${resp.status}`);
+          gh = await resp.json();
         }
-        const gh = JSON.parse(ghRes.body);
-        const tag = String(gh.tag_name || "").trim();
+        const tag = String((gh && gh.tag_name) || "").trim();
         if (!tag) throw new Error("Empty release tag");
         const ver = tag.replace(/^v/i, "");
         const apkAsset = (gh.assets || []).find((a) => a && a.name === "VoPort-Android.apk");
@@ -10073,7 +10133,9 @@
         };
       }
       latestUpdateInfo = info;
+      prefSet("last_update_check_ts", String(Date.now()));
       const hasNewer = isSemverNewer(info.latest_version || info.latest_tag, APP_CURRENT_VERSION);
+      setAppUpdateBadge(hasNewer, info.latest_tag);
       if (hasNewer) {
         if (subEl) subEl.textContent = t("update.available", { tag: info.latest_tag, ver: APP_CURRENT_VERSION });
         if (applyBtn) {
@@ -10081,14 +10143,16 @@
           applyBtn.textContent = t("update.install_btn", { tag: info.latest_tag });
         }
       } else {
-        if (subEl) subEl.textContent = t("update.up_to_date", { ver: APP_CURRENT_VERSION });
+        if (subEl) subEl.textContent = `已是最新版本（v${APP_CURRENT_VERSION}）`;
         if (applyBtn) applyBtn.hidden = true;
       }
     } catch (err) {
-      const msg = (err && err.message) ? err.message : String(err || "Network error");
-      if (subEl) subEl.textContent = t("update.failed", { err: msg });
+      if (!silent) {
+        const msg = (err && err.message) ? err.message : String(err || "Network error");
+        if (subEl) subEl.textContent = t("update.failed", { err: msg });
+      }
     } finally {
-      if (checkBtn) checkBtn.disabled = false;
+      if (!silent && checkBtn) checkBtn.disabled = false;
     }
   }
 
@@ -10096,12 +10160,30 @@
     const checkBtn = $("btnCheckUpdate");
     const applyBtn = $("btnApplyUpdate");
     const openBtn = $("btnOpenRelease");
+    const starBtn = $("btnStarGithub");
     if (checkBtn) {
       checkBtn.addEventListener("click", () => {
         haptic("click");
         checkForAppUpdate(true);
       });
     }
+    if (starBtn) {
+      starBtn.addEventListener("click", () => {
+        haptic("click");
+        const repoUrl = "https://github.com/Voport/voport-ai";
+        if (native && typeof native.openExternalUrl === "function") {
+          native.openExternalUrl(repoUrl);
+        } else {
+          window.open(repoUrl, "_blank", "noopener");
+        }
+      });
+    }
+    setTimeout(() => {
+      const lastTs = Number(prefGet("last_update_check_ts", "0") || 0);
+      if (Date.now() - lastTs > 3 * 3600 * 1000) {
+        checkForAppUpdate(false, { silent: true });
+      }
+    }, 3500);
     if (applyBtn) {
       applyBtn.addEventListener("click", () => {
         haptic("click");

@@ -1191,6 +1191,21 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   .status-meta-group {{ display: flex; align-items: center; gap: 8px; flex-shrink: 0; }}
   .ver-btn {{ border: none; background: transparent; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }}
   .ver-btn:hover {{ background: rgba(128, 138, 156, 0.1); color: var(--ink); }}
+  .star-mini-link {{
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; text-decoration: none;
+    color: #d97706; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.28);
+    transition: background 140ms ease, transform 120ms ease;
+  }}
+  .star-mini-link:hover {{ background: rgba(245, 158, 11, 0.22); }}
+  .star-cta-btn {{
+    border: 1px solid rgba(245, 158, 11, 0.42); background: rgba(245, 158, 11, 0.14); color: #d97706;
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 8px;
+    cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }}
+  .star-cta-btn:hover {{ background: rgba(245, 158, 11, 0.24); }}
+  html[data-theme="dark"] .star-mini-link,
+  html[data-theme="dark"] .star-cta-btn {{ color: #fbbf24; }}
   .theme-btn {{ width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }}
   .theme-btn:hover {{ color: var(--ink); border-color: var(--line-strong); }}
 
@@ -1560,6 +1575,15 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
               <button type="button" id="sys-fix-btn">{sys_fix_label}</button>
             </div>
           </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title">喜欢 VoPort AI？送我们一颗 ★ Star</div>
+              <div class="row-desc">开源免费，每一颗 GitHub Star 都是持续打磨与适配新 Agent 的最大动力。</div>
+            </div>
+            <div class="row-actions">
+              <a id="pair-star-btn" href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-cta-btn">★ 去 GitHub 点赞 ↗</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1571,6 +1595,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       <div class="agent-chips" id="installed-agents-bar"></div>
     </div>
     <div class="status-meta-group">
+      <a href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-mini-link" title="在 GitHub 上给 VoPort AI 点颗 Star">★ Star</a>
       <button type="button" class="ver-btn" id="side-ver-btn">v{html.escape(APP_VERSION)}</button>
       <button type="button" class="lang-btn" id="pair-lang-btn" title="Switch Chinese / English" aria-label="Switch language">EN</button>
       <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
