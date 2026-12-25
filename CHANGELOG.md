@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Claude Desktop (`claude-desktop`) session discovery**: Scan both `Claude` and `Claude-3p` data directories (`local-agent-mode-sessions` + `claude-code-sessions`), merge `local_<uuid>.json` metadata (titles, `userSelectedFolders` project grouping, canonical session IDs) with `<short8>/audit.jsonl`, handle `command_lifecycle` / `result` completion events, and support full-reply expansion for `audit.jsonl`.
+- **DeepSeek Harness (`dsh`) session discovery**: Read `~/.dsh/storages/session_projcache/sessions/session-*.json` and `workspace.json` (in addition to plain `*.jsonl` fallback) so DeepSeek Harness desktop sessions, titles, project grouping, live running/waiting states, and full-reply turns appear on mobile.
+
 ## [1.4.3] - 2026-12-25
 
 ### Added

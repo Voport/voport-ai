@@ -1554,6 +1554,138 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(res["turns"][3]["text"], "本次定时发布检查完成。")
             self.assertNotIn("<heartbeat>", res["turns"][3]["text"])
 
+    def test_claude_desktop_local_agent_mode_sessions_and_full_reply(self):
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            # Simulate Claude-3p local-agent-mode-sessions structure
+            base = home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions" / "org1" / "acc1"
+            sid = "97a32e5e-da22-40f5-b354-ba9bca7608d7"
+            short_dir = base / sid[:8]
+            short_dir.mkdir(parents=True)
+            (base / f"local_{sid}.json").write_text(json.dumps({
+                "sessionId": f"local_{sid}",
+                "cliSessionId": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                "title": "voport 项目内容",
+                "userSelectedFolders": ["/Users/tester/My-AI/AI-Passport"],
+                "createdAt": 1798100677513,
+                "lastActivityAt": 1798101725057,
+            }), encoding="utf-8")
+            audit_lines = [
+                json.dumps({
+                    "type": "user",
+                    "session_id": sid,
+                    "timestamp": "2026-12-24T08:24:37Z",
+                    "message": {"role": "user", "content": "帮我看一下这个项目"},
+                }),
+                json.dumps({
+                    "type": "command_lifecycle",
+                    "session_id": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                    "state": "started",
+                    "timestamp": "2026-12-24T08:24:40Z",
+                }),
+                json.dumps({
+                    "type": "assistant",
+                    "session_id": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                    "timestamp": "2026-12-24T08:25:01Z",
+                    "message": {
+                        "role": "assistant",
+                        "model": "claude-sonnet-5",
+                        "content": [{"type": "text", "text": "已完成代码和 PRD 审阅。"}],
+                    },
+                }),
+                json.dumps({
+                    "type": "result",
+                    "stop_reason": "end_turn",
+                    "session_id": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                }),
+                json.dumps({
+                    "type": "command_lifecycle",
+                    "session_id": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                    "state": "completed",
+                    "timestamp": "2026-12-24T08:25:02Z",
+                }),
+            ]
+            (short_dir / "audit.jsonl").write_text("\n".join(audit_lines) + "\n", encoding="utf-8")
+
+            res = sm.collect_local_sessions(
+                agent_dirs={"claude-desktop": [home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions"]},
+                now_epoch=time.time(),
+            )
+            cd_items = [s for s in res["sessions"] if s["agent"] == "claude-desktop"]
+            self.assertEqual(len(cd_items), 1)
+            item = cd_items[0]
+            self.assertEqual(item["id"], f"claude-desktop:{sid}")
+            self.assertEqual(item["title"], "voport 项目内容")
+            self.assertEqual(item["project"], "AI-Passport")
+            self.assertEqual(item["lifecycle"], "succeeded")
+            self.assertIn("已完成代码和 PRD 审阅", item["reply_preview"])
+
+            full = rr.get_session_full_reply(f"claude-desktop:{sid}", max_turns=3, home=home)
+            self.assertTrue(full["ok"])
+            self.assertEqual(len(full["turns"]), 2)
+            self.assertEqual(full["turns"][0]["text"], "帮我看一下这个项目")
+            self.assertEqual(full["turns"][1]["text"], "已完成代码和 PRD 审阅。")
+
+    def test_deepseek_harness_projcache_sessions_and_full_reply(self):
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            storages = home / ".dsh" / "storages"
+            pc_dir = storages / "session_projcache" / "sessions"
+            pc_dir.mkdir(parents=True)
+            sid = "session-408b398f-b93b-480b-b447-b11173bbe3e5"
+            (storages / "workspace.json").write_text(json.dumps({
+                "global": {"archivedSessionIds": ["session-archived-1"]},
+                "tables": {
+                    "workspaces": {
+                        "ws1": {
+                            "path": "/Users/tester/Documents/deepseek-harness/default-workspace",
+                            "title": "default-workspace",
+                            "sessionIds": [sid],
+                        }
+                    }
+                },
+            }), encoding="utf-8")
+            (pc_dir / f"{sid}.json").write_text(json.dumps({
+                "version": 7,
+                "record": {
+                    "identity": {"cwd": "/Users/tester/Documents/deepseek-harness/default-workspace", "createdAt": 1798100018704},
+                    "rows": {
+                        "title": {"ver": 1, "val": "如何获取 DeepSeek API 密钥"},
+                        "workingDirectory": {"ver": 3, "val": "/Users/tester/Documents/deepseek-harness/default-workspace"},
+                        "modelSelection": {"ver": 3, "val": {"lastUsed": {"model": "deepseek-flash"}}},
+                        "turnBoundary": {"ver": 2, "val": {"openTurnStartSeq": None}},
+                        "sessionStats": {"ver": 1, "val": {"openStep": None, "pendingCalls": {}}},
+                        "sessionListMetadata": {"ver": 1, "val": {"blank": False, "lastPromptAt": 1798100048215}},
+                        "turnOutline": {
+                            "ver": 2,
+                            "val": {
+                                "turns": [
+                                    {"turn": 1, "prompt": "我如何获得 deepseek 的 apikey", "response": "打开 DeepSeek 开放平台并创建 API Key。"}
+                                ]
+                            },
+                        },
+                    },
+                },
+            }), encoding="utf-8")
+
+            res = sm.collect_local_sessions(agent_dirs={"dsh": [pc_dir]}, now_epoch=time.time())
+            dsh_items = [s for s in res["sessions"] if s["agent"] == "dsh"]
+            self.assertEqual(len(dsh_items), 1)
+            item = dsh_items[0]
+            self.assertEqual(item["id"], f"dsh:{sid}")
+            self.assertEqual(item["title"], "如何获取 DeepSeek API 密钥")
+            self.assertEqual(item["project"], "default-workspace")
+            self.assertEqual(item["lifecycle"], "succeeded")
+            self.assertEqual(item["model"], "deepseek-flash")
+
+            full = rr.get_session_full_reply(f"dsh:{sid}", max_turns=3, home=home)
+            self.assertTrue(full["ok"])
+            self.assertEqual(len(full["turns"]), 2)
+            self.assertEqual(full["turns"][0]["text"], "我如何获得 deepseek 的 apikey")
+            self.assertEqual(full["turns"][1]["text"], "打开 DeepSeek 开放平台并创建 API Key。")
+
 
 if __name__ == "__main__":
     unittest.main()

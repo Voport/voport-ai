@@ -2306,6 +2306,275 @@ def _load_workbuddy_db_meta(agent_roots: list[Path]) -> dict[str, dict[str, Any]
     return meta
 
 
+def _load_claude_desktop_meta(agent_roots: list[Path]) -> dict[str, dict[str, Any]]:
+    """Load Claude Desktop session metadata (title, project folder, canonical id)
+    from local-agent-mode-sessions/*/*/local_<uuid>.json across both Claude and Claude-3p.
+    """
+    meta: dict[str, dict[str, Any]] = {}
+    seen_files: set[Path] = set()
+    for root in agent_roots:
+        if not root.is_dir():
+            continue
+        try:
+            for p in root.rglob("local_*.json"):
+                if p in seen_files or not p.is_file():
+                    continue
+                seen_files.add(p)
+                try:
+                    data = json.loads(p.read_text(encoding="utf-8", errors="ignore"))
+                except Exception:
+                    continue
+                if not isinstance(data, dict):
+                    continue
+                raw_sid = str(data.get("sessionId") or p.stem).strip()
+                if raw_sid.startswith("local_"):
+                    raw_sid = raw_sid[len("local_"):]
+                if not raw_sid:
+                    continue
+                title = _clean_line(str(data.get("title") or data.get("name") or ""), 96)
+                cwd = ""
+                folders = data.get("userSelectedFolders")
+                if isinstance(folders, list):
+                    for f in folders:
+                        fs = str(f or "").strip()
+                        if fs:
+                            cwd = fs
+                            break
+                if not cwd:
+                    cwd = str(data.get("cwd") or data.get("workingDirectory") or "").strip()
+                entry: dict[str, Any] = {
+                    "canonical_id": raw_sid,
+                    "title": title,
+                    "cwd": cwd,
+                    "prefer_meta_cwd": bool(cwd),
+                    "deleted": bool(data.get("isArchived") or data.get("deleted")),
+                }
+                meta[raw_sid] = entry
+                if len(raw_sid) >= 8:
+                    meta[raw_sid[:8]] = entry
+                cli_sid = str(data.get("cliSessionId") or "").strip()
+                if cli_sid:
+                    meta[cli_sid] = entry
+        except OSError:
+            continue
+    return meta
+
+
+def _collect_dsh_sessions(agent_roots: list[Path], now_epoch: float) -> list[dict[str, Any]]:
+    """Collect DeepSeek Harness (dsh) desktop sessions from ~/.dsh/storages/session_projcache/sessions/*.json
+    plus workspace.json, falling back to any plain *.jsonl files under agent_roots.
+    """
+    sessions: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    # Locate workspace.json and session_projcache/sessions directories.
+    ws_by_sid: dict[str, tuple[str, str]] = {}
+    archived_ids: set[str] = set()
+    projcache_dirs: list[Path] = []
+    checked_ws: set[Path] = set()
+
+    for root in agent_roots:
+        # Candidate storages root: either root itself is .../session_projcache/sessions, or root.parent is ~/.dsh
+        candidates_ws = [
+            root / "workspace.json",
+            root.parent / "workspace.json",
+            root.parent.parent / "workspace.json",
+            root.parent / "storages" / "workspace.json",
+        ]
+        for ws_path in candidates_ws:
+            if ws_path in checked_ws or not ws_path.is_file():
+                continue
+            checked_ws.add(ws_path)
+            try:
+                ws_data = json.loads(ws_path.read_text(encoding="utf-8", errors="ignore"))
+                if isinstance(ws_data, dict):
+                    g = ws_data.get("global")
+                    if isinstance(g, dict):
+                        for aid in (g.get("archivedSessionIds") or []):
+                            if aid:
+                                archived_ids.add(str(aid).strip())
+                    tables = ws_data.get("tables")
+                    workspaces = tables.get("workspaces") if isinstance(tables, dict) else None
+                    if isinstance(workspaces, dict):
+                        for ws in workspaces.values():
+                            if not isinstance(ws, dict):
+                                continue
+                            wpath = str(ws.get("path") or "").strip()
+                            wtitle = str(ws.get("title") or "").strip()
+                            for sid in (ws.get("sessionIds") or []):
+                                s = str(sid or "").strip()
+                                if s:
+                                    ws_by_sid[s] = (wpath, wtitle)
+            except Exception:
+                pass
+
+        for pc in (
+            root if root.name == "sessions" and root.parent.name == "session_projcache" else None,
+            root / "storages" / "session_projcache" / "sessions",
+            root.parent / "storages" / "session_projcache" / "sessions",
+        ):
+            if pc and pc.is_dir() and pc not in projcache_dirs:
+                projcache_dirs.append(pc)
+
+    for pc_dir in projcache_dirs:
+        try:
+            json_files = sorted(
+                (p for p in pc_dir.glob("session-*.json") if p.is_file()),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+        except OSError:
+            continue
+        for p in json_files[:MAX_FILES_PER_AGENT]:
+            try:
+                mtime = p.stat().st_mtime
+            except OSError:
+                continue
+            if (now_epoch - mtime) > MAX_AGE_SECONDS:
+                continue
+            raw_sid = p.stem
+            if raw_sid in archived_ids or raw_sid in seen_ids:
+                continue
+            try:
+                data = json.loads(p.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                continue
+            if not isinstance(data, dict):
+                continue
+            rec_obj = data.get("record")
+            if not isinstance(rec_obj, dict):
+                continue
+            rows = rec_obj.get("rows")
+            if not isinstance(rows, dict):
+                continue
+            ident = rec_obj.get("identity") if isinstance(rec_obj.get("identity"), dict) else {}
+
+            def _row_val(key: str, default: Any = None) -> Any:
+                r = rows.get(key)
+                return r.get("val", default) if isinstance(r, dict) else default
+
+            outline = _row_val("turnOutline") or {}
+            turns = outline.get("turns") if isinstance(outline, dict) else []
+            if not isinstance(turns, list):
+                turns = []
+            list_meta = _row_val("sessionListMetadata") or {}
+            if isinstance(list_meta, dict) and list_meta.get("blank") and not turns:
+                continue
+
+            title = _clean_line(str(_row_val("title") or ""), 96)
+            if not title:
+                tsnap = _row_val("titleSnapshot") or {}
+                if isinstance(tsnap, dict):
+                    title = _clean_line(str(tsnap.get("title") or ""), 96)
+
+            cwd = str(_row_val("workingDirectory") or ident.get("cwd") or "").strip()
+            ws_path, ws_title = ws_by_sid.get(raw_sid, ("", ""))
+            if not cwd and ws_path:
+                cwd = ws_path
+            raw_proj = ws_title or _project_from_cwd(cwd, AGENT_SPECS["dsh"]["name"])
+
+            first_prompt = ""
+            latest_prompt = ""
+            reply_preview = ""
+            reply_raw = ""
+            if turns:
+                first_prompt = _clean_line(str(turns[0].get("prompt") or ""), 120) if isinstance(turns[0], dict) else ""
+                last_t = turns[-1] if isinstance(turns[-1], dict) else {}
+                latest_prompt = _clean_line(str(last_t.get("prompt") or ""), 120)
+                reply_raw = str(last_t.get("response") or "").strip()
+                reply_preview = _clean_line(reply_raw, 120)
+
+            model = ""
+            msel = _row_val("modelSelection") or {}
+            if isinstance(msel, dict):
+                lu = msel.get("lastUsed") or msel.get("pending") or {}
+                if isinstance(lu, dict):
+                    model = str(lu.get("model") or "").strip()
+
+            tok_usage = None
+            tusage = _row_val("tokenUsage") or {}
+            if isinstance(tusage, dict):
+                totals = tusage.get("totals")
+                if isinstance(totals, dict):
+                    inp = int(totals.get("uncachedInputTokens") or 0)
+                    cached = int(totals.get("cacheReadTokens") or 0)
+                    outp = int(totals.get("outputTokens") or 0)
+                    if inp or outp:
+                        tok_usage = {"input": inp, "cached": cached, "output": outp, "total": inp + outp}
+
+            # Live lifecycle detection from DSH state rows.
+            uq = _row_val("userQuestions") or {}
+            active_qs = (uq.get("questions") or {}).get("active") if isinstance(uq, dict) else []
+            ac = _row_val("actionCards") or {}
+            pending_ac = ac.get("pendingStatus") if isinstance(ac, dict) else {}
+            ap = _row_val("approvalState") or {}
+            tb = _row_val("turnBoundary") or {}
+            stats = _row_val("sessionStats") or {}
+
+            lifecycle = "succeeded" if (reply_preview or turns) else "idle"
+            activity = "idle"
+            latest_step = reply_preview or ""
+            if isinstance(active_qs, list) and active_qs:
+                lifecycle = "waiting_answer"
+                activity = "waiting_answer"
+                latest_step = "等待回答问题…"
+            elif (isinstance(pending_ac, dict) and pending_ac) or (isinstance(ap, dict) and ap.get("turnOpen")):
+                lifecycle = "waiting_approval"
+                activity = "waiting_approval"
+                latest_step = "等待确认操作…"
+            elif (
+                (isinstance(tb, dict) and tb.get("openTurnStartSeq") is not None)
+                or (isinstance(stats, dict) and (stats.get("openStep") is not None or bool(stats.get("pendingCalls"))))
+            ):
+                if (now_epoch - mtime) <= RUNNING_STALE_SEC:
+                    lifecycle = "running"
+                    activity = "thinking"
+                    latest_step = "正在思考回复…"
+
+            created_ms = ident.get("createdAt")
+            started_at = (float(created_ms) / 1000.0) if isinstance(created_ms, (int, float)) and created_ms > 1e12 else mtime
+            last_prompt_ms = list_meta.get("lastPromptAt") if isinstance(list_meta, dict) else None
+            updated_at = mtime
+            if isinstance(last_prompt_ms, (int, float)) and last_prompt_ms > 1e12:
+                updated_at = max(updated_at, float(last_prompt_ms) / 1000.0)
+
+            seen_ids.add(raw_sid)
+            sessions.append(
+                _make_record(
+                    session_id=raw_sid,
+                    agent_id="dsh",
+                    project=raw_proj,
+                    title_override=title,
+                    prompt=latest_prompt or first_prompt,
+                    latest_step=latest_step,
+                    reply_preview=reply_preview,
+                    reply_raw=reply_raw,
+                    lifecycle=lifecycle,
+                    activity=activity,
+                    model=model,
+                    token_usage=tok_usage,
+                    started_at=started_at,
+                    updated_at=updated_at,
+                    now_epoch=now_epoch,
+                    cwd=cwd,
+                )
+            )
+
+    # Fallback: scan any plain *.jsonl sessions (CLI / older versions)
+    for p in _scan_recent_files(agent_roots, ("*.jsonl",), now_epoch):
+        rec = _parse_generic_jsonl("dsh", p, now_epoch)
+        if not rec:
+            continue
+        raw_sid = str(rec.get("id") or "").split(":", 1)[-1]
+        if raw_sid and raw_sid in seen_ids:
+            continue
+        if raw_sid:
+            seen_ids.add(raw_sid)
+        sessions.append(rec)
+
+    return sessions
+
+
 def _is_background_automation_session(rec: dict[str, Any], db_meta: dict[str, dict[str, Any]] | None) -> bool:
     """True for WorkBuddy scheduled/automation runs (not real user chats).
 
@@ -2411,6 +2680,21 @@ def _parse_generic_jsonl(
             lifecycle = "succeeded"
             activity = "idle"
             continue
+        if otype == "command_lifecycle":
+            st = str(obj.get("state") or "").lower()
+            if st == "completed":
+                lifecycle = "succeeded" if reply_preview else "idle"
+                activity = "idle"
+            elif st in ("queued", "started", "running"):
+                lifecycle = "running"
+                activity = "thinking"
+            continue
+        if otype == "result":
+            sr = str(obj.get("stop_reason") or obj.get("finish_reason") or "").lower()
+            if sr in ("end_turn", "stop", "stop_sequence", "max_tokens"):
+                lifecycle = "succeeded" if reply_preview else "idle"
+                activity = "idle"
+            continue
         if otype == "acp-terminal-state":
             lifecycle = "succeeded" if reply_preview else "idle"
             activity = "idle"
@@ -2493,18 +2777,22 @@ def _parse_generic_jsonl(
         if has_tokens
         else None
     )
-    meta = (db_meta or {}).get(session_id)
+    meta = (db_meta or {}).get(session_id) or (db_meta or {}).get(path.parent.name)
     if meta:
         if meta.get("deleted"):
             return None
-        if not cwd and meta.get("cwd"):
+        if meta.get("canonical_id"):
+            session_id = str(meta["canonical_id"])
+        if meta.get("cwd") and (not cwd or meta.get("prefer_meta_cwd")):
             cwd = meta["cwd"]
         if not model and meta.get("model"):
             model = meta["model"]
 
     fallback_proj = (
         path.parent.name
-        if path.parent and path.parent.name not in ("sessions", "session-state", "projects", "chats", "cli")
+        if path.name != "audit.jsonl"
+        and path.parent
+        and path.parent.name not in ("sessions", "session-state", "projects", "chats", "cli")
         else AGENT_SPECS[agent_id]["name"]
     )
     # Project grouping mirrors WorkBuddy desktop exactly: only real spaces
@@ -2562,8 +2850,13 @@ def _default_agent_roots(home: Path) -> dict[str, list[Path]]:
         "claude": [cl_home / "projects"],
         "claude-desktop": [
             app_data / "Claude" / "local-agent-mode-sessions",
+            app_data / "Claude" / "claude-code-sessions",
             app_data / "Claude" / "claude_code_sessions",
             app_data / "Claude" / "sessions",
+            app_data / "Claude-3p" / "local-agent-mode-sessions",
+            app_data / "Claude-3p" / "claude-code-sessions",
+            app_data / "Claude-3p" / "claude_code_sessions",
+            app_data / "Claude-3p" / "sessions",
         ],
         "gemini": [home / ".gemini" / "tmp", home / ".gemini" / "sessions", home / ".gemini" / "chats"],
         "grokbuild": [home / ".grok" / "sessions", home / ".grokbuild" / "sessions"],
@@ -2573,7 +2866,11 @@ def _default_agent_roots(home: Path) -> dict[str, list[Path]]:
         "pi": [home / ".pi" / "agent" / "sessions", home / ".pi" / "sessions"],
         "mcode": [home / ".mcode" / "projects", home / ".mcode" / "sessions"],
         "kimi": [home / ".kimi" / "sessions", home / ".kimi" / "projects"],
-        "dsh": [home / ".dsh" / "projects", home / ".dsh" / "sessions"],
+        "dsh": [
+            home / ".dsh" / "storages" / "session_projcache" / "sessions",
+            home / ".dsh" / "projects",
+            home / ".dsh" / "sessions",
+        ],
         "omp": [home / ".omp" / "agent" / "sessions", home / ".omp" / "sessions"],
         "copilot": [home / ".copilot" / "session-state", home / ".copilot" / "sessions"],
         "workbuddy": [
@@ -2743,9 +3040,16 @@ def collect_local_sessions(
         elif parser == "opencode":
             sessions.extend(_collect_opencode(agent_roots, now))
 
+        elif aid == "dsh":
+            sessions.extend(_collect_dsh_sessions(agent_roots, now))
+
         else:
-            # claude + generic_jsonl (claude-desktop, grokbuild, openclaw, mcode, kimi, dsh, copilot, workbuddy, codebuddy, zcode)
-            wb_meta = _load_workbuddy_db_meta(agent_roots) if aid in ("workbuddy", "workbuddy-ai") else None
+            # claude + generic_jsonl (claude-desktop, grokbuild, openclaw, mcode, kimi, copilot, workbuddy, codebuddy, zcode)
+            wb_meta = (
+                _load_workbuddy_db_meta(agent_roots)
+                if aid in ("workbuddy", "workbuddy-ai")
+                else (_load_claude_desktop_meta(agent_roots) if aid == "claude-desktop" else None)
+            )
             for p in _scan_recent_files(agent_roots, ("*.jsonl",), now):
                 rec = _parse_generic_jsonl(aid, p, now, db_meta=wb_meta)
                 if not rec:

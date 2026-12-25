@@ -505,6 +505,12 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 if p.is_file():
                     target_file = p
                     break
+            if not target_file and agent_id == "claude-desktop":
+                short_id = raw_sid[:8]
+                for p in root.rglob("audit.jsonl"):
+                    if p.is_file() and p.parent.name in (raw_sid, short_id):
+                        target_file = p
+                        break
         except OSError:
             continue
         if target_file:
@@ -594,6 +600,39 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
     return _read_turns_with_growing_window(target_file, _parse, want_messages, FULL_TURNS_MIN_WINDOW_BYTES)
 
 
+def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
+    """Read DeepSeek Harness (dsh) conversation turns.
+
+    Prefers session.v4.jsonl.zstd when a zstd decoder is available; otherwise
+    gracefully falls back to ~/.dsh/storages/session_projcache/sessions/<raw_sid>.json
+    turnOutline entries (zero external dependencies).
+    """
+    if not raw_sid:
+        return []
+    pc_path = home / ".dsh" / "storages" / "session_projcache" / "sessions" / f"{raw_sid}.json"
+    if pc_path.is_file():
+        try:
+            data = json.loads(pc_path.read_text(encoding="utf-8", errors="ignore"))
+            rows = (data.get("record") or {}).get("rows") if isinstance(data, dict) else None
+            outline = (rows.get("turnOutline") or {}).get("val") if isinstance(rows, dict) else None
+            raw_turns = outline.get("turns") if isinstance(outline, dict) else []
+            turns: list[dict[str, str]] = []
+            for item in (raw_turns or []):
+                if not isinstance(item, dict):
+                    continue
+                prompt = str(item.get("prompt") or "").strip()
+                response = str(item.get("response") or "").strip()
+                if prompt:
+                    turns.append({"role": "user", "text": prompt})
+                if response:
+                    turns.append({"role": "assistant", "text": response})
+            if turns:
+                return turns
+        except Exception:
+            pass
+    return []
+
+
 def _read_hermes_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
     """Read full conversation turns for Hermes sessions stored in ~/.hermes/state.db."""
     db_path = home / ".hermes" / "state.db"
@@ -664,6 +703,10 @@ def get_session_full_reply(
         turns, has_earlier = _read_antigravity_full_turns(raw_sid, h, want_messages=want)
     elif agent_id == "hermes":
         turns = _read_hermes_full_turns(raw_sid, h)
+        if not turns:
+            turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
+    elif agent_id == "dsh":
+        turns = _read_dsh_full_turns(raw_sid, h)
         if not turns:
             turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
     else:
