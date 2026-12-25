@@ -9,7 +9,9 @@ from typing import Any
 
 from adapters import get_adapter as _get_agent_adapter
 from session_monitor import (
+    _clean_uploaded_files_xml,
     _conversation_request_id,
+    _strip_system_reminders,
     _default_agent_roots,
     _extract_text_blocks,
     _extract_user_query,
@@ -561,6 +563,10 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             txt = _extract_text_blocks(content_val)
             imgs = _extract_image_refs(content_val)
             if role == "user":
+                # Claude Desktop audit.jsonl emits both the desktop_app user event
+                # and a CLI replay event (isReplay=True) for the exact same prompt.
+                if obj.get("isReplay") is True:
+                    continue
                 # Compaction replays / background-task notifications / continuation
                 # prompts are role=user but are written by the agent. Drop them
                 # structurally as well as by content, so they never surface as
@@ -570,6 +576,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                     if rid:
                         ignored_requests.add(rid)
                     continue
+                txt = _clean_uploaded_files_xml(txt)
                 # Prefer explicit <user_query>/<USER_REQUEST> wrappers over
                 # reminder-stripped text; WorkBuddy buries the real query after
                 # ~15k chars of injected context.
@@ -600,15 +607,193 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
     return _read_turns_with_growing_window(target_file, _parse, want_messages, FULL_TURNS_MIN_WINDOW_BYTES)
 
 
+def _decompress_zstd_frames(path: Path) -> str:
+    """Decompress a single-frame or concatenated-frame zstd file (e.g. DSH session.v4.jsonl.zstd).
+
+    Tries Python 3.14+ compression.zstd, third-party zstandard, zstd CLI, and Node.js
+    (v22.15+ built-in zlib.zstdDecompressSync) in order. Returns "" if none available.
+    """
+    import shutil
+    import subprocess
+
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return ""
+    if not raw:
+        return ""
+
+    magic = b"\x28\xb5\x2f\xfd"
+    offsets: list[int] = []
+    pos = 0
+    while True:
+        idx = raw.find(magic, pos)
+        if idx < 0:
+            break
+        offsets.append(idx)
+        pos = idx + 4
+    if not offsets:
+        return ""
+
+    def _split_frames() -> list[bytes]:
+        return [
+            raw[offsets[i] : (offsets[i + 1] if i + 1 < len(offsets) else len(raw))]
+            for i in range(len(offsets))
+        ]
+
+    # 1. Python 3.14+ stdlib compression.zstd
+    try:
+        from compression import zstd as _py_zstd  # type: ignore[import-not-found]
+        out: list[bytes] = []
+        for frame in _split_frames():
+            try:
+                out.append(_py_zstd.decompress(frame))
+            except Exception:
+                pass
+        if out:
+            return b"".join(out).decode("utf-8", errors="replace")
+    except Exception:
+        pass
+
+    # 2. Third-party zstandard
+    try:
+        import zstandard as _zstd  # type: ignore[import-not-found]
+        dctx = _zstd.ZstdDecompressor()
+        out = []
+        for frame in _split_frames():
+            try:
+                out.append(dctx.decompress(frame))
+            except Exception:
+                pass
+        if out:
+            return b"".join(out).decode("utf-8", errors="replace")
+    except Exception:
+        pass
+
+    # 3. zstd CLI
+    zstd_bin = shutil.which("zstd")
+    if zstd_bin:
+        try:
+            proc = subprocess.run(
+                [zstd_bin, "-dc", "--", str(path)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=5.0,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                return proc.stdout.decode("utf-8", errors="replace")
+        except Exception:
+            pass
+
+    # 4. Node.js (v22.15+ native zlib.zstdDecompressSync)
+    node_bin = shutil.which("node")
+    if not node_bin:
+        for cand in ("/opt/homebrew/bin/node", "/usr/local/bin/node"):
+            if Path(cand).is_file():
+                node_bin = cand
+                break
+    if node_bin:
+        js = (
+            "const fs=require('fs'),z=require('zlib');"
+            "if(typeof z.zstdDecompressSync!=='function')process.exit(2);"
+            "const b=fs.readFileSync(process.argv[1]);"
+            "const m=Buffer.from([0x28,0xb5,0x2f,0xfd]);"
+            "const o=[];let i=0;"
+            "while((i=b.indexOf(m,i))!==-1){o.push(i);i+=4;}"
+            "for(let k=0;k<o.length;k++){"
+            "const s=b.subarray(o[k],k+1<o.length?o[k+1]:b.length);"
+            "try{process.stdout.write(z.zstdDecompressSync(s));}catch(_){}"
+            "}"
+        )
+        try:
+            proc = subprocess.run(
+                [node_bin, "-e", js, str(path)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                timeout=5.0,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                return proc.stdout.decode("utf-8", errors="replace")
+        except Exception:
+            pass
+
+    return ""
+
+
 def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
     """Read DeepSeek Harness (dsh) conversation turns.
 
-    Prefers session.v4.jsonl.zstd when a zstd decoder is available; otherwise
-    gracefully falls back to ~/.dsh/storages/session_projcache/sessions/<raw_sid>.json
-    turnOutline entries (zero external dependencies).
+    Prefers full untruncated turns from session.v4.jsonl.zstd when a zstd decoder
+    is available; gracefully falls back to session_projcache/sessions/<raw_sid>.json
+    turnOutline entries otherwise.
     """
     if not raw_sid:
         return []
+
+    # 1. Try full session.v4.jsonl.zstd
+    sessions_root = home / ".dsh" / "sessions"
+    if sessions_root.is_dir():
+        zstd_file: Path | None = None
+        try:
+            for p in sessions_root.rglob("session.v4.jsonl.zstd"):
+                if p.is_file() and p.parent.name == raw_sid:
+                    zstd_file = p
+                    break
+        except OSError:
+            zstd_file = None
+        if zstd_file is not None:
+            text = _decompress_zstd_frames(zstd_file)
+            if text:
+                turns: list[dict[str, str]] = []
+                for ln in text.splitlines():
+                    if not ln.strip():
+                        continue
+                    try:
+                        obj = json.loads(ln)
+                    except Exception:
+                        continue
+                    otype = str(obj.get("type") or "")
+                    data = obj.get("data")
+                    if not isinstance(data, dict):
+                        continue
+                    if otype == "user/message":
+                        src = data.get("source") if isinstance(data.get("source"), dict) else {}
+                        kind = str(src.get("kind") or "").lower()
+                        if kind not in ("user", "cron", "schedule", "automation", "heartbeat"):
+                            continue
+                        parts = [
+                            str(b.get("text") or "").strip()
+                            for b in (data.get("content") or [])
+                            if isinstance(b, dict) and str(b.get("type") or "") == "text"
+                        ]
+                        txt = _strip_system_reminders("\n".join(p for p in parts if p))
+                        if not txt:
+                            continue
+                        if kind != "user":
+                            txt = f"⏰ 定时任务：{txt}"
+                        if turns and turns[-1]["role"] == "user":
+                            if turns[-1]["text"] != txt:
+                                turns[-1]["text"] += "\n\n" + txt
+                        else:
+                            turns.append({"role": "user", "text": txt})
+                    elif otype == "assistant/message":
+                        msg = data.get("message") if isinstance(data.get("message"), dict) else data
+                        parts = [
+                            str(b.get("text") or "").strip()
+                            for b in (msg.get("content") or [])
+                            if isinstance(b, dict) and str(b.get("type") or "") == "text"
+                        ]
+                        txt = "\n".join(p for p in parts if p).strip()
+                        if not txt:
+                            continue
+                        if turns and turns[-1]["role"] == "assistant":
+                            turns[-1]["text"] += "\n\n" + txt
+                        else:
+                            turns.append({"role": "assistant", "text": txt})
+                if turns:
+                    return turns
+
+    # 2. Fallback: session_projcache turnOutline
     pc_path = home / ".dsh" / "storages" / "session_projcache" / "sessions" / f"{raw_sid}.json"
     if pc_path.is_file():
         try:
@@ -616,7 +801,7 @@ def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
             rows = (data.get("record") or {}).get("rows") if isinstance(data, dict) else None
             outline = (rows.get("turnOutline") or {}).get("val") if isinstance(rows, dict) else None
             raw_turns = outline.get("turns") if isinstance(outline, dict) else []
-            turns: list[dict[str, str]] = []
+            turns = []
             for item in (raw_turns or []):
                 if not isinstance(item, dict):
                     continue

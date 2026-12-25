@@ -1576,6 +1576,16 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
                     "type": "user",
                     "session_id": sid,
                     "timestamp": "2026-12-24T08:24:37Z",
+                    "message": {
+                        "role": "user",
+                        "content": "<uploaded_files>\n<file><file_path>excerpt_from_previous_claude_message.txt</file_path><file_content>\n引用的关键段落\n</file_content></file>\n</uploaded_files>\n\n帮我看一下这个项目",
+                    },
+                }),
+                json.dumps({
+                    "type": "user",
+                    "isReplay": True,
+                    "session_id": "724206cf-c56a-4f90-b8c6-8272bc8311af",
+                    "timestamp": "2026-12-24T08:24:41Z",
                     "message": {"role": "user", "content": "帮我看一下这个项目"},
                 }),
                 json.dumps({
@@ -1624,7 +1634,9 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             full = rr.get_session_full_reply(f"claude-desktop:{sid}", max_turns=3, home=home)
             self.assertTrue(full["ok"])
             self.assertEqual(len(full["turns"]), 2)
-            self.assertEqual(full["turns"][0]["text"], "帮我看一下这个项目")
+            self.assertIn("> 引用：引用的关键段落", full["turns"][0]["text"])
+            self.assertIn("帮我看一下这个项目", full["turns"][0]["text"])
+            self.assertNotIn("<uploaded_files", full["turns"][0]["text"])
             self.assertEqual(full["turns"][1]["text"], "已完成代码和 PRD 审阅。")
 
     def test_deepseek_harness_projcache_sessions_and_full_reply(self):

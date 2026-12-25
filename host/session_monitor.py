@@ -2194,6 +2194,38 @@ def _conversation_request_id(obj: dict) -> str:
     return str(pd.get("conversationRequestId") or "") if isinstance(pd, dict) else ""
 
 
+_UPLOADED_FILES_BLOCK_RE = re.compile(
+    r"<uploaded_files\b[^>]*>(.*?)</uploaded_files\s*>",
+    re.DOTALL | re.IGNORECASE,
+)
+_UPLOADED_FILE_ITEM_RE = re.compile(
+    r"<file\b[^>]*>\s*<file_path>(.*?)</file_path>\s*<file_content>(.*?)</file_content>\s*</file\s*>",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _clean_uploaded_files_xml(text: str) -> str:
+    """Convert Claude Desktop <uploaded_files> XML wrappers into clean quotes / attachment chips."""
+    if not text or "<uploaded_files" not in text.lower():
+        return text
+
+    def _repl(match: re.Match) -> str:
+        inner = match.group(1) or ""
+        parts: list[str] = []
+        for fpath, fcontent in _UPLOADED_FILE_ITEM_RE.findall(inner):
+            name = Path(fpath.strip()).name if fpath.strip() else ""
+            body = _clean_line(fcontent.strip(), 160)
+            if name.lower().startswith("excerpt_"):
+                if body:
+                    parts.append(f"> 引用：{body}")
+            elif name:
+                parts.append(f"📎 {name}")
+        return ("\n".join(parts) + "\n\n") if parts else ""
+
+    cleaned = _UPLOADED_FILES_BLOCK_RE.sub(_repl, text)
+    return cleaned.strip()
+
+
 def _extract_user_query(text: str) -> str:
     """Return the real user input from explicit wrapper tags, else reminder-stripped text.
 
@@ -2203,6 +2235,7 @@ def _extract_user_query(text: str) -> str:
     """
     if not text:
         return ""
+    text = _clean_uploaded_files_xml(text)
     # Internal events FIRST: a <cb_summary> replay verbatim replays historical
     # <user_query> blocks. Taking "the last wrapper" there (old behaviour) made
     # the phone show an old question as if the user had just typed it again.
@@ -2723,6 +2756,8 @@ def _parse_generic_jsonl(
             continue
 
         if role in ("user", "human", "user_message"):
+            if obj.get("isReplay") is True:
+                continue
             is_tool_result = isinstance(content, list) and bool(content) and all(
                 isinstance(b, dict) and str(b.get("type") or "").lower() in ("tool_result", "toolresult")
                 for b in content

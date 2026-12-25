@@ -1114,7 +1114,8 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
   }}
-  .app-layout {{ display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }}
+  .app-layout {{ display: flex; flex-direction: column; min-height: 100vh; }}
+  .app-body {{ flex: 1; display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 0; }}
   .sidebar {{
     background: var(--sidebar-bg);
     border-right: 1px solid var(--line);
@@ -1123,7 +1124,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     flex-direction: column;
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: calc(100vh - 46px);
   }}
   .brand {{ display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }}
   .brand-svg {{ width: 26px; height: 26px; color: var(--ink); flex-shrink: 0; display: block; }}
@@ -1132,31 +1133,45 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   .live-dot {{ width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--ok-dot); flex-shrink: 0; }}
   .brand-host {{ font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }}
   .side-nav {{ display: flex; flex-direction: column; gap: 3px; flex: 1; }}
-  .nav-item {{
+  .side-nav .nav-item {{
     width: 100%; border: none; background: transparent; color: var(--ink-2);
     font-family: inherit; font-size: 13.5px; font-weight: 500;
-    padding: 9px 10px; border-radius: 9px; cursor: pointer;
-    display: flex; align-items: center; gap: 10px; text-align: left;
+    padding: 9px 12px; border-radius: 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left;
     transition: background 0.14s ease, color 0.14s ease;
   }}
-  .nav-item svg {{ width: 17px; height: 17px; flex-shrink: 0; opacity: 0.72; }}
-  .nav-item:hover {{ background: rgba(128, 138, 156, 0.09); color: var(--ink); }}
-  .nav-item.active {{ background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--seg-shadow); }}
-  .nav-item.active svg {{ opacity: 1; color: var(--accent); }}
-  .side-footer {{ border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }}
-  .ready-agents {{ padding: 0 6px; }}
-  .ready-label {{ font-size: 11px; font-weight: 600; color: var(--ink-3); margin-bottom: 8px; }}
-  .agent-chips {{ display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }}
-  .agent-icon-pill {{
-    width: 28px; height: 28px; border-radius: 8px; background: var(--surface);
-    border: 1px solid var(--line); display: grid; place-items: center; position: relative;
+  .side-nav .nav-item svg {{ width: 17px; height: 17px; flex-shrink: 0; opacity: 0.72; }}
+  .side-nav .nav-item:hover {{ background: rgba(128, 138, 156, 0.09); color: var(--ink); }}
+  .side-nav .nav-item.active {{ background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--seg-shadow); }}
+  .side-nav .nav-item.active svg {{ opacity: 1; color: var(--accent); }}
+  .app-statusbar {{
+    position: sticky; bottom: 0; z-index: 20;
+    background: var(--sidebar-bg); border-top: 1px solid var(--line);
+    padding: 8px 18px; min-height: 46px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
   }}
-  .agent-icon-pill img {{ width: 17px; height: 17px; object-fit: contain; display: block; }}
+  .status-ready-group {{
+    display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;
+  }}
+  .ready-label {{
+    font-size: 11.5px; font-weight: 600; color: var(--ink-3);
+    white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }}
+  .agent-chips {{
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
+    overflow-x: auto; scrollbar-width: none; padding: 1px 0;
+  }}
+  .agent-chips::-webkit-scrollbar {{ display: none; }}
+  .agent-icon-pill {{
+    width: 26px; height: 26px; border-radius: 7px; background: var(--surface);
+    border: 1px solid var(--line); display: grid; place-items: center; flex-shrink: 0;
+  }}
+  .agent-icon-pill img {{ width: 16px; height: 16px; object-fit: contain; display: block; }}
   @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) .agent-icon-pill img.mono-icon {{ filter: invert(1) brightness(1.15); }}
   }}
   :root[data-theme="dark"] .agent-icon-pill img.mono-icon {{ filter: invert(1) brightness(1.15); }}
-  .side-meta-row {{ display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }}
+  .status-meta-group {{ display: flex; align-items: center; gap: 8px; flex-shrink: 0; }}
   .ver-btn {{ border: none; background: transparent; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }}
   .ver-btn:hover {{ background: rgba(128, 138, 156, 0.1); color: var(--ink); }}
   .theme-btn {{ width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }}
@@ -1258,17 +1273,19 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   .progress-fill {{ height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }}
   .progress-meta {{ display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); margin-top: 4px; }}
   .toast {{
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
     background: var(--ink); color: var(--surface); padding: 7px 14px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.16s ease;
+    font-size: 12px; font-weight: 600; z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   }}
+  .toast.is-error {{ background: var(--danger); color: #ffffff; }}
   .toast:not(:empty) {{ opacity: 1; }}
   @media (max-width: 760px) {{
-    .app-layout {{ grid-template-columns: 1fr; }}
+    .app-body {{ grid-template-columns: 1fr; }}
     .sidebar {{ height: auto; position: static; border-right: none; border-bottom: 1px solid var(--line); padding: 14px; }}
     .side-nav {{ flex-direction: row; }}
-    .nav-item {{ justify-content: center; }}
-    .side-footer {{ flex-direction: row; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; }}
+    .side-nav .nav-item {{ justify-content: center; }}
+    .app-statusbar {{ padding: 8px 12px; }}
     .ready-label {{ display: none; }}
     .main-stage {{ padding: 24px 16px; }}
   }}
@@ -1276,6 +1293,7 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
 </head>
 <body>
 <div class="app-layout">
+  <div class="app-body">
   <aside class="sidebar">
     <div class="brand">
       <svg class="brand-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
@@ -1313,21 +1331,6 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
         <span>本机设置</span>
       </button>
     </nav>
-
-    <div class="side-footer">
-      <div class="ready-agents">
-        <div class="ready-label">本机已就绪</div>
-        <div class="agent-chips" id="installed-agents-bar"></div>
-      </div>
-      <div class="side-meta-row">
-        <button type="button" class="ver-btn" id="side-ver-btn">v{html.escape(APP_VERSION)}</button>
-        <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-        </button>
-      </div>
-    </div>
   </aside>
 
   <main class="main-stage" id="pair-main-stage">
@@ -1493,6 +1496,21 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
       </div>
     </section>
   </main>
+  </div>
+  <footer class="app-statusbar" aria-label="本机就绪状态与版本">
+    <div class="status-ready-group">
+      <span class="ready-label"><span class="live-dot" aria-hidden="true"></span><span>本机已就绪</span></span>
+      <div class="agent-chips" id="installed-agents-bar"></div>
+    </div>
+    <div class="status-meta-group">
+      <button type="button" class="ver-btn" id="side-ver-btn">v{html.escape(APP_VERSION)}</button>
+      <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </footer>
 </div>
 <span class="toast" id="toast" role="status" aria-live="polite"></span>
 <script>
@@ -1633,10 +1651,15 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
     const list = (items && items.length)
       ? items
       : (fallbackNames || []).map(function(n) {{ return {{ name: n, icon_file: '', mono: false }}; }});
-    const lbl = document.createElement('span');
-    lbl.textContent = list.length ? '已识别' : '关闭窗口将最小化到系统托盘';
-    agentsBar.appendChild(lbl);
-    list.slice(0, 12).forEach(function(item) {{
+    if (!list.length) {{
+      const lbl = document.createElement('span');
+      lbl.style.fontSize = '11.5px';
+      lbl.style.color = 'var(--ink-3)';
+      lbl.textContent = '关闭窗口将最小化到系统托盘';
+      agentsBar.appendChild(lbl);
+      return;
+    }}
+    list.slice(0, 16).forEach(function(item) {{
       const pill = document.createElement('span');
       pill.className = 'agent-icon-pill';
       pill.title = item.name || '';
@@ -1845,9 +1868,18 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
   fetchModelsStatus();
   fetchUploadCleanupStatus();
 
+  let toastTimer = null;
   function showToast(msg, isError) {{
-    toast.style.color = isError ? 'var(--danger-ink)' : 'var(--ok-ink)';
-    toast.textContent = msg;
+    if (toastTimer) {{ clearTimeout(toastTimer); toastTimer = null; }}
+    toast.classList.toggle('is-error', !!isError);
+    toast.textContent = msg || '';
+    if (msg) {{
+      toastTimer = setTimeout(function() {{
+        toast.textContent = '';
+        toast.classList.remove('is-error');
+        toastTimer = null;
+      }}, 3200);
+    }}
   }}
 
   function renderHosts(hosts, port) {{
