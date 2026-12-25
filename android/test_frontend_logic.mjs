@@ -359,3 +359,20 @@ test("Safe reading font scale and Antigravity Retry button are wired across UI a
   assert.match(appJs, /\/api\/sessions\/retry/, "App must call /api/sessions/retry for failed Antigravity sessions");
   assert.match(appJs, /data-retry-sess=/, "Failed Antigravity session cards must render Retry button");
 });
+
+test("Settings uses Scheme B scoped directory (per-computer all-in-one + global preferences) and responsive split layout", () => {
+  assert.match(indexHtml, /id="settingsSplitShell"/, "Settings must wrap directory and detail in settingsSplitShell");
+  assert.match(indexHtml, /id="settingsBackBtn"/, "Settings detail view must provide Back button");
+  for (const panel of ["devices", "display", "input", "alerts", "general", "about"]) {
+    assert.match(
+      indexHtml,
+      new RegExp(`data-settings-panel="${panel}"`),
+      `Settings must include panel "${panel}"`,
+    );
+  }
+  assert.match(appJs, /data-config-dev=/, "Each paired computer row must expose Configure › button");
+  assert.match(appJs, /function openSettingsDetail\(/, "openSettingsDetail must exist");
+  assert.match(appJs, /function closeSettingsDetail\(/, "closeSettingsDetail must exist");
+  assert.match(appJs, /function updateSettingsSummaries\(/, "updateSettingsSummaries must exist");
+  assert.match(stylesCss, /@media \(min-width: 720px\)\s*\{\s*\.settings-split-shell/, "Wide screens >= 720px must switch to split layout");
+});

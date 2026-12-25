@@ -4228,6 +4228,34 @@
       : "--";
     $("sheetAsr").textContent = formatAsrStatus(state.health);
     $("sheetPerm").textContent = state.health ? (state.health.accessibility_granted ? t("common.authorized") : t("common.unauthorized")) : "--";
+    updateSettingsSummaries();
+  }
+
+  function updateSettingsSummaries() {
+    const langMap = { auto: "跟随系统", en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ja: "日本語", ko: "한국어", es: "Español" };
+    const scaleVal = Number(state.readScale || 1);
+    const scaleLabel = scaleVal <= 0.95 ? "紧凑" : scaleVal >= 1.25 ? "特大" : scaleVal >= 1.1 ? "大字" : "标准";
+    const langVal = (window.VoPortI18n && typeof window.VoPortI18n.getPreference === "function") ? window.VoPortI18n.getPreference() : "auto";
+    if ($("sumSetDisplay")) {
+      $("sumSetDisplay").textContent = `${langMap[langVal] || langVal} · ${scaleLabel}`;
+    }
+    if ($("sumSetInput")) {
+      $("sumSetInput").textContent = state.inputMode === "compact" ? "列表直输" : "全屏对话";
+    }
+    if ($("sumSetAlerts")) {
+      const notifyMap = { all: "都通知", start: "仅开始", finish: "仅结束", off: "已关闭" };
+      const packMap = { arcade: "8-Bit", zen: "Zen", cockpit: "HUD" };
+      const nLbl = notifyMap[state.notifyMode || "finish"] || "仅结束";
+      const sLbl = state.soundEnabled ? (packMap[state.soundPack || "arcade"] || "8-Bit") : "静音";
+      $("sumSetAlerts").textContent = `${nLbl} · ${sLbl}`;
+    }
+    if ($("sumSetGeneral")) {
+      const toMode = state.screenTimeoutMode || "system";
+      const toLbl = toMode === "never" ? "常亮" : toMode === "custom" ? `${state.screenTimeoutMin || 5}分钟` : "跟随系统";
+      const refSec = Number(state.refreshSec ?? 60);
+      const refLbl = refSec > 0 ? `${refSec}s` : "手动";
+      $("sumSetGeneral").textContent = `${toLbl} · ${refLbl}`;
+    }
   }
 
   /* ==================== DEVICE MANAGER & AGENT MANAGER RENDERERS ==================== */
@@ -4272,16 +4300,17 @@
               <span>${escapeHtml(statusMeta)}</span>
             </span>
           </button>
-          ${dev.builtin ? "" : `
-            <div class="device-actions">
+          <div class="device-actions">
+            <button class="device-config-btn" type="button" data-config-dev="${escapeHtml(dev.id)}" aria-label="配置该电脑">配置 ›</button>
+            ${dev.builtin ? "" : `
               <button class="device-edit-btn" type="button" data-rename-dev="${escapeHtml(dev.id)}" aria-label="重命名电脑">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>
               </button>
               <button class="device-del-btn" type="button" data-del-dev="${escapeHtml(dev.id)}" aria-label="删除设备">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"></path></svg>
               </button>
-            </div>
-          `}
+            `}
+          </div>
         </div>
       `;
     }).join("");
@@ -4293,6 +4322,18 @@
         haptic("click");
         if (dev.id === state.activeDeviceId && state.activeBaseUrl) return;
         await switchToDeviceInstant(dev);
+      });
+    });
+
+    container.querySelectorAll("[data-config-dev]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const dev = getVisibleDevices().find((d) => d.id === btn.dataset.configDev);
+        if (!dev) return;
+        haptic("click");
+        if (dev.id !== state.activeDeviceId) {
+          await switchToDeviceInstant(dev);
+        }
+        openSettingsDetail("devices", true);
       });
     });
 
@@ -8314,7 +8355,13 @@
     $("mainScroll").scrollTop = 0;
     if (tab === "activity") { renderActivityView(); fetchSessions(true); fetchAllComposerQueues(); }
     if (tab === "voice") { renderAgentSwitcher(); updateTalkHud(); renderAgentSessionsPanel(); renderSelectedSkillsBar(); renderInteractivePromptCard(); renderComposerState(); fetchSessions(false); fetchSkillsForActiveAgent(false); fetchInteractivePrompt(); fetchComposerState(true); }
-    if (tab === "settings") { renderDeviceList(); renderAgentToggleList(); updateSettingsMeta(); syncPixelCoreCanvases(); }
+    if (tab === "settings") {
+      if (state.tab === "settings") closeSettingsDetail();
+      renderDeviceList();
+      renderAgentToggleList();
+      updateSettingsMeta();
+      syncPixelCoreCanvases();
+    }
     scheduleSessionsPolling();
   }
 
@@ -8333,6 +8380,10 @@
     if ($("replyReaderDrawer") && !$("replyReaderDrawer").hidden) { closeReplyReader(); return true; }
     if (state.composeTrayOpen) { closeSkillPicker(); return true; }
     if ($("historyDrawer") && !$("historyDrawer").hidden) { closeHistoryDrawer(); return true; }
+    if (state.tab === "settings" && $("settingsSplitShell") && $("settingsSplitShell").classList.contains("is-detail-open")) {
+      closeSettingsDetail();
+      return true;
+    }
     if ($("desktopDownloadModal") && !$("desktopDownloadModal").hidden) { closeDesktopDownloadModal(); return true; }
     if ($("pairSuccessModal") && !$("pairSuccessModal").hidden) { closePairResultModal(); return true; }
     if ($("renameDeviceModal") && !$("renameDeviceModal").hidden) { closeRenameModal(); return true; }
@@ -8470,9 +8521,26 @@
     catch (err) { showSnack("启动扫码失败：" + err); }
   }
 
+  function openSettingsDetail(cat, resetScroll) {
+    if ($("settingsSplitShell")) {
+      $("settingsSplitShell").classList.add("is-detail-open");
+    }
+    switchSettingsCat(cat, resetScroll);
+  }
+
+  function closeSettingsDetail() {
+    if ($("settingsSplitShell")) {
+      $("settingsSplitShell").classList.remove("is-detail-open");
+    }
+    updateSettingsSummaries();
+    renderDeviceList();
+  }
+
   function switchSettingsCat(cat, resetScroll) {
-    const valid = ["devices", "appearance", "input", "alerts"];
-    const next = valid.includes(cat) ? cat : "devices";
+    const aliasMap = { appearance: "display" };
+    const mapped = aliasMap[cat] || cat;
+    const valid = ["devices", "display", "input", "alerts", "general", "about"];
+    const next = valid.includes(mapped) ? mapped : "devices";
     state.settingsCat = next;
     prefSet("settings_cat", next);
     document.querySelectorAll("[data-settings-cat]").forEach((btn) => {
@@ -8485,15 +8553,32 @@
       panel.hidden = !active;
       panel.classList.toggle("active", active);
     });
+    const curDev = getActiveDevice();
+    const curDevName = curDev ? getDeviceDisplayName(curDev) : "当前电脑";
+    const metaMap = {
+      devices: [curDevName, "这一页一站式管理该电脑的连接、Agent 与专属皮肤"],
+      display: ["显示与语言", "全局设置 · 对所有电脑生效"],
+      input: ["对话与输入", "全局设置 · 对所有电脑生效"],
+      alerts: ["通知与提示音", "全局设置 · 对所有电脑生效"],
+      general: ["通用与设备", "全局设置 · 对所有电脑生效"],
+      about: ["软件版本与更新", "VoPort AI Mobile"],
+    };
+    const [dTitle, dScope] = metaMap[next] || metaMap.devices;
+    if ($("settingsDetailTitle")) $("settingsDetailTitle").textContent = dTitle;
+    if ($("settingsDetailScope")) $("settingsDetailScope").textContent = dScope;
+    if ($("deviceDetailHeading")) $("deviceDetailHeading").textContent = `${curDevName} · 连接状态`;
     if (resetScroll && state.tab === "settings" && $("mainScroll")) {
       $("mainScroll").scrollTop = 0;
     }
-    if (next === "appearance") {
+    if (next === "devices") {
+      renderAgentToggleList();
+      updateSettingsMeta();
       syncPixelCoreCanvases();
     }
     if (next === "alerts") {
       updateNotifyUi();
     }
+    updateSettingsSummaries();
   }
 
   function updateInteractionPrefsUi() {
@@ -8675,9 +8760,15 @@
     document.querySelectorAll("[data-settings-cat]").forEach((btn) => {
       btn.addEventListener("click", () => {
         haptic("click");
-        switchSettingsCat(btn.dataset.settingsCat, true);
+        openSettingsDetail(btn.dataset.settingsCat, true);
       });
     });
+    if ($("settingsBackBtn")) {
+      $("settingsBackBtn").addEventListener("click", () => {
+        haptic("click");
+        closeSettingsDetail();
+      });
+    }
     if ($("hapticEnabledToggle")) {
       $("hapticEnabledToggle").addEventListener("click", () => {
         preserveMainScroll(() => {

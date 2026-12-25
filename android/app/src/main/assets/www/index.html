@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=254">
+  <link rel="stylesheet" href="styles.css?v=255">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -360,22 +360,52 @@
 
       <!-- ==================== TAB 3: SETTINGS, DEVICES & AGENTS ==================== -->
       <section id="viewSettings" class="view-panel" aria-label="设备、Agent 与皮肤设置">
-        <!-- Categorized Settings Sub-Navigation -->
-        <div id="settingsNav" class="settings-cat-nav" role="tablist" aria-label="设置分类">
-          <button type="button" class="settings-cat-pill active" role="tab" aria-selected="true" data-settings-cat="devices" data-i18n="set.cat.devices">设备与入口</button>
-          <button type="button" class="settings-cat-pill" role="tab" aria-selected="false" data-settings-cat="appearance" data-i18n="set.cat.appearance">外观与图标</button>
-          <button type="button" class="settings-cat-pill" role="tab" aria-selected="false" data-settings-cat="input" data-i18n="set.cat.input">输入与交互</button>
-          <button type="button" class="settings-cat-pill" role="tab" aria-selected="false" data-settings-cat="alerts" data-i18n="set.cat.alerts">声音与通知</button>
-        </div>
+        <div class="settings-split-shell" id="settingsSplitShell">
+          <!-- Level 1: Scoped Settings Directory (Phone home / Wide left rail) -->
+          <div class="settings-dir-pane" id="settingsDirPane">
+            <!-- Section 1: My Computers (Device-as-Object) -->
+            <div class="settings-sec-head first">
+              <span class="settings-sec-title" data-i18n="set.devices_title">我的电脑</span>
+              <span class="settings-sec-pill">独立皮肤与 Agent</span>
+            </div>
+            <article class="settings-card settings-computers-card">
+              <span class="settings-sub" data-i18n="set.devices_sub">点左侧切换当前电脑，点右侧「配置」一站式管理连接、Agent 与专属皮肤</span>
 
-        <!-- Category 1: Devices & Agent Roster -->
-        <div class="settings-group active" data-settings-panel="devices">
-        <!-- Multi-Computer Device Manager -->
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <div class="settings-title-bar">
-              <h2 class="settings-heading" data-i18n="set.devices_title">电脑设备管理</h2>
-              <div class="settings-head-actions">
+              <div id="deviceList" class="device-list"></div>
+
+              <div id="discoveredBox" class="discovered-box" hidden>
+                <span class="field-label" data-i18n="settings.lan_discovered">局域网新发现的电脑</span>
+                <div id="discoveredList" class="device-list"></div>
+              </div>
+
+              <form id="addDeviceForm" class="add-device-form" hidden>
+                <div class="form-row">
+                  <label class="field-label" for="devNameInput" data-i18n="settings.dev_name_label">设备名称</label>
+                  <input id="devNameInput" class="host-input" type="text" placeholder="例如：家里的 Mac / 公司 Windows" data-i18n-placeholder="settings.dev_name_ph" autocomplete="off">
+                </div>
+                <div class="form-row">
+                  <label class="field-label" for="devHostInput" data-i18n="settings.dev_host_label">主机地址（局域网或 Tailscale IP:端口）</label>
+                  <input id="devHostInput" class="host-input mono" type="text" placeholder="例如：192.168.1.100:8768" data-i18n-placeholder="settings.dev_host_ph" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="form-row">
+                  <span class="field-label" data-i18n="settings.dev_os_label">操作系统</span>
+                  <div class="seg-3" role="group" aria-label="目标电脑系统">
+                    <button type="button" class="active" data-dev-os="macOS">macOS</button>
+                    <button type="button" data-dev-os="Windows">Windows</button>
+                    <button type="button" data-dev-os="Linux">Linux</button>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <label class="field-label" for="devTokenInput" data-i18n="settings.dev_token_label">访问令牌 Token（可选，公网或共享网络鉴权用）</label>
+                  <input id="devTokenInput" class="host-input mono" type="password" placeholder="如服务端未设 VOPORT_TOKEN 请留空" data-i18n-placeholder="settings.dev_token_ph" autocomplete="off">
+                </div>
+                <div class="form-actions">
+                  <button id="cancelAddDeviceBtn" class="btn-tonal" type="button" data-i18n="common.cancel">取消</button>
+                  <button id="confirmAddDeviceBtn" class="btn-filled" type="submit" data-i18n="settings.save_connect">保存并连接</button>
+                </div>
+              </form>
+
+              <div class="settings-computers-actions">
                 <button id="scanQrBtn" class="btn-mini" type="button">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"></path>
@@ -387,421 +417,472 @@
                   <span data-i18n="set.scan_qr">扫码配对</span>
                 </button>
                 <button id="toggleAddDeviceBtn" class="btn-mini btn-mini-tonal" type="button" data-i18n="set.add_device">+ 添加电脑</button>
+                <button id="discoverBtn" class="btn-mini btn-mini-tonal" type="button" data-i18n="set.discover_btn">扫描局域网</button>
+              </div>
+            </article>
+
+            <!-- Section 2: Global Preferences -->
+            <div class="settings-sec-head">
+              <span class="settings-sec-title">全局偏好设置</span>
+              <span class="settings-sec-pill is-global">所有电脑共用</span>
+            </div>
+            <div id="settingsNav" class="settings-dir-card" role="tablist" aria-label="设置分类">
+              <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="display">
+                <span class="settings-dir-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M2 12h20"></path><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"></path></svg>
+                </span>
+                <span class="settings-dir-label">显示与语言</span>
+                <span class="settings-dir-summary" id="sumSetDisplay">--</span>
+                <span class="settings-dir-chev" aria-hidden="true">›</span>
+              </button>
+              <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="input">
+                <span class="settings-dir-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                </span>
+                <span class="settings-dir-label" data-i18n="set.cat.input">对话与输入</span>
+                <span class="settings-dir-summary" id="sumSetInput">--</span>
+                <span class="settings-dir-chev" aria-hidden="true">›</span>
+              </button>
+              <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="alerts">
+                <span class="settings-dir-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                </span>
+                <span class="settings-dir-label" data-i18n="set.cat.alerts">通知与提示音</span>
+                <span class="settings-dir-summary" id="sumSetAlerts">--</span>
+                <span class="settings-dir-chev" aria-hidden="true">›</span>
+              </button>
+              <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="general">
+                <span class="settings-dir-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                </span>
+                <span class="settings-dir-label">通用与设备</span>
+                <span class="settings-dir-summary" id="sumSetGeneral">--</span>
+                <span class="settings-dir-chev" aria-hidden="true">›</span>
+              </button>
+            </div>
+
+            <!-- Section 3: About & Updates -->
+            <div class="settings-sec-head">
+              <span class="settings-sec-title">关于</span>
+            </div>
+            <div class="settings-dir-card">
+              <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="about">
+                <span class="settings-dir-ic" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                </span>
+                <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.3 · b255</span>
+                <span class="settings-dir-chev" aria-hidden="true">›</span>
+              </button>
+            </div>
+
+            <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 255)</span></div>
+          </div>
+
+          <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
+          <div class="settings-detail-pane" id="settingsDetailPane">
+            <div class="settings-detail-topbar">
+              <button type="button" class="settings-back-btn" id="settingsBackBtn" aria-label="返回设置目录">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+                <span>返回</span>
+              </button>
+              <div class="settings-detail-head">
+                <h2 class="settings-detail-title" id="settingsDetailTitle">当前电脑配置</h2>
+                <span class="settings-detail-scope" id="settingsDetailScope">连接、Agent 与专属皮肤一站式配置</span>
               </div>
             </div>
-            <span class="settings-sub" data-i18n="set.devices_sub">扫码或手动添加并一键切换 Mac / Windows / Linux 电脑</span>
+
+            <!-- Panel 1: Per-Computer All-in-One Config (Connection + Agents + Skin & Theme) -->
+            <div class="settings-group active" data-settings-panel="devices">
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <div class="settings-title-bar">
+                    <h2 class="settings-heading" id="deviceDetailHeading">连接状态与主机信息</h2>
+                    <span class="device-active-tag" id="deviceDetailBadge">当前连接</span>
+                  </div>
+                </div>
+                <div class="kv-grid">
+                  <span class="kv-k" data-i18n="set.kv_host">当前主机</span><span id="sheetHost" class="kv-v mono">--</span>
+                  <span class="kv-k" data-i18n="set.kv_link">连接链路</span><span id="sheetTransport" class="kv-v mono">--</span>
+                  <span class="kv-k" data-i18n="set.kv_asr">离线语音引擎</span><span id="sheetAsr" class="kv-v">--</span>
+                  <span class="kv-k" data-i18n="set.kv_perm">系统控制权限</span><span id="sheetPerm" class="kv-v">--</span>
+                </div>
+              </article>
+
+              <!-- Per-Computer Multi-Agent Manager -->
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <div class="settings-title-bar">
+                    <h2 class="settings-heading" data-i18n="set.agents_title">Agent 入口管理</h2>
+                    <div style="display:inline-flex;align-items:center;gap:8px;">
+                      <span id="agentEnabledBadge" class="settings-count-badge mono">已启用 2</span>
+                      <button id="rescanAgentsBtn" class="btn-tonal" type="button" style="padding:5px 10px;font-size:0.76rem;min-height:28px;" data-i18n="set.rescan_agents">重新扫描</button>
+                    </div>
+                  </div>
+                  <span id="agentRosterSub" class="settings-sub" data-i18n="set.agents_sub">按当前连接的电脑自动区分本机已安装的 Agent，也可单独勾选调整</span>
+                </div>
+                <div id="agentToggleList" class="agent-toggle-list"></div>
+              </article>
+
+              <!-- Per-Computer Theme Mode + 4 Skins -->
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.skins_title">专属皮肤与明暗</h2>
+                  <span id="skinCardSub" class="settings-sub" data-i18n="set.skins_sub">为当前电脑专属绑定界面风格，切换电脑时自动变装</span>
+                </div>
+                <div class="settings-row-group">
+                  <span id="themeFieldLabel" class="field-label" data-i18n="set.theme_label">明暗模式</span>
+                  <div class="seg-3" role="group" aria-label="明暗模式">
+                    <button type="button" data-theme-choice="system" class="active" data-i18n="set.theme_system">跟随系统</button>
+                    <button type="button" data-theme-choice="light" data-i18n="set.theme_light">浅色</button>
+                    <button type="button" data-theme-choice="dark" data-i18n="set.theme_dark">深色</button>
+                  </div>
+                </div>
+                <div class="skin-grid" role="radiogroup" aria-label="布局与皮肤方案">
+                  <button type="button" class="skin-card" data-skin-choice="taste">
+                    <span class="skin-card-info">
+                      <span class="skin-card-title" data-i18n="skin.taste.title">Taste · 环形仪表胶囊</span>
+                      <span class="skin-card-desc" data-i18n="skin.taste.desc">Default · 270° 弧度表盘与胶囊</span>
+                      <span class="skin-status-strip" aria-hidden="true">
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
+                      </span>
+                    </span>
+                    <span class="skin-preview preview-taste" aria-hidden="true">
+                      <span class="pv-ring"></span>
+                      <span class="pv-ring pv-ring-2"></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="skin-card" data-skin-choice="agentpager">
+                    <span class="skin-card-info">
+                      <span class="skin-card-title" data-i18n="skin.pager.title">AgentPager · 像素终端矩阵</span>
+                      <span class="skin-card-desc" data-i18n="skin.pager.desc">OLED 8-bit · 像素核与寻呼终端</span>
+                      <span class="skin-status-strip" aria-hidden="true">
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
+                      </span>
+                    </span>
+                    <span class="skin-preview preview-agentpager" aria-hidden="true">
+                      <span class="pv-ap-core"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+                      <span class="pv-ap-bars"><i></i><i></i></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="skin-card" data-skin-choice="impeccable">
+                    <span class="skin-card-info">
+                      <span class="skin-card-title" data-i18n="skin.impeccable.title">Impeccable · 暖纸杂志衬线</span>
+                      <span class="skin-card-desc" data-i18n="skin.impeccable.desc">Serif 1.35pt · 暖纸与赤陶细线</span>
+                      <span class="skin-status-strip" aria-hidden="true">
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
+                      </span>
+                    </span>
+                    <span class="skin-preview preview-swiss" aria-hidden="true">
+                      <span class="pv-swiss"><i></i><i></i><i></i></span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="skin-card" data-skin-choice="classic">
+                    <span class="skin-card-info">
+                      <span class="skin-card-title" data-i18n="skin.apex.title">Apex · 竞速遥测</span>
+                      <span class="skin-card-desc" data-i18n="skin.apex.desc">RPM 20 格 · 瘦长体与赛道遥测</span>
+                      <span class="skin-status-strip" aria-hidden="true">
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
+                        <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
+                      </span>
+                    </span>
+                    <span class="skin-preview preview-classic" aria-hidden="true">
+                      <span class="pv-bars"><i></i><i></i></span>
+                    </span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Panel 2: Display, Typography, Language & Launcher Icon (Global) -->
+            <div class="settings-group" data-settings-panel="display" hidden>
+              <article class="settings-card">
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.language_label">界面语言</span>
+                  <span class="settings-sub" data-i18n="set.language_sub">首次安装自动匹配系统语言，暂不支持的语种默认使用 English</span>
+                  <div class="lang-chip-grid" role="radiogroup" aria-label="Language">
+                    <button type="button" class="lang-chip active" data-lang-choice="auto" data-i18n="lang.follow_system">跟随系统</button>
+                    <button type="button" class="lang-chip" data-lang-choice="en">English</button>
+                    <button type="button" class="lang-chip" data-lang-choice="zh-CN">简体中文</button>
+                    <button type="button" class="lang-chip" data-lang-choice="zh-TW">繁體中文</button>
+                    <button type="button" class="lang-chip" data-lang-choice="ja">日本語</button>
+                    <button type="button" class="lang-chip" data-lang-choice="ko">한국어</button>
+                    <button type="button" class="lang-chip" data-lang-choice="es">Español</button>
+                  </div>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.read_scale_label">阅读字号</span>
+                  <span class="settings-sub" data-i18n="set.read_scale_sub">仅缩放「展开全文」、消息预览与草稿文字，不挤压导航栏与额度卡片</span>
+                  <div class="seg-4" role="group" aria-label="阅读字号">
+                    <button type="button" data-read-scale="0.92" data-i18n="set.scale_sm">紧凑</button>
+                    <button type="button" data-read-scale="1" class="active" data-i18n="set.scale_md">标准</button>
+                    <button type="button" data-read-scale="1.15" data-i18n="set.scale_lg">舒适大字</button>
+                    <button type="button" data-read-scale="1.3" data-i18n="set.scale_xl">特大</button>
+                  </div>
+                  <div class="read-scale-preview" data-i18n="set.read_scale_preview">预览：展开全文的 AI 回复正文与代码将按此字号显示。</div>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.desk_limit_label">沉浸看板显示条数</span>
+                  <span class="settings-sub" data-i18n="set.desk_limit_sub">默认按当前屏幕分辨率自动算满且不出滚动条，也可固定条数或显示全部</span>
+                  <div class="seg-5" role="group" aria-label="沉浸看板显示条数">
+                    <button type="button" data-desk-limit="auto" class="active" data-i18n="set.desk_auto">自动满屏</button>
+                    <button type="button" data-desk-limit="3">3</button>
+                    <button type="button" data-desk-limit="5">5</button>
+                    <button type="button" data-desk-limit="8">8</button>
+                    <button type="button" data-desk-limit="all" data-i18n="act.all">全部</button>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Dynamic App Launcher Icon Picker -->
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.app_icon_title">应用桌面图标</h2>
+                  <span class="settings-sub" data-i18n="set.app_icon_sub">自由更换手机桌面上的 VoPort 图标（切换后返回桌面约 1~2 秒生效）</span>
+                </div>
+                <div class="app-icon-grid" role="radiogroup" aria-label="应用桌面图标">
+                  <button type="button" class="app-icon-card active" data-app-icon="cerulean" aria-checked="true">
+                    <span class="app-icon-thumb">
+                      <img src="assets/icons/app-icon-cerulean.png" alt="晴空蔚蓝图标" loading="lazy" decoding="async" />
+                    </span>
+                    <span class="app-icon-name" data-i18n="icon.cerulean.name">晴空蔚蓝</span>
+                    <span class="app-icon-tag" data-i18n="icon.cerulean.tag">默认主标</span>
+                  </button>
+                  <button type="button" class="app-icon-card" data-app-icon="blackgold" aria-checked="false">
+                    <span class="app-icon-thumb">
+                      <img src="assets/icons/app-icon-blackgold.png" alt="黑金典藏图标" loading="lazy" decoding="async" />
+                    </span>
+                    <span class="app-icon-name" data-i18n="icon.blackgold.name">黑金典藏</span>
+                    <span class="app-icon-tag" data-i18n="icon.blackgold.tag">尊享黑金</span>
+                  </button>
+                  <button type="button" class="app-icon-card" data-app-icon="pixel" aria-checked="false">
+                    <span class="app-icon-thumb app-icon-thumb-pixel">
+                      <img src="assets/icons/app-icon-pixel.png" alt="像素矩阵图标" loading="lazy" decoding="async" />
+                    </span>
+                    <span class="app-icon-name" data-i18n="icon.pixel.name">像素矩阵</span>
+                    <span class="app-icon-tag" data-i18n="icon.pixel.tag">硬核点阵</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Panel 3: Chat & Input (Global) -->
+            <div class="settings-group" data-settings-panel="input" hidden>
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading">对话与输入</h2>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label">会话输入模式</span>
+                  <span class="settings-sub">全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送</span>
+                  <div class="seg-2" role="group" aria-label="会话输入模式">
+                    <button type="button" data-input-mode="immersive" class="active">全屏对话</button>
+                    <button type="button" data-input-mode="compact">列表直输</button>
+                  </div>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.auto_send">语音识别后自动发送</span>
+                    <span class="settings-sub" data-i18n="settings.auto_send_sub">关闭时语音只回填到手机输入框供编辑，确认后点发送键发出</span>
+                  </div>
+                  <button id="autoSendToggle" class="switch-track" type="button" role="switch" aria-checked="false" aria-label="语音识别后自动发送"></button>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.ghost_prompt">输入框幽灵提示词</span>
+                    <span class="settings-sub" data-i18n="settings.ghost_prompt_sub">空输入框内显示当前会话建议回复，点右上角「⇥」或右滑输入框即可一键填入</span>
+                  </div>
+                  <button id="ghostPromptToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="输入框幽灵提示词"></button>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.group_by_project">按项目分组展示活跃会话</span>
+                    <span class="settings-sub" data-i18n="settings.group_project_sub">默认开启：按项目分组并自动展开首屏会话（支持展开全部）；关闭后恢复平铺列表</span>
+                  </div>
+                  <button id="groupSessionsByProjectToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="按项目分组展示活跃会话"></button>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.reply_turns_label">完整回复默认加载轮数</span>
+                  <span class="settings-sub" data-i18n="settings.reply_turns_sub">查看会话完整回复时默认拉取的对话轮数（划到顶部自动继续加载 +3 轮）</span>
+                  <div class="seg-4" role="group" aria-label="完整回复默认加载轮数">
+                    <button type="button" data-reply-turns="3" class="active" data-i18n="time.turns_3">3 轮</button>
+                    <button type="button" data-reply-turns="5" data-i18n="time.turns_5">5 轮</button>
+                    <button type="button" data-reply-turns="8" data-i18n="time.turns_8">8 轮</button>
+                    <button type="button" data-reply-turns="12" data-i18n="time.turns_12">12 轮</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Panel 4: Notifications & Sound (Global) -->
+            <div class="settings-group" data-settings-panel="alerts" hidden>
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.notify_title">任务推送通知</h2>
+                  <span class="settings-sub" data-i18n="settings.notify_sub">任务开始、任务结束分别推送到手机通知栏；两类通知在系统设置里也能单独关闭</span>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.notify_when">何时推送通知</span>
+                  <div class="seg-4" role="group" aria-label="任务通知时机">
+                    <button type="button" data-notify-choice="all" data-i18n="set.notify_all">都通知</button>
+                    <button type="button" data-notify-choice="start" data-i18n="set.notify_start">仅开始</button>
+                    <button type="button" data-notify-choice="finish" class="active" data-i18n="set.notify_finish">仅结束</button>
+                    <button type="button" data-notify-choice="off" data-i18n="set.notify_off">都关闭</button>
+                  </div>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.external_badge">桌面图标未读红点</span>
+                    <span class="settings-sub" data-i18n="settings.badge_sub">有已完成但未点开阅读的回复时，在手机桌面 VoPort 图标上显示角标红点</span>
+                  </div>
+                  <button id="externalBadgeToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="桌面图标未读红点"></button>
+                </div>
+                <div class="notify-status-row">
+                  <span id="notifyPermLabel" class="settings-sub" data-i18n="settings.notify_checking">正在检查通知权限…</span>
+                  <button id="notifyPermBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_perm_btn">开启权限</button>
+                </div>
+                <div class="notify-action-row">
+                  <button id="notifyTestBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_test_btn">发送测试通知</button>
+                  <button id="notifySettingsBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_sys_btn">系统通知设置</button>
+                </div>
+              </article>
+
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.sound_title">任务状态提示音</h2>
+                  <span class="settings-sub" data-i18n="settings.sound_sub">任务启动、待响应、完成或中断时自动播报，支持 3 套风格与试听</span>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.sound_toggle">开启状态提示音</span>
+                    <span class="settings-sub" data-i18n="settings.sound_toggle_sub">也可在动态页或全屏看板右上角一键静音</span>
+                  </div>
+                  <button id="soundEnabledToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="开启任务状态提示音"></button>
+                </div>
+                <div class="sound-pack-grid" role="radiogroup" aria-label="提示音方案">
+                  <button type="button" class="sound-pack-card active" data-sound-pack="arcade">
+                    <span class="sound-pack-info">
+                      <span class="sound-pack-title" data-i18n="sound.8bit.title">8-Bit 像素寻呼</span>
+                      <span class="sound-pack-desc" data-i18n="sound.8bit.desc">清脆方波 + 三角波街机合成音，辨识度拉满</span>
+                    </span>
+                    <span class="sound-pack-tag mono">8-BIT</span>
+                  </button>
+                  <button type="button" class="sound-pack-card" data-sound-pack="zen">
+                    <span class="sound-pack-info">
+                      <span class="sound-pack-title" data-i18n="sound.zen.title">Zen Glass · 极简禅意玻璃铃</span>
+                      <span class="sound-pack-desc" data-i18n="sound.zen.desc">柔和玻璃马林巴泛音和弦，安静办公与夜间桌面首选</span>
+                    </span>
+                    <span class="sound-pack-tag mono">ZEN</span>
+                  </button>
+                  <button type="button" class="sound-pack-card" data-sound-pack="cockpit">
+                    <span class="sound-pack-info">
+                      <span class="sound-pack-title" data-i18n="sound.cockpit.title">Synth Cockpit · 科幻驾驶舱脉冲</span>
+                      <span class="sound-pack-desc" data-i18n="sound.cockpit.desc">清脆三角波雷达扫频与遥测锁定音，机械仪表质感</span>
+                    </span>
+                    <span class="sound-pack-tag mono">HUD</span>
+                  </button>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="sound.preview_label">点击试听各状态音效</span>
+                  <div class="sound-preview-row">
+                    <button type="button" class="sound-preview-btn" data-preview-cue="task_acknowledge" data-i18n="sound.cue.start">运行启动</button>
+                    <button type="button" class="sound-preview-btn" data-preview-cue="input_required" data-i18n="sound.cue.wait">待响应</button>
+                    <button type="button" class="sound-preview-btn" data-preview-cue="task_complete" data-i18n="sound.cue.done">任务完成</button>
+                    <button type="button" class="sound-preview-btn" data-preview-cue="task_interrupted" data-i18n="sound.cue.stop">任务中断</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Panel 5: General & Device Behavior (Global) -->
+            <div class="settings-group" data-settings-panel="general" hidden>
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.haptic_title">设备行为与触感反馈</h2>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.screen_timeout_label">使用期间息屏策略</span>
+                  <span class="settings-sub" data-i18n="settings.keep_awake_sub">控制在前台使用 VoPort AI 时的屏幕息屏方式（全屏沉浸看板始终保持常亮）</span>
+                  <div class="seg-3" role="group" aria-label="使用期间息屏策略">
+                    <button type="button" data-screen-timeout-mode="system" class="active" data-i18n="set.timeout_system">跟随系统</button>
+                    <button type="button" data-screen-timeout-mode="custom" data-i18n="set.timeout_custom">自定义时间</button>
+                    <button type="button" data-screen-timeout-mode="never" data-i18n="set.timeout_never">永不息屏</button>
+                  </div>
+                  <div id="screenTimeoutCustomRow" class="screen-timeout-chips" role="group" aria-label="自定义息屏时间" hidden>
+                    <button type="button" data-screen-timeout-min="1" data-i18n="time.min_1">1 分钟</button>
+                    <button type="button" data-screen-timeout-min="3" data-i18n="time.min_3">3 分钟</button>
+                    <button type="button" data-screen-timeout-min="5" class="active" data-i18n="time.min_5">5 分钟</button>
+                    <button type="button" data-screen-timeout-min="10" data-i18n="time.min_10">10 分钟</button>
+                    <button type="button" data-screen-timeout-min="15" data-i18n="time.min_15">15 分钟</button>
+                    <button type="button" data-screen-timeout-min="30" data-i18n="time.min_30">30 分钟</button>
+                  </div>
+                </div>
+                <div class="settings-switch-row">
+                  <div class="switch-text">
+                    <span class="field-label" data-i18n="set.haptic">点击震动反馈</span>
+                    <span class="settings-sub" data-i18n="settings.haptics_toggle_sub">关闭后所有按钮点击、切换与待响应提醒均不再震动</span>
+                  </div>
+                  <button id="hapticEnabledToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="点击震动反馈"></button>
+                </div>
+              </article>
+
+              <article class="settings-card">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="set.sync_title">数据同步与刷新</h2>
+                  <span class="settings-sub" data-i18n="settings.refresh_sub">控制额度总览的后台自动轮询间隔</span>
+                </div>
+                <div class="settings-row-group">
+                  <span class="field-label" data-i18n="set.refresh_label">额度自动刷新频率</span>
+                  <div class="seg-3" role="group" aria-label="刷新间隔">
+                    <button type="button" data-refresh-choice="30">30s</button>
+                    <button type="button" data-refresh-choice="60" class="active">60s</button>
+                    <button type="button" data-refresh-choice="0" data-i18n="set.refresh_manual">仅手动</button>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Panel 6: About & Updates -->
+            <div class="settings-group" data-settings-panel="about" hidden>
+              <article class="settings-card" id="appUpdateCard">
+                <div class="settings-card-head">
+                  <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
+                  <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）拉取新版并校验 SHA-256</span>
+                </div>
+                <div class="update-progress-wrap" id="appUpdateProgressWrap" hidden>
+                  <div class="update-progress-track"><div class="update-progress-bar" id="appUpdateProgressBar"></div></div>
+                </div>
+                <div class="update-actions-row">
+                  <button type="button" class="btn-secondary" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
+                  <button type="button" class="btn-primary" id="btnApplyUpdate" hidden>升级到最新版本</button>
+                  <button type="button" class="btn-ghost" id="btnOpenRelease" data-i18n="update.open_release">打开发布页 ↗</button>
+                </div>
+              </article>
+            </div>
           </div>
-
-          <div id="deviceList" class="device-list"></div>
-
-          <div id="discoveredBox" class="discovered-box" hidden>
-            <span class="field-label" data-i18n="settings.lan_discovered">局域网新发现的电脑</span>
-            <div id="discoveredList" class="device-list"></div>
-          </div>
-
-          <form id="addDeviceForm" class="add-device-form" hidden>
-            <div class="form-row">
-              <label class="field-label" for="devNameInput" data-i18n="settings.dev_name_label">设备名称</label>
-              <input id="devNameInput" class="host-input" type="text" placeholder="例如：家里的 Mac / 公司 Windows" data-i18n-placeholder="settings.dev_name_ph" autocomplete="off">
-            </div>
-            <div class="form-row">
-              <label class="field-label" for="devHostInput" data-i18n="settings.dev_host_label">主机地址（局域网或 Tailscale IP:端口）</label>
-              <input id="devHostInput" class="host-input mono" type="text" placeholder="例如：192.168.1.100:8768" data-i18n-placeholder="settings.dev_host_ph" autocomplete="off" spellcheck="false">
-            </div>
-            <div class="form-row">
-              <span class="field-label" data-i18n="settings.dev_os_label">操作系统</span>
-              <div class="seg-3" role="group" aria-label="目标电脑系统">
-                <button type="button" class="active" data-dev-os="macOS">macOS</button>
-                <button type="button" data-dev-os="Windows">Windows</button>
-                <button type="button" data-dev-os="Linux">Linux</button>
-              </div>
-            </div>
-            <div class="form-row">
-              <label class="field-label" for="devTokenInput" data-i18n="settings.dev_token_label">访问令牌 Token（可选，公网或共享网络鉴权用）</label>
-              <input id="devTokenInput" class="host-input mono" type="password" placeholder="如服务端未设 VOPORT_TOKEN 请留空" data-i18n-placeholder="settings.dev_token_ph" autocomplete="off">
-            </div>
-            <div class="form-actions">
-              <button id="cancelAddDeviceBtn" class="btn-tonal" type="button" data-i18n="common.cancel">取消</button>
-              <button id="confirmAddDeviceBtn" class="btn-filled" type="submit" data-i18n="settings.save_connect">保存并连接</button>
-            </div>
-          </form>
-
-          <div class="kv-grid">
-            <span class="kv-k" data-i18n="set.kv_host">当前主机</span><span id="sheetHost" class="kv-v mono">--</span>
-            <span class="kv-k" data-i18n="set.kv_link">连接链路</span><span id="sheetTransport" class="kv-v mono">--</span>
-            <span class="kv-k" data-i18n="set.kv_asr">离线语音引擎</span><span id="sheetAsr" class="kv-v">--</span>
-            <span class="kv-k" data-i18n="set.kv_perm">系统控制权限</span><span id="sheetPerm" class="kv-v">--</span>
-          </div>
-          <button id="discoverBtn" class="btn-tonal" type="button" data-i18n="set.discover_btn">扫描局域网发现电脑</button>
-        </article>
-
-        <!-- Multi-Agent Manager -->
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <div class="settings-title-bar">
-              <h2 class="settings-heading" data-i18n="set.agents_title">Agent 入口管理</h2>
-              <div style="display:inline-flex;align-items:center;gap:8px;">
-                <span id="agentEnabledBadge" class="settings-count-badge mono">已启用 2</span>
-                <button id="rescanAgentsBtn" class="btn-tonal" type="button" style="padding:5px 10px;font-size:0.76rem;min-height:28px;" data-i18n="set.rescan_agents">重新扫描</button>
-              </div>
-            </div>
-            <span id="agentRosterSub" class="settings-sub" data-i18n="set.agents_sub">按当前连接的电脑自动区分本机已安装的 Agent，也可单独勾选调整</span>
-          </div>
-          <div id="agentToggleList" class="agent-toggle-list"></div>
-        </article>
         </div>
-
-        <!-- Category 2: Appearance, Theme, Skin & Launcher Icon -->
-        <div class="settings-group" data-settings-panel="appearance" hidden>
-        <!-- Theme Mode + Layout & Skins (Unified Card) -->
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.skins_title">布局与皮肤方案</h2>
-            <span id="skinCardSub" class="settings-sub" data-i18n="set.skins_sub">为当前电脑专属绑定界面风格，切换电脑时自动变装</span>
-          </div>
-          <div class="settings-row-group">
-            <span id="themeFieldLabel" class="field-label" data-i18n="set.theme_label">明暗模式</span>
-            <div class="seg-3" role="group" aria-label="明暗模式">
-              <button type="button" data-theme-choice="system" class="active" data-i18n="set.theme_system">跟随系统</button>
-              <button type="button" data-theme-choice="light" data-i18n="set.theme_light">浅色</button>
-              <button type="button" data-theme-choice="dark" data-i18n="set.theme_dark">深色</button>
-            </div>
-          </div>
-          <div class="skin-grid" role="radiogroup" aria-label="布局与皮肤方案">
-            <button type="button" class="skin-card" data-skin-choice="taste">
-              <span class="skin-card-info">
-                <span class="skin-card-title" data-i18n="skin.taste.title">Taste · 环形仪表胶囊</span>
-                <span class="skin-card-desc" data-i18n="skin.taste.desc">Default · 270° 弧度表盘与胶囊</span>
-                <span class="skin-status-strip" aria-hidden="true">
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="taste" data-core-key="pv-taste-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
-                </span>
-              </span>
-              <span class="skin-preview preview-taste" aria-hidden="true">
-                <span class="pv-ring"></span>
-                <span class="pv-ring pv-ring-2"></span>
-              </span>
-            </button>
-
-            <button type="button" class="skin-card" data-skin-choice="agentpager">
-              <span class="skin-card-info">
-                <span class="skin-card-title" data-i18n="skin.pager.title">AgentPager · 像素终端矩阵</span>
-                <span class="skin-card-desc" data-i18n="skin.pager.desc">OLED 8-bit · 像素核与寻呼终端</span>
-                <span class="skin-status-strip" aria-hidden="true">
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="agentpager" data-core-key="pv-ap-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
-                </span>
-              </span>
-              <span class="skin-preview preview-agentpager" aria-hidden="true">
-                <span class="pv-ap-core"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                <span class="pv-ap-bars"><i></i><i></i></span>
-              </span>
-            </button>
-
-            <button type="button" class="skin-card" data-skin-choice="impeccable">
-              <span class="skin-card-info">
-                <span class="skin-card-title" data-i18n="skin.impeccable.title">Impeccable · 暖纸杂志衬线</span>
-                <span class="skin-card-desc" data-i18n="skin.impeccable.desc">Serif 1.35pt · 暖纸与赤陶细线</span>
-                <span class="skin-status-strip" aria-hidden="true">
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="impeccable" data-core-key="pv-imp-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
-                </span>
-              </span>
-              <span class="skin-preview preview-swiss" aria-hidden="true">
-                <span class="pv-swiss"><i></i><i></i><i></i></span>
-              </span>
-            </button>
-
-            <button type="button" class="skin-card" data-skin-choice="classic">
-              <span class="skin-card-info">
-                <span class="skin-card-title" data-i18n="skin.apex.title">Apex · 竞速遥测</span>
-                <span class="skin-card-desc" data-i18n="skin.apex.desc">RPM 20 格 · 瘦长体与赛道遥测</span>
-                <span class="skin-status-strip" aria-hidden="true">
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-thk" data-lc="running" data-act="thinking" title="思考中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-exe" data-lc="running" data-act="executing" title="执行中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-edt" data-lc="running" data-act="editing" title="编辑中"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-wait" data-lc="waiting_approval" data-act="waiting_approval" title="待响应"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-ok" data-lc="succeeded" data-act="idle" title="已完成"></canvas>
-                  <canvas class="px-core-canvas skin-st-cv" data-force-skin="classic" data-core-key="pv-cls-int" data-lc="interrupted" data-act="idle" title="已中断"></canvas>
-                </span>
-              </span>
-              <span class="skin-preview preview-classic" aria-hidden="true">
-                <span class="pv-bars"><i></i><i></i></span>
-              </span>
-            </button>
-          </div>
-        </article>
-
-        <!-- Display, Typography & Language -->
-        <article class="settings-card">
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.language_label">界面语言</span>
-            <span class="settings-sub" data-i18n="set.language_sub">首次安装自动匹配系统语言，暂不支持的语种默认使用 English</span>
-            <div class="lang-chip-grid" role="radiogroup" aria-label="Language">
-              <button type="button" class="lang-chip active" data-lang-choice="auto" data-i18n="lang.follow_system">跟随系统</button>
-              <button type="button" class="lang-chip" data-lang-choice="en">English</button>
-              <button type="button" class="lang-chip" data-lang-choice="zh-CN">简体中文</button>
-              <button type="button" class="lang-chip" data-lang-choice="zh-TW">繁體中文</button>
-              <button type="button" class="lang-chip" data-lang-choice="ja">日本語</button>
-              <button type="button" class="lang-chip" data-lang-choice="ko">한국어</button>
-              <button type="button" class="lang-chip" data-lang-choice="es">Español</button>
-            </div>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.read_scale_label">阅读字号</span>
-            <span class="settings-sub" data-i18n="set.read_scale_sub">仅缩放「展开全文」、消息预览与草稿文字，不挤压导航栏与额度卡片</span>
-            <div class="seg-4" role="group" aria-label="阅读字号">
-              <button type="button" data-read-scale="0.92" data-i18n="set.scale_sm">紧凑</button>
-              <button type="button" data-read-scale="1" class="active" data-i18n="set.scale_md">标准</button>
-              <button type="button" data-read-scale="1.15" data-i18n="set.scale_lg">舒适大字</button>
-              <button type="button" data-read-scale="1.3" data-i18n="set.scale_xl">特大</button>
-            </div>
-            <div class="read-scale-preview" data-i18n="set.read_scale_preview">预览：展开全文的 AI 回复正文与代码将按此字号显示。</div>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.desk_limit_label">沉浸看板显示条数</span>
-            <span class="settings-sub" data-i18n="set.desk_limit_sub">默认按当前屏幕分辨率自动算满且不出滚动条，也可固定条数或显示全部</span>
-            <div class="seg-5" role="group" aria-label="沉浸看板显示条数">
-              <button type="button" data-desk-limit="auto" class="active" data-i18n="set.desk_auto">自动满屏</button>
-              <button type="button" data-desk-limit="3">3</button>
-              <button type="button" data-desk-limit="5">5</button>
-              <button type="button" data-desk-limit="8">8</button>
-              <button type="button" data-desk-limit="all" data-i18n="act.all">全部</button>
-            </div>
-          </div>
-        </article>
-
-        <!-- Dynamic App Launcher Icon Picker -->
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.app_icon_title">应用桌面图标</h2>
-            <span class="settings-sub" data-i18n="set.app_icon_sub">自由更换手机桌面上的 VoPort 图标（切换后返回桌面约 1~2 秒生效）</span>
-          </div>
-          <div class="app-icon-grid" role="radiogroup" aria-label="应用桌面图标">
-            <button type="button" class="app-icon-card active" data-app-icon="cerulean" aria-checked="true">
-              <span class="app-icon-thumb">
-                <img src="assets/icons/app-icon-cerulean.png" alt="晴空蔚蓝图标" loading="lazy" decoding="async" />
-              </span>
-              <span class="app-icon-name" data-i18n="icon.cerulean.name">晴空蔚蓝</span>
-              <span class="app-icon-tag" data-i18n="icon.cerulean.tag">默认主标</span>
-            </button>
-            <button type="button" class="app-icon-card" data-app-icon="blackgold" aria-checked="false">
-              <span class="app-icon-thumb">
-                <img src="assets/icons/app-icon-blackgold.png" alt="黑金典藏图标" loading="lazy" decoding="async" />
-              </span>
-              <span class="app-icon-name" data-i18n="icon.blackgold.name">黑金典藏</span>
-              <span class="app-icon-tag" data-i18n="icon.blackgold.tag">尊享黑金</span>
-            </button>
-            <button type="button" class="app-icon-card" data-app-icon="pixel" aria-checked="false">
-              <span class="app-icon-thumb app-icon-thumb-pixel">
-                <img src="assets/icons/app-icon-pixel.png" alt="像素矩阵图标" loading="lazy" decoding="async" />
-              </span>
-              <span class="app-icon-name" data-i18n="icon.pixel.name">像素矩阵</span>
-              <span class="app-icon-tag" data-i18n="icon.pixel.tag">硬核点阵</span>
-            </button>
-          </div>
-        </article>
-        </div>
-
-        <!-- Category 3: Input, Voice & Haptics -->
-        <div class="settings-group" data-settings-panel="input" hidden>
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading">对话与输入</h2>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label">会话输入模式</span>
-            <span class="settings-sub">全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送</span>
-            <div class="seg-2" role="group" aria-label="会话输入模式">
-              <button type="button" data-input-mode="immersive" class="active">全屏对话</button>
-              <button type="button" data-input-mode="compact">列表直输</button>
-            </div>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.auto_send">语音识别后自动发送</span>
-              <span class="settings-sub" data-i18n="settings.auto_send_sub">关闭时语音只回填到手机输入框供编辑，确认后点发送键发出</span>
-            </div>
-            <button id="autoSendToggle" class="switch-track" type="button" role="switch" aria-checked="false" aria-label="语音识别后自动发送"></button>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.ghost_prompt">输入框幽灵提示词</span>
-              <span class="settings-sub" data-i18n="settings.ghost_prompt_sub">空输入框内显示当前会话建议回复，点右上角「⇥」或右滑输入框即可一键填入</span>
-            </div>
-            <button id="ghostPromptToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="输入框幽灵提示词"></button>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.group_by_project">按项目分组展示活跃会话</span>
-              <span class="settings-sub" data-i18n="settings.group_project_sub">默认开启：按项目分组并自动展开首屏会话（支持展开全部）；关闭后恢复平铺列表</span>
-            </div>
-            <button id="groupSessionsByProjectToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="按项目分组展示活跃会话"></button>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.reply_turns_label">完整回复默认加载轮数</span>
-            <span class="settings-sub" data-i18n="settings.reply_turns_sub">查看会话完整回复时默认拉取的对话轮数（划到顶部自动继续加载 +3 轮）</span>
-            <div class="seg-4" role="group" aria-label="完整回复默认加载轮数">
-              <button type="button" data-reply-turns="3" class="active" data-i18n="time.turns_3">3 轮</button>
-              <button type="button" data-reply-turns="5" data-i18n="time.turns_5">5 轮</button>
-              <button type="button" data-reply-turns="8" data-i18n="time.turns_8">8 轮</button>
-              <button type="button" data-reply-turns="12" data-i18n="time.turns_12">12 轮</button>
-            </div>
-          </div>
-        </article>
-
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.haptic_title">设备行为与触感反馈</h2>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.screen_timeout_label">使用期间息屏策略</span>
-            <span class="settings-sub" data-i18n="settings.keep_awake_sub">控制在前台使用 VoPort AI 时的屏幕息屏方式（全屏沉浸看板始终保持常亮）</span>
-            <div class="seg-3" role="group" aria-label="使用期间息屏策略">
-              <button type="button" data-screen-timeout-mode="system" class="active" data-i18n="set.timeout_system">跟随系统</button>
-              <button type="button" data-screen-timeout-mode="custom" data-i18n="set.timeout_custom">自定义时间</button>
-              <button type="button" data-screen-timeout-mode="never" data-i18n="set.timeout_never">永不息屏</button>
-            </div>
-            <div id="screenTimeoutCustomRow" class="screen-timeout-chips" role="group" aria-label="自定义息屏时间" hidden>
-              <button type="button" data-screen-timeout-min="1" data-i18n="time.min_1">1 分钟</button>
-              <button type="button" data-screen-timeout-min="3" data-i18n="time.min_3">3 分钟</button>
-              <button type="button" data-screen-timeout-min="5" class="active" data-i18n="time.min_5">5 分钟</button>
-              <button type="button" data-screen-timeout-min="10" data-i18n="time.min_10">10 分钟</button>
-              <button type="button" data-screen-timeout-min="15" data-i18n="time.min_15">15 分钟</button>
-              <button type="button" data-screen-timeout-min="30" data-i18n="time.min_30">30 分钟</button>
-            </div>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.haptic">点击震动反馈</span>
-              <span class="settings-sub" data-i18n="settings.haptics_toggle_sub">关闭后所有按钮点击、切换与待响应提醒均不再震动</span>
-            </div>
-            <button id="hapticEnabledToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="点击震动反馈"></button>
-          </div>
-        </article>
-        </div>
-
-        <!-- Category 4: Sound & Auto Refresh -->
-        <div class="settings-group" data-settings-panel="alerts" hidden>
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.notify_title">任务推送通知</h2>
-            <span class="settings-sub" data-i18n="settings.notify_sub">任务开始、任务结束分别推送到手机通知栏；两类通知在系统设置里也能单独关闭</span>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.notify_when">何时推送通知</span>
-            <div class="seg-4" role="group" aria-label="任务通知时机">
-              <button type="button" data-notify-choice="all" data-i18n="set.notify_all">都通知</button>
-              <button type="button" data-notify-choice="start" data-i18n="set.notify_start">仅开始</button>
-              <button type="button" data-notify-choice="finish" class="active" data-i18n="set.notify_finish">仅结束</button>
-              <button type="button" data-notify-choice="off" data-i18n="set.notify_off">都关闭</button>
-            </div>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.external_badge">桌面图标未读红点</span>
-              <span class="settings-sub" data-i18n="settings.badge_sub">有已完成但未点开阅读的回复时，在手机桌面 VoPort 图标上显示角标红点</span>
-            </div>
-            <button id="externalBadgeToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="桌面图标未读红点"></button>
-          </div>
-          <div class="notify-status-row">
-            <span id="notifyPermLabel" class="settings-sub" data-i18n="settings.notify_checking">正在检查通知权限…</span>
-            <button id="notifyPermBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_perm_btn">开启权限</button>
-          </div>
-          <div class="notify-action-row">
-            <button id="notifyTestBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_test_btn">发送测试通知</button>
-            <button id="notifySettingsBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_sys_btn">系统通知设置</button>
-          </div>
-        </article>
-
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.sound_title">任务状态提示音</h2>
-            <span class="settings-sub" data-i18n="settings.sound_sub">任务启动、待响应、完成或中断时自动播报，支持 3 套风格与试听</span>
-          </div>
-          <div class="settings-switch-row">
-            <div class="switch-text">
-              <span class="field-label" data-i18n="set.sound_toggle">开启状态提示音</span>
-              <span class="settings-sub" data-i18n="settings.sound_toggle_sub">也可在动态页或全屏看板右上角一键静音</span>
-            </div>
-            <button id="soundEnabledToggle" class="switch-track" type="button" role="switch" aria-checked="true" aria-label="开启任务状态提示音"></button>
-          </div>
-          <div class="sound-pack-grid" role="radiogroup" aria-label="提示音方案">
-            <button type="button" class="sound-pack-card active" data-sound-pack="arcade">
-              <span class="sound-pack-info">
-                <span class="sound-pack-title" data-i18n="sound.8bit.title">8-Bit 像素寻呼</span>
-                <span class="sound-pack-desc" data-i18n="sound.8bit.desc">清脆方波 + 三角波街机合成音，辨识度拉满</span>
-              </span>
-              <span class="sound-pack-tag mono">8-BIT</span>
-            </button>
-            <button type="button" class="sound-pack-card" data-sound-pack="zen">
-              <span class="sound-pack-info">
-                <span class="sound-pack-title" data-i18n="sound.zen.title">Zen Glass · 极简禅意玻璃铃</span>
-                <span class="sound-pack-desc" data-i18n="sound.zen.desc">柔和玻璃马林巴泛音和弦，安静办公与夜间桌面首选</span>
-              </span>
-              <span class="sound-pack-tag mono">ZEN</span>
-            </button>
-            <button type="button" class="sound-pack-card" data-sound-pack="cockpit">
-              <span class="sound-pack-info">
-                <span class="sound-pack-title" data-i18n="sound.cockpit.title">Synth Cockpit · 科幻驾驶舱脉冲</span>
-                <span class="sound-pack-desc" data-i18n="sound.cockpit.desc">清脆三角波雷达扫频与遥测锁定音，机械仪表质感</span>
-              </span>
-              <span class="sound-pack-tag mono">HUD</span>
-            </button>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="sound.preview_label">点击试听各状态音效</span>
-            <div class="sound-preview-row">
-              <button type="button" class="sound-preview-btn" data-preview-cue="task_acknowledge" data-i18n="sound.cue.start">运行启动</button>
-              <button type="button" class="sound-preview-btn" data-preview-cue="input_required" data-i18n="sound.cue.wait">待响应</button>
-              <button type="button" class="sound-preview-btn" data-preview-cue="task_complete" data-i18n="sound.cue.done">任务完成</button>
-              <button type="button" class="sound-preview-btn" data-preview-cue="task_interrupted" data-i18n="sound.cue.stop">任务中断</button>
-            </div>
-          </div>
-        </article>
-
-        <article class="settings-card">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="set.sync_title">数据同步与刷新</h2>
-            <span class="settings-sub" data-i18n="settings.refresh_sub">控制额度总览的后台自动轮询间隔</span>
-          </div>
-          <div class="settings-row-group">
-            <span class="field-label" data-i18n="set.refresh_label">额度自动刷新频率</span>
-            <div class="seg-3" role="group" aria-label="刷新间隔">
-              <button type="button" data-refresh-choice="30">30s</button>
-              <button type="button" data-refresh-choice="60" class="active">60s</button>
-              <button type="button" data-refresh-choice="0" data-i18n="set.refresh_manual">仅手动</button>
-            </div>
-          </div>
-        </article>
-        <article class="settings-card" id="appUpdateCard">
-          <div class="settings-card-head">
-            <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
-            <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）拉取新版并校验 SHA-256</span>
-          </div>
-          <div class="update-progress-wrap" id="appUpdateProgressWrap" hidden>
-            <div class="update-progress-track"><div class="update-progress-bar" id="appUpdateProgressBar"></div></div>
-          </div>
-          <div class="update-actions-row">
-            <button type="button" class="btn-secondary" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
-            <button type="button" class="btn-primary" id="btnApplyUpdate" hidden>升级到最新版本</button>
-            <button type="button" class="btn-ghost" id="btnOpenRelease" data-i18n="update.open_release">打开发布页 ↗</button>
-          </div>
-        </article>
-        </div>
-        <div class="app-version-foot">VoPort AI · v1.4.3 <span class="mono">(Build 254)</span></div>
       </section>
     </main>
 
@@ -1142,6 +1223,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=245"></script>
+  <script src="app.js?v=255"></script>
 </body>
 </html>

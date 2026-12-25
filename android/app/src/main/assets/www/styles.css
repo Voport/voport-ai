@@ -6440,4 +6440,286 @@ body.desk-mode-active .app-shell {
   color: var(--swiss-accent);
 }
 
+/* ==================== SCHEME B: SCOPED SETTINGS DIRECTORY & RESPONSIVE SPLIT ==================== */
+.settings-split-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.settings-dir-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-detail-pane {
+  display: none;
+  flex-direction: column;
+  gap: 11px;
+}
+
+/* Narrow phone portrait: toggle between Level-1 directory and Level-2 full-width detail */
+.settings-split-shell.is-detail-open .settings-dir-pane {
+  display: none;
+}
+.settings-split-shell.is-detail-open .settings-detail-pane {
+  display: flex;
+}
+
+/* Section headers in Level-1 directory */
+.settings-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 4px 2px;
+}
+.settings-sec-head.first {
+  padding-top: 2px;
+}
+.settings-sec-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+.settings-sec-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-codex) 13%, transparent);
+  color: var(--accent-codex);
+}
+.settings-sec-pill.is-global {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.settings-computers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 2px;
+}
+.settings-computers-actions .btn-mini {
+  flex: 1 1 auto;
+}
+
+/* Per-computer Configure button inside device-row */
+.device-config-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.device-row.active .device-config-btn {
+  background: var(--primary-btn-bg);
+  border-color: var(--primary-btn-bg);
+  color: var(--primary-btn-ink);
+}
+
+/* Scoped Directory List Card */
+.settings-dir-card {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.settings-dir-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.14s ease;
+}
+.settings-dir-row + .settings-dir-row::before {
+  content: "";
+  position: absolute;
+  left: 48px;
+  right: 13px;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+.settings-dir-row:active {
+  background: var(--surface-2);
+}
+.settings-dir-row.active {
+  background: color-mix(in srgb, var(--accent-codex) 11%, transparent);
+}
+.settings-dir-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.settings-dir-ic svg {
+  width: 15px;
+  height: 15px;
+}
+.settings-dir-row.active .settings-dir-ic {
+  background: var(--accent-codex);
+  color: #fff;
+}
+.settings-dir-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.settings-dir-summary {
+  font-size: 0.76rem;
+  color: var(--ink-2);
+  max-width: 138px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.settings-dir-chev {
+  font-size: 1rem;
+  color: var(--ink-2);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+/* Level-2 Detail Topbar */
+.settings-detail-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 0 11px 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.settings-back-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.settings-detail-head {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.settings-detail-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.settings-detail-scope {
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Responsive Wide-Screen Split Layout (>= 720px: tablets, landscape, desktop web) */
+@media (min-width: 720px) {
+  .settings-split-shell {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .settings-split-shell .settings-dir-pane,
+  .settings-split-shell.is-detail-open .settings-dir-pane {
+    display: flex;
+    position: sticky;
+    top: 0;
+  }
+  .settings-split-shell .settings-detail-pane,
+  .settings-split-shell.is-detail-open .settings-detail-pane {
+    display: flex;
+  }
+  .settings-back-btn,
+  .settings-dir-chev {
+    display: none;
+  }
+}
+
+/* Skin-specific polish for all 4 skins */
+:root[data-skin="agentpager"] .settings-dir-card,
+:root[data-skin="agentpager"] .settings-dir-ic,
+:root[data-skin="agentpager"] .device-config-btn,
+:root[data-skin="agentpager"] .settings-back-btn {
+  border-radius: 0;
+}
+:root[data-skin="agentpager"] .settings-sec-pill {
+  border-radius: 2px;
+  color: var(--ap-amber);
+  background: rgba(255, 180, 0, 0.14);
+}
+:root[data-skin="agentpager"] .settings-dir-row.active .settings-dir-ic {
+  background: var(--ap-amber);
+  color: #000;
+}
+
+:root[data-skin="impeccable"] .settings-dir-card {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-skin="impeccable"] .settings-sec-pill {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--swiss-accent);
+}
+:root[data-skin="impeccable"] .settings-dir-row.active {
+  background: color-mix(in srgb, var(--swiss-accent) 9%, transparent);
+}
+:root[data-skin="impeccable"] .settings-dir-row.active .settings-dir-ic {
+  background: var(--swiss-accent);
+}
+
+
 
