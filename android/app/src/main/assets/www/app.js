@@ -4058,12 +4058,20 @@
       return true;
     }
 
-    // Not yet online in pool -> probe live on demand
+    // Not yet online in pool -> immediately isolate UI to target device so previous
+    // computer's skin, quotas, and sessions NEVER linger under the new checkmark!
     const label = getDeviceDisplayName(dev);
     state.activeDeviceId = dev.id;
+    state.activeHostLabel = label;
+    state.quotas = null;
+    resetActiveDeviceRuntime(dev.id);
+    applyDeviceAppearance(dev);
     saveDevices();
     renderDeviceList();
     renderHostDropdown();
+    renderQuotas(null);
+    renderActivityView();
+    renderAgentSessionsPanel();
     showSnack(`正在连接 ${label}…`);
     const ok = await connectToDevice(dev, true, false);
     if (ok) showSnack(`已切换到 ${getDeviceDisplayName(dev)}（${shortTransportLabel(state.activeTransport)}）`);
@@ -4084,6 +4092,7 @@
       state.health = null;
       state.quotas = null;
       resetActiveDeviceRuntime(dev.id);
+      applyDeviceAppearance(dev);
       if (dev._authFailed) {
         notifyDeviceAuthExpired(dev);
       } else {
@@ -4091,6 +4100,7 @@
       }
       renderDeviceList();
       renderHostDropdown();
+      renderQuotas(null);
       renderAgentToggleList();
       renderAgentSwitcher();
       renderActivityView();
@@ -4207,6 +4217,9 @@
     // Strict device stickiness: if the user already has a selected device and it is offline,
     // NEVER silently hijack/switch them to another online computer!
     if (pinnedDev && !found) {
+      applyDeviceAppearance(pinnedDev);
+      state.quotas = null;
+      renderQuotas(null);
       markActiveDeviceOffline(pinnedDev);
       if (pinnedDev._authFailed) {
         notifyDeviceAuthExpired(pinnedDev);
