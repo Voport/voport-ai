@@ -97,6 +97,11 @@ jobs:
             test_pairing \
             test_updater \
             test_win_and_models \
+            test_adapters \
+            test_session_monitor \
+            test_i18n \
+            test_sounds \
+            test_cli_discovery \
             test_host.AudioStateTests \
             test_host.AntigravityTests \
             test_host.AntigravityJsonTests \
@@ -104,6 +109,25 @@ jobs:
             test_host.AsrTests.test_clean_transcript_strips_sensevoice_tags \
             test_host.AsrTests.test_hotwords_postprocess_and_live_reload \
             test_host.AsrTests.test_join_segments_and_fixed_chunk_split
+
+  frontend-tests:
+    name: Frontend Logic Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run frontend syntax & regression tests
+        run: |
+          node --check android/app/src/main/assets/www/app.js
+          node --check android/app/src/main/assets/www/i18n.js
+          node --test android/test_frontend_logic.mjs
 
   android-build:
     name: Android APK Build

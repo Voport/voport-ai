@@ -579,6 +579,58 @@ class TestPairingServerEndpoints(unittest.TestCase):
         finally:
             self.state.injector = orig_inj
 
+    def test_dns_rebinding_host_header_blocked_on_localhost_endpoints(self):
+        # Unit check on is_localhost_request
+        self.assertTrue(ms.is_localhost_request("127.0.0.1", {"Host": "127.0.0.1:8768"}))
+        self.assertTrue(ms.is_localhost_request("127.0.0.1", {"Host": "localhost:8768"}))
+        self.assertTrue(ms.is_localhost_request("::1", {"Host": "[::1]:8768"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "evil.example:8768"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "127.0.0.1.evil.com"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": "1.2.3.4"}))
+
+        # Live HTTP check: Host: evil.example must get 403 on /api/pair-info
+        status, _, body = self._req("GET", "/api/pair-info", headers={"Host": "evil.example:8768"})
+        self.assertEqual(status, 403, f"DNS rebinding Host must be blocked: {body}")
+
+    def test_reply_media_requires_auth_and_allowlist_without_wildcard_cors(self):
+        orig_tok = self.state.auth_token
+        self.state.auth_token = "secret-media-tok"
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                secret_png = Path(td) / "secret.png"
+                secret_png.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+                q = f"/api/reply-media?path={secret_png}"
+
+                # 1. Even from localhost, missing token must return 401
+                status, hdrs, _ = self._req("GET", q)
+                self.assertEqual(status, 401)
+                self.assertNotIn("access-control-allow-origin", hdrs)
+
+                # 2. Valid token, but arbitrary disk path NOT in reply allowlist -> 403
+                status, hdrs, _ = self._req("GET", f"{q}&token=secret-media-tok")
+                self.assertEqual(status, 403)
+                self.assertNotIn("access-control-allow-origin", hdrs)
+
+                # 3. Register image via reply result -> now allowed with valid token, no ACAO: *, has nosniff
+                self.state.register_reply_media_from_result({
+                    "turns": [{"role": "assistant", "text": "ok", "images": [{"src": str(secret_png)}]}]
+                })
+                status, hdrs, body = self._req("GET", f"{q}&token=secret-media-tok")
+                hdrs_l = {k.lower(): v for k, v in hdrs.items()}
+                self.assertEqual(status, 200)
+                self.assertEqual(body, b"\x89PNG\r\n\x1a\nfake")
+                self.assertNotIn("access-control-allow-origin", hdrs_l)
+                self.assertEqual(hdrs_l.get("x-content-type-options"), "nosniff")
+                self.assertEqual(hdrs_l.get("referrer-policy"), "no-referrer")
+        finally:
+            self.state.auth_token = orig_tok
+
+    def test_head_request_supported_on_health_and_pair(self):
+        status, hdrs, _ = self._req("HEAD", "/api/health")
+        hdrs_l = {k.lower(): v for k, v in hdrs.items()}
+        self.assertEqual(status, 200)
+        self.assertEqual(hdrs_l.get("x-content-type-options"), "nosniff")
+
 
 if __name__ == "__main__":
     unittest.main()

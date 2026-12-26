@@ -882,14 +882,31 @@ def parse_codex_rich(payload: dict[str, Any], now: datetime | None = None) -> di
 
 
 LOCALHOST_ADDRS = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1"})
+LOCALHOST_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
+
+
+def _extract_host_without_port(raw_host: str) -> str:
+    h = (raw_host or "").strip().lower()
+    if not h:
+        return ""
+    if h.startswith("["):
+        end = h.find("]")
+        return h[: end + 1] if end != -1 else h
+    return h.split(":", 1)[0]
 
 
 def is_localhost_request(client_ip: str | None, headers: Any) -> bool:
-    """Strictly verify the request originates from localhost without proxy forwarding."""
+    """Strictly verify the request originates from localhost without proxy forwarding or DNS rebinding."""
     if (client_ip or "").strip() not in LOCALHOST_ADDRS:
         return False
-    if headers is not None and headers.get("X-Forwarded-For") is not None:
-        return False
+    if headers is not None:
+        if headers.get("X-Forwarded-For") is not None:
+            return False
+        raw_host = headers.get("Host")
+        if raw_host is not None:
+            host_only = _extract_host_without_port(str(raw_host))
+            if host_only not in LOCALHOST_HOSTS:
+                return False
     return True
 
 
@@ -1919,6 +1936,67 @@ class MobileCompanionState:
             project_cwd=project_cwd,
         )
 
+    def _normalize_media_path(self, raw_p: str) -> Path | None:
+        p_str = str(raw_p or "").strip()
+        if not p_str:
+            return None
+        if p_str.lower().startswith("file://"):
+            p_str = unquote(p_str[7:])
+            if len(p_str) >= 3 and p_str[0] == "/" and p_str[2] == ":" and p_str[1].isalpha():
+                p_str = p_str[1:]
+        if p_str.startswith(("http://", "https://", "data:")):
+            return None
+        try:
+            return Path(p_str).expanduser().resolve()
+        except Exception:
+            return None
+
+    def register_reply_media_from_result(self, res: dict[str, Any]) -> None:
+        """Record local image paths referenced in session replies into a bounded allowlist."""
+        if not isinstance(res, dict):
+            return
+        candidates: list[str] = []
+        md_img_re = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)>?\s*\)")
+        for turn in (res.get("turns") or []):
+            if not isinstance(turn, dict):
+                continue
+            for img in (turn.get("images") or []):
+                if isinstance(img, dict) and img.get("src"):
+                    candidates.append(str(img["src"]))
+            txt = str(turn.get("text") or "")
+            for m in md_img_re.finditer(txt):
+                candidates.append(m.group(1))
+        if not candidates:
+            return
+        allowed = getattr(self, "_allowed_reply_media", None)
+        if allowed is None:
+            allowed = {}
+            self._allowed_reply_media = allowed
+        now_ts = time.time()
+        for raw in candidates:
+            resolved = self._normalize_media_path(raw)
+            if resolved is not None:
+                allowed[str(resolved)] = now_ts
+        if len(allowed) > 512:
+            oldest = sorted(allowed.items(), key=lambda kv: kv[1])[: len(allowed) - 512]
+            for k, _ in oldest:
+                allowed.pop(k, None)
+
+    def is_reply_media_allowed(self, img_path: Path) -> bool:
+        """Allow serving only images inside UPLOADS_DIR or explicitly referenced by recent replies."""
+        try:
+            resolved = img_path.resolve()
+        except Exception:
+            return False
+        try:
+            uploads_root = UPLOADS_DIR.resolve()
+            if resolved == uploads_root or uploads_root in resolved.parents:
+                return True
+        except Exception:
+            pass
+        allowed = getattr(self, "_allowed_reply_media", None)
+        return isinstance(allowed, dict) and str(resolved) in allowed
+
     def get_session_reply(self, session_id: str, max_turns: int = 3) -> dict[str, Any]:
         res = session_monitor.get_session_full_reply(session_id, max_turns=max_turns)
         rec = self._find_session_record(session_id)
@@ -1933,6 +2011,7 @@ class MobileCompanionState:
                         turns.append({"role": "user", "text": rec["user_prompt"]})
                     turns.append({"role": "assistant", "text": fallback})
                     res["turns"] = turns
+        self.register_reply_media_from_result(res)
         return res
 
     def get_skills(self, agent_key: str) -> dict[str, Any]:
@@ -4304,6 +4383,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Connection", "close")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 if allow_cors:
                     self.send_header("Access-Control-Allow-Origin", "*")
                     self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -4334,6 +4415,23 @@ def make_handler(state: MobileCompanionState, http_port: int):
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name")
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
+            self.end_headers()
+            self.close_connection = True
+
+        def do_HEAD(self) -> None:
+            parsed = urlparse(self.path)
+            if parsed.path in ("/", "/pair", "/m", "/m/", "/api/health"):
+                self.send_response(200)
+                ctype = "application/json; charset=utf-8" if parsed.path.startswith("/api/") else "text/html; charset=utf-8"
+                self.send_header("Content-Type", ctype)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                return
+            self.send_response(404)
+            self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
 
@@ -4449,19 +4547,18 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 return
             if parsed.path == "/api/reply-media":
                 qs = parse_qs(parsed.query)
-                if not self._is_localhost():
-                    # Allow standard header auth OR ?token= query param so <img src="..."> works in WebView
-                    tok = state.auth_token
-                    if tok:
-                        supplied = (
-                            self.headers.get("X-VoPort-Token")
-                            or self.headers.get("X-Passport-Token")
-                            or (qs.get("token") or [""])[0]
-                            or ""
-                        ).strip()
-                        if not hmac.compare_digest(supplied, tok):
-                            self._send_json({"ok": False, "error": "Unauthorized"}, status=401)
-                            return
+                # Always require token auth when enabled (no localhost bypass — prevents cross-origin local file exfiltration)
+                tok = state.auth_token
+                if tok:
+                    supplied = (
+                        self.headers.get("X-VoPort-Token")
+                        or self.headers.get("X-Passport-Token")
+                        or (qs.get("token") or [""])[0]
+                        or ""
+                    ).strip()
+                    if not hmac.compare_digest(supplied, tok):
+                        self._send_json({"ok": False, "error": "Unauthorized"}, status=401, allow_cors=False)
+                        return
                 raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
                 if raw_p.lower().startswith("file://"):
                     raw_p = raw_p[7:]
@@ -4474,6 +4571,9 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     img_path = Path(raw_p).expanduser().resolve()
                 except Exception:
                     self.send_error(400)
+                    return
+                if not state.is_reply_media_allowed(img_path):
+                    self._send_json({"ok": False, "error": "Forbidden media path"}, status=403, allow_cors=False)
                     return
                 ext = img_path.suffix.lower()
                 mime_map = {
@@ -4502,7 +4602,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "private, max-age=300")
-                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(data)
