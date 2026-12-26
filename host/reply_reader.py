@@ -217,6 +217,8 @@ def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int 
         row: dict[str, Any] = {"role": t.get("role", "assistant"), "text": txt}
         if imgs:
             row["images"] = imgs[:12]
+        if isinstance(t.get("ts"), (int, float)) and t["ts"] > 0:
+            row["ts"] = int(round(float(t["ts"])))
         if isinstance(t.get("duration_sec"), int) and t["duration_sec"] > 0:
             row["duration_sec"] = t["duration_sec"]
         out.append(row)

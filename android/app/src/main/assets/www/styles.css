@@ -6887,6 +6887,52 @@ body.desk-mode-active .app-shell {
   border-radius: 0;
 }
 
+/* Per-Reply Footer: Timestamp + Copy Icon Button */
+.reply-turn-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 4px 0;
+  min-height: 26px;
+}
+.reply-turn-time {
+  font-size: 0.7rem;
+  color: var(--ink-2);
+  opacity: 0.78;
+}
+.reply-turn-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.reply-turn-copy-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.reply-turn-copy-btn:active {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.reply-turn-copy-btn.is-copied {
+  color: var(--ok, #16a34a);
+  border-color: color-mix(in srgb, var(--ok, #16a34a) 45%, transparent);
+}
+:root[data-skin="agentpager"] .reply-turn-copy-btn {
+  border-radius: 0;
+}
+
+
 
 
 

@@ -2055,6 +2055,46 @@
     return remM > 0 ? `${hrs}h ${remM}m` : `${hrs}h`;
   }
 
+  function formatReplyTimestamp(ts) {
+    const n = Number(ts);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const d = new Date(n < 1e12 ? n * 1000 : n);
+    if (Number.isNaN(d.getTime())) return "";
+    const now = new Date();
+    const pad = (x) => String(x).padStart(2, "0");
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return sameDay ? hm : `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
+  }
+
+  function copyTurnText(text, btnEl) {
+    const txt = String(text || "").trim();
+    if (!txt) { showSnack("暂无可复制的内容"); return; }
+    const done = () => {
+      haptic("success");
+      showSnack(t("reader.copied"));
+      if (btnEl) {
+        const origHtml = btnEl.dataset.origHtml || btnEl.innerHTML;
+        btnEl.dataset.origHtml = origHtml;
+        btnEl.classList.add("is-copied");
+        btnEl.innerHTML = `<span aria-hidden="true">✓</span><span>已复制</span>`;
+        setTimeout(() => {
+          btnEl.classList.remove("is-copied");
+          btnEl.innerHTML = origHtml;
+        }, 1500);
+      }
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(txt).then(done).catch(() => {
+        fallbackCopyText(txt);
+        done();
+      });
+    } else {
+      fallbackCopyText(txt);
+      done();
+    }
+  }
+
   function renderReplyReaderContent(turns, preserveScroll) {
     const body = $("replyReaderBody");
     if (!body) return;
@@ -2070,11 +2110,14 @@
       topBarHtml = `<div class="reply-top-loader" data-state="done">${escapeHtml(t("reader.all_loaded"))}</div>`;
     }
 
-    const turnsHtml = turns.map((turn) => {
+    const copyIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+
+    const turnsHtml = turns.map((turn, idx) => {
       const isUser = turn.role === "user";
       const durStr = !isUser ? formatReplyDuration(turn.duration_sec) : "";
+      const timeStr = formatReplyTimestamp(turn.ts);
       const headHtml = isUser
-        ? `<span class="reply-turn-role">${escapeHtml(t("modal.reply_you_sent"))}</span>`
+        ? `<div class="reply-turn-head"><span class="reply-turn-role">${escapeHtml(t("modal.reply_you_sent"))}</span>${timeStr ? `<span class="reply-turn-time mono">${escapeHtml(timeStr)}</span>` : ""}</div>`
         : `<div class="reply-turn-head"><span class="reply-turn-role">${escapeHtml(t("modal.reply_ai_full"))}</span>${durStr ? `<span class="reply-turn-dur mono">${escapeHtml(durStr)}</span>` : ""}</div>`;
       const rawText = isUser ? cleanUserReplyText(turn.text) : String(turn.text || "");
       const bodyHtml = isUser
@@ -2090,15 +2133,30 @@
             return `<img class="md-img" src="${safeSrc}" alt="${safeAlt}" loading="lazy" data-preview-img="${safeSrc}" />`;
           }).filter(Boolean).join("")}</div>`
         : "";
+      const footHtml = !isUser
+        ? `<div class="reply-turn-foot">
+             <span class="reply-turn-time mono">${escapeHtml(timeStr)}</span>
+             ${rawText ? `<button type="button" class="reply-turn-copy-btn" data-copy-turn-idx="${idx}" aria-label="复制此条回复">${copyIconSvg}<span>复制</span></button>` : ""}
+           </div>`
+        : "";
       return `
         <div class="reply-turn ${isUser ? "is-user" : "is-assistant"}">
           ${headHtml}
           <div class="reply-turn-bubble">${bodyHtml}${extraImgsHtml}</div>
+          ${footHtml}
         </div>
       `;
     }).join("");
 
     body.innerHTML = topBarHtml + turnsHtml;
+    body.querySelectorAll("[data-copy-turn-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.copyTurnIdx);
+        const turn = turns[idx];
+        if (!turn) return;
+        copyTurnText(turn.text, btn);
+      });
+    });
     const loadBtn = body.querySelector("[data-load-more-turns]");
     if (loadBtn) {
       loadBtn.addEventListener("click", () => {
