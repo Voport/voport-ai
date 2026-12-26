@@ -515,7 +515,8 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(indexHtml, /id="activityDevSheet"/, "Activity tab must use custom device Bottom Sheet instead of native select");
   assert.doesNotMatch(indexHtml, /id="activityDeviceSelect"/, "Native select dropdown must be removed from Activity tab");
   assert.match(appJs, /act\.enter_chat/, "Activity expanded card must consolidate actions into single Enter Chat button");
-  assert.match(appJs, /state\.inputMode === "immersive" && jSid[\s\S]{0,120}openReplyReader\(/, "Activity Enter Chat in immersive mode must open full-screen chat directly");
+  assert.match(appJs, /state\.inputMode === "immersive" && jSid[\s\S]{0,160}openReplyReader\([^)]*\{\s*immersive:\s*true\s*\}/, "Activity Enter Chat in immersive mode must open full-screen chat with immersive:true");
+  assert.match(appJs, /img\.closest\("\.reply-turn-bubble, \.reply-turn"\)/, "Image lightbox gallery must be scoped to the current reply turn only");
   assert.match(indexHtml, /class="settings-page-title"/, "Settings Level 1 must render clean page title");
   assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
   assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");
