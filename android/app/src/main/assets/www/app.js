@@ -8389,7 +8389,14 @@
               fetchReplyTurns(state.readerTurns || 3, false);
             }
           }, 1100);
-        } else showSnack(res.error || "发送失败", 4500);
+        } else {
+          haptic("heavy");
+          const agName = getAgentMeta(state.agent).name;
+          const errMsg = res.error_code === "app_not_running"
+            ? `电脑端未启动 ${agName}，请先在电脑上打开该应用后再发送`
+            : (res.error || "发送失败");
+          showSnack(errMsg, 5000);
+        }
         return;
       }
       const res = await apiJson("/api/chat/submit", { method: "POST", body: { agent: state.agent } });

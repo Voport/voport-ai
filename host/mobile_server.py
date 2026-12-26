@@ -3991,7 +3991,7 @@ class MobileCompanionState:
                     return {
                         "ok": False,
                         "error_code": getattr(exc, "code", "app_not_running"),
-                        "error": str(exc),
+                        "error": f"电脑端未启动 {agent_info['name']}，请先在电脑上打开该应用后再发送",
                         "copied_to_clipboard": bool(getattr(exc, "copied_to_clipboard", False)),
                         "text": text,
                         "agent": agent_key,
@@ -4080,10 +4080,26 @@ class MobileCompanionState:
                     # Fallback for custom/mock injectors that don't accept window_title kwargs
                     pass
                 except (TargetAppNotRunningError, ChatInjectionError) as exc:
-                    if getattr(exc, "code", "") not in ("window_not_matched", "app_not_running"):
+                    err_code = getattr(exc, "code", "inject_failed")
+                    if isinstance(exc, TargetAppNotRunningError) or err_code == "app_not_running":
+                        if agent_key != "codex":
+                            return {
+                                "ok": False,
+                                "error_code": "app_not_running",
+                                "error": f"电脑端未启动 {agent_info['name']}，请先在电脑上打开该应用后再发送",
+                                "copied_to_clipboard": bool(getattr(exc, "copied_to_clipboard", False)),
+                                "text": text,
+                                "agent": agent_key,
+                                "duration_ms": duration_ms,
+                                "asr_ms": asr_ms,
+                                "segments": segments,
+                                "drafts": self.get_drafts(),
+                                "history": self.get_history(),
+                            }
+                    elif err_code != "window_not_matched":
                         return {
                             "ok": False,
-                            "error_code": getattr(exc, "code", "inject_failed"),
+                            "error_code": err_code,
                             "error": str(exc),
                             "copied_to_clipboard": bool(getattr(exc, "copied_to_clipboard", False)),
                             "text": text,
