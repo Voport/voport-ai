@@ -190,6 +190,30 @@
   html[data-theme="dark"] .star-cta-btn { color: #fbbf24; }
   .theme-btn { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
   .theme-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+  .lang-picker { position: relative; display: inline-flex; }
+  .lang-btn {
+    height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2); font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .lang-btn:hover, .lang-picker.open .lang-btn { color: var(--ink); border-color: var(--line-strong); }
+  .lang-menu {
+    position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 136px;
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); padding: 4px; z-index: 60;
+    display: none; flex-direction: column; gap: 2px;
+  }
+  .lang-picker.open .lang-menu { display: flex; }
+  .lang-opt {
+    width: 100%; border: none; background: transparent; color: var(--ink-2);
+    font-size: 12px; font-weight: 500; padding: 6px 9px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    cursor: pointer; text-align: left;
+  }
+  .lang-opt:hover { background: var(--surface-subtle); color: var(--ink); }
+  .lang-opt.active { color: var(--ink); font-weight: 600; background: var(--accent-soft); }
+  .lang-opt-check { opacity: 0; color: var(--accent); font-size: 12px; font-weight: 700; }
+  .lang-opt.active .lang-opt-check { opacity: 1; }
 
   .main-stage { padding: 36px 40px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
   .main-stage.top-align { justify-content: flex-start; }
@@ -684,7 +708,18 @@
     <div class="status-meta-group">
       <a href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-mini-link" title="在 GitHub 上给 VoPort AI 点颗 Star">★ Star</a>
       <button type="button" class="ver-btn" id="side-ver-btn">v__VOPORT_APP_VERSION_ESC__</button>
-      <button type="button" class="lang-btn" id="pair-lang-btn" title="Switch Chinese / English" aria-label="Switch language">EN</button>
+      <div class="lang-picker" id="pair-lang-picker">
+        <button type="button" class="lang-btn" id="pair-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <span id="pair-lang-label">中文</span>
+        </button>
+        <div class="lang-menu" id="pair-lang-menu" role="listbox" aria-label="Select language">
+          <button type="button" class="lang-opt" data-lang-opt="zh" role="option"><span>简体中文</span><span class="lang-opt-check">✓</span></button>
+          <button type="button" class="lang-opt" data-lang-opt="en" role="option"><span>English</span><span class="lang-opt-check">✓</span></button>
+        </div>
+      </div>
       <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
@@ -931,7 +966,15 @@
     } catch (_) {}
     return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   })();
+  const pairLangPicker = document.getElementById('pair-lang-picker');
   const pairLangBtn = document.getElementById('pair-lang-btn');
+  const pairLangLabel = document.getElementById('pair-lang-label');
+  const LANG_SHORT = { zh: '中文', en: 'EN' };
+  function setLangMenuOpen(open) {
+    if (!pairLangPicker || !pairLangBtn) return;
+    pairLangPicker.classList.toggle('open', !!open);
+    pairLangBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
   function applyPairLang(lang) {
     pairLang = (lang === 'en') ? 'en' : 'zh';
     document.documentElement.setAttribute('lang', pairLang === 'en' ? 'en' : 'zh-CN');
@@ -945,7 +988,12 @@
       const k = el.getAttribute('data-i18n-placeholder');
       if (dict && dict[k]) el.setAttribute('placeholder', dict[k]);
     });
-    if (pairLangBtn) pairLangBtn.textContent = pairLang === 'en' ? '中文' : 'EN';
+    if (pairLangLabel) pairLangLabel.textContent = LANG_SHORT[pairLang] || '中文';
+    document.querySelectorAll('[data-lang-opt]').forEach(function(opt) {
+      const on = opt.getAttribute('data-lang-opt') === pairLang;
+      opt.classList.toggle('active', on);
+      opt.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
     renderQrMode();
     if (typeof authBadge !== 'undefined' && authBadge) {
       authBadge.textContent = pairLang === 'en' ? 'Token Auth Enabled' : '已开启访问令牌认证';
@@ -957,8 +1005,22 @@
     if (typeof loadCodexAccounts === 'function') loadCodexAccounts();
     if (typeof fetchQuotaProviders === 'function') fetchQuotaProviders();
   }
-  if (pairLangBtn) pairLangBtn.addEventListener('click', function() {
-    applyPairLang(pairLang === 'zh' ? 'en' : 'zh');
+  if (pairLangBtn) pairLangBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    setLangMenuOpen(!pairLangPicker.classList.contains('open'));
+  });
+  document.querySelectorAll('[data-lang-opt]').forEach(function(opt) {
+    opt.addEventListener('click', function(e) {
+      e.stopPropagation();
+      applyPairLang(opt.getAttribute('data-lang-opt') || 'zh');
+      setLangMenuOpen(false);
+    });
+  });
+  document.addEventListener('click', function(e) {
+    if (pairLangPicker && !pairLangPicker.contains(e.target)) setLangMenuOpen(false);
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') setLangMenuOpen(false);
   });
   const openLogsBtn = document.getElementById('open-logs-btn');
   if (openLogsBtn) openLogsBtn.addEventListener('click', async function() {
