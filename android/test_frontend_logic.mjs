@@ -440,10 +440,12 @@ test("Full-Screen Chat supports live auto-refresh, thinking bubble, new-reply pi
 });
 
 test("Web/iOS mode supports photo-QR pairing via jsQR and paste-pairing-link auto-parse", () => {
-  assert.match(indexHtml, /id="webQrFileInput"[^>]*capture="environment"/, "Web photo QR input must exist with camera capture");
+  assert.match(indexHtml, /id="webQrFileInput"[^>]*accept="image\/\*"/, "Web photo QR input must exist");
+  assert.doesNotMatch(indexHtml, /id="webQrFileInput"[^>]*capture=/, "webQrFileInput must NOT set capture= so iOS shows both Camera and Photo Library");
   assert.match(indexHtml, /id="pastePairLinkBtn"/, "Add computer form must include Paste Pairing Link button");
   assert.match(appJs, /function decodeQrFromImageFile\(/, "Web QR image decoder must exist");
   assert.match(appJs, /function tryFillAddDeviceFromPairingLink\(/, "Paste pairing link auto-parser must exist");
+  assert.match(appJs, /hashParams\.get\("hosts"\)/, "Universal HTTP pairing URL parser must support #hosts= multi-NIC failover");
   assert.match(appJs, /vendor\/jsQR\.js/, "Offline jsQR decoder must be loaded lazily");
   assert.ok(
     fs.existsSync(path.join(__dirname, "app", "src", "main", "assets", "www", "vendor", "jsQR.js")),

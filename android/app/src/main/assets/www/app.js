@@ -3591,26 +3591,35 @@
     if (!hostPort) return;
     let hashToken = "";
     let hashName = "";
+    let hashOs = "";
+    let hashHosts = [];
     const rawHash = String(window.location.hash || "").replace(/^#/, "");
     if (rawHash) {
       try {
         const params = new URLSearchParams(rawHash);
         hashToken = (params.get("token") || "").trim();
         hashName = (params.get("name") || "").trim();
+        hashOs = (params.get("os") || "").trim();
+        const hostsRaw = (params.get("hosts") || "").trim();
+        if (hostsRaw) {
+          hashHosts = dedupeHosts(hostsRaw.split(",").map((s) => s.trim()).filter(Boolean), 8768)
+            .filter((hp) => isPlausibleHostname(extractHostname(hp)));
+        }
       } catch (_) {}
-      if (hashToken || hashName) {
+      if (hashToken || hashName || hashHosts.length) {
         try {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
         } catch (_) {}
       }
     }
-    let dev = state.devices.find((d) => Array.isArray(d.hosts) && d.hosts.includes(hostPort));
+    const mergedInitHosts = sortHostsByPreference(dedupeHosts([hostPort, ...hashHosts], 8768));
+    let dev = state.devices.find((d) => Array.isArray(d.hosts) && mergedInitHosts.some((hp) => d.hosts.includes(hp)));
     if (!dev) {
       dev = {
         id: "web_dev_" + hostPort.replace(/[^a-zA-Z0-9]/g, "_"),
         name: hashName || window.location.hostname || "VoPort Host",
-        os: "",
-        hosts: [hostPort],
+        os: hashOs ? normalizeOsName(hashOs) : "",
+        hosts: mergedInitHosts,
         token: hashToken || "",
         lastGoodHost: hostPort,
         lastActive: Date.now(),
@@ -3620,6 +3629,16 @@
       saveDevices();
     } else {
       let changed = false;
+      const nextHosts = sortHostsByPreference(dedupeHosts([...mergedInitHosts, ...(dev.hosts || [])], 8768));
+      if (JSON.stringify(nextHosts) !== JSON.stringify(dev.hosts || [])) {
+        dev.hosts = nextHosts;
+        dev.host = nextHosts[0];
+        changed = true;
+      }
+      if (hashOs && !dev.os) {
+        dev.os = normalizeOsName(hashOs);
+        changed = true;
+      }
       if (hashToken && dev.token !== hashToken) {
         dev.token = hashToken;
         changed = true;
@@ -4288,7 +4307,7 @@
       return { name, os, hosts, token, isUri: true };
     }
 
-    // Support Web direct pairing URLs: http(s)://ip:port/m/#token=...&name=...
+    // Support Universal Web + App pairing URLs: http(s)://ip:port/m/#token=...&name=...&os=...&hosts=...
     if (/^https?:\/\//i.test(text)) {
       try {
         const u = new URL(text);
@@ -4302,12 +4321,23 @@
           const rawName = (hashParams.get("name") || queryParams.get("name") || "").trim();
           const os = normalizeOsName(hashParams.get("os") || queryParams.get("os"));
           const hostPort = normalizeHostPort(`${hostname}:${portNum}`, 8768);
+          const rawHosts = [hostPort];
+          const hostsParam = (hashParams.get("hosts") || queryParams.get("hosts") || "").trim();
+          if (hostsParam) {
+            hostsParam.split(",").forEach((item) => {
+              const trimmed = item.trim();
+              if (trimmed) rawHosts.push(trimmed);
+            });
+          }
+          const hosts = sortHostsByPreference(
+            dedupeHosts(rawHosts, portNum).filter((hp) => isPlausibleHostname(extractHostname(hp)))
+          );
           return {
             name: rawName || hostname,
             os,
-            hosts: [hostPort],
+            hosts: hosts.length ? hosts : [hostPort],
             token,
-            isUri: !!(token || rawName || u.pathname.includes("/m")),
+            isUri: !!(token || rawName || hostsParam || u.pathname.includes("/m")),
           };
         }
       } catch (_) {}

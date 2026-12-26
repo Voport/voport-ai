@@ -1055,8 +1055,10 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
         "__VOPORT_SELECTED_HOST_JSON__": json.dumps(selected_host),
         "__VOPORT_URI_JSON__": json.dumps(str(info.get("uri") or "")),
         "__VOPORT_WEB_URL_JSON__": json.dumps(str(info.get("web_url") or "")),
+        "__VOPORT_WEB_URL_ESC__": html.escape(str(info.get("web_url") or "")),
         "__VOPORT_SVG_RAW_JSON__": json.dumps(svg_raw),
         "__VOPORT_WEB_SVG_RAW_JSON__": json.dumps(web_svg_raw),
+        "__VOPORT_WEB_SVG_RAW__": web_svg_raw,
         "__VOPORT_NAME_ESC__": name_esc,
         "__VOPORT_OS_ESC__": os_esc,
         "__VOPORT_PORT_INT__": str(port_int),
@@ -1196,6 +1198,12 @@ class MobileCompanionState:
             frag_parts.append(f"token={quote(token, safe='')}")
         if self.hostname:
             frag_parts.append(f"name={quote(self.hostname, safe='')}")
+        if self.os_name:
+            frag_parts.append(f"os={quote(self.os_name, safe='')}")
+        ordered_hosts = [primary_host] + [h for h in hosts if h != primary_host]
+        if ordered_hosts:
+            hosts_param = ",".join(f"{h}:{port}" for h in ordered_hosts[:6])
+            frag_parts.append(f"hosts={quote(hosts_param, safe=',:')}")
         web_url = f"http://{primary_host}:{port}/m/" + ("#" + "&".join(frag_parts) if frag_parts else "")
         web_svg = pairing.render_svg_qr(web_url)
         apk_url = "https://github.com/Voport/voport-ai/releases/latest"

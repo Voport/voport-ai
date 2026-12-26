@@ -358,15 +358,11 @@
   <main class="main-stage" id="pair-main-stage">
     <section id="view-connect" class="view active" aria-label="扫码配对">
       <div class="connect-shell">
-        <div class="mode-pill" role="tablist">
-          <button type="button" id="qr-tab-web" class="mode-btn"><span>浏览器直连</span><span class="mode-rec">iOS</span></button>
-          <button type="button" id="qr-tab-app" class="mode-btn active"><span>App 扫码</span></button>
-        </div>
         <div class="qr-stage">
-          <div class="qr-mat"><div id="qr-box">__VOPORT_SVG_RAW__</div></div>
-          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort App</strong> → 扫码连接电脑</div>
+          <div class="qr-mat"><div id="qr-box">__VOPORT_WEB_SVG_RAW__</div></div>
+          <div class="qr-hint" id="qr-hint">手机相机直扫进入网页版 · 或用 <strong>VoPort App</strong> 扫码绑定</div>
           <div class="uri-box">
-            <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_URI_ESC__" aria-label="配对链接">
+            <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_WEB_URL_ESC__" aria-label="配对链接">
             <button type="button" id="copy-btn">复制</button>
           </div>
         </div>
@@ -593,10 +589,7 @@
 (function() {
   const qrBox = document.getElementById('qr-box');
   const qrHint = document.getElementById('qr-hint');
-  const qrTabApp = document.getElementById('qr-tab-app');
-  const qrTabWeb = document.getElementById('qr-tab-web');
   const uriInput = document.getElementById('pair-uri');
-  let qrMode = 'app';
   let latestPairData = {
     svg: __VOPORT_SVG_RAW_JSON__,
     uri: __VOPORT_URI_JSON__,
@@ -619,14 +612,14 @@
               latestPairData.web_svg = d.web_svg || latestPairData.web_svg;
               latestPairData.web_url = d.web_url || latestPairData.web_url;
               latestPairData.selected_host = d.selected_host || chosen;
-              if (qrMode === 'web') renderQrMode();
+              renderQrMode();
               hostList.querySelectorAll('[data-select-host]').forEach(function(el) {
                 const h = el.getAttribute('data-select-host') || '';
                 const active = (h === latestPairData.selected_host);
                 el.style.borderColor = active ? '#0284c7' : '';
                 el.style.background = active ? 'rgba(2,132,199,0.08)' : '';
               });
-              showToast('已切换网页直连地址：' + latestPairData.selected_host);
+              showToast('已切换配对入口地址：' + latestPairData.selected_host);
             }
           })
           .catch(function() { showToast('切换地址失败'); });
@@ -634,17 +627,13 @@
     });
   }
   function renderQrMode() {
-    const isWeb = qrMode === 'web';
-    qrBox.innerHTML = isWeb ? (latestPairData.web_svg || latestPairData.svg || '') : (latestPairData.svg || '');
-    uriInput.value = isWeb ? (latestPairData.web_url || latestPairData.uri || '') : (latestPairData.uri || '');
+    qrBox.innerHTML = latestPairData.web_svg || latestPairData.svg || '';
+    uriInput.value = latestPairData.web_url || latestPairData.uri || '';
     if (qrHint) {
-      qrHint.innerHTML = isWeb
-        ? '用 <strong>iPhone 相机 / Safari</strong> 扫码直达网页版<br>点击分享 → <strong>添加到主屏幕</strong> 即像 App 运行'
-        : '打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）';
-    }
-    if (qrTabApp && qrTabWeb) {
-      qrTabApp.classList.toggle('active', !isWeb);
-      qrTabWeb.classList.toggle('active', isWeb);
+      const isEn = (document.documentElement.getAttribute('lang') || '').toLowerCase().startsWith('en');
+      qrHint.innerHTML = isEn
+        ? 'Scan with <strong>phone camera</strong> for Web · or scan inside <strong>VoPort App</strong>'
+        : '手机相机直扫进入网页版 · 或用 <strong>VoPort App</strong> 扫码绑定<br>iPhone 可点击 Safari 分享 → <strong>添加到主屏幕</strong>';
     }
   }
   const copyApkBtn = document.getElementById('copy-apk-url-btn');
@@ -764,8 +753,7 @@
     const open = apkPanel.classList.toggle('open');
     apkToggleBtn.textContent = open ? '收起' : '扫码装';
   });
-  if (qrTabApp) qrTabApp.addEventListener('click', function() { qrMode = 'app'; renderQrMode(); });
-  if (qrTabWeb) qrTabWeb.addEventListener('click', function() { qrMode = 'web'; renderQrMode(); });
+  renderQrMode();
   const tokenVal = document.getElementById('token-val');
   const authBadge = document.getElementById('auth-badge');
   const hostList = document.getElementById('host-list');
