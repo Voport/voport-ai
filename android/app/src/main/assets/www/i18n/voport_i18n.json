@@ -4451,20 +4451,20 @@
       "es": "Ver ›"
     },
     "history.filled_draft": {
-      "zh-CN": "已填入草稿栏（未发送）",
-      "zh-TW": "已填入草稿欄（未發送）",
-      "en": "Filled into draft box (not sent)",
-      "ja": "下書き欄に入力しました（未送信）",
-      "ko": "입력창에 채웠습니다 (미전송)",
-      "es": "Insertado en el borrador (sin enviar)"
+      "zh-CN": "已填入，点击发送",
+      "zh-TW": "已填入，點擊發送",
+      "en": "Filled in — tap Send",
+      "ja": "入力しました・送信をタップ",
+      "ko": "입력됨 · 전송을 탭하세요",
+      "es": "Insertado — toca Enviar"
     },
     "voice.filled_draft": {
-      "zh-CN": "语音已识别并填入草稿栏（未发送）",
-      "zh-TW": "語音已辨識並填入草稿欄（未發送）",
-      "en": "Voice transcribed into draft box (not sent)",
-      "ja": "音声を下書き欄に入力しました（未送信）",
-      "ko": "음성을 입력창에 채웠습니다 (미전송)",
-      "es": "Voz transcrita en el borrador (sin enviar)"
+      "zh-CN": "语音已转文字，点击发送",
+      "zh-TW": "語音已轉文字，點擊發送",
+      "en": "Voice transcribed — tap Send",
+      "ja": "音声を文字変換・送信をタップ",
+      "ko": "음성 변환됨 · 전송을 탭하세요",
+      "es": "Voz transcrita — toca Enviar"
     }
   }
 }

@@ -2860,14 +2860,26 @@
     const matchedSess = allSessList.find((s) => s && s.id === sessionId) || null;
     const projName = (matchedSess && matchedSess.project && matchedSess.project !== "未归类对话") ? matchedSess.project : "";
     const pureTitle = projName ? stripProjectPrefixFromTitle(title || "", projName) : (title || "完整回复");
+    const effectiveAgent = agentId || state.agent;
     state.readerSessionMeta = {
       id: sessionId,
       title: pureTitle || "完整回复",
       project: projName,
-      agent: agentId || state.agent,
+      agent: effectiveAgent,
       deviceId: targetDevId,
       devLabel,
     };
+    if (isImmersive && (!targetDevId || targetDevId === state.activeDeviceId)) {
+      if (effectiveAgent && effectiveAgent !== state.agent) {
+        saveSelectedAgent(effectiveAgent);
+      }
+      state.selectedSessionByAgent[effectiveAgent] = {
+        id: sessionId,
+        title: title || pureTitle || "",
+        agent: effectiveAgent,
+        project: projName || (matchedSess && matchedSess.project) || "",
+      };
+    }
     state.readerLastSessionSig = computeReaderSessionSig(matchedSess);
     state.readerRefreshing = false;
     setReaderNewReplyHint(false);
@@ -8812,6 +8824,32 @@
     showSnack("已取消本次录音");
   }
 
+  function getActiveSendTarget() {
+    const drawer = $("replyReaderDrawer");
+    if (state.readerImmersive && drawer && !drawer.hidden && state.readerSessionMeta && state.readerSessionMeta.id) {
+      const m = state.readerSessionMeta;
+      const aid = m.agent || state.agent;
+      const matched = getActiveReaderSession();
+      return {
+        agent: aid,
+        session: {
+          id: m.id,
+          title: (matched && matched.title) || m.title || "",
+          agent: aid,
+        },
+        newDraft: null,
+        isImmersive: true,
+      };
+    }
+    const aid = state.agent;
+    return {
+      agent: aid,
+      session: getSelectedSession(aid),
+      newDraft: getNewSessionDraft(aid),
+      isImmersive: false,
+    };
+  }
+
   function stopRecordingAndUpload() {
     if (!state.recording) return;
     if (state.recCancelling && !state.recLocked) { cancelRecording(); return; }
@@ -8825,8 +8863,9 @@
     updateMicUi();
     const injectFlag = state.autoSend ? "1" : "0";
     const autoSendFlag = state.autoSend ? "1" : "0";
-    const sel = getSelectedSession(state.agent);
-    const newDraft = getNewSessionDraft(state.agent);
+    const target = getActiveSendTarget();
+    const sel = target.session;
+    const newDraft = target.newDraft;
     let sessParams = "";
     if (state.autoSend && newDraft) {
       sessParams = `&new_session=1`;
@@ -8839,7 +8878,7 @@
     } else if (sel && state.autoSend) {
       sessParams = `&session_id=${encodeURIComponent(sel.id)}&session_title=${encodeURIComponent(sel.title)}`;
     }
-    const url = `${state.activeBaseUrl}/api/voice/transcribe?agent=${encodeURIComponent(state.agent)}&inject=${injectFlag}&auto_send=${autoSendFlag}${sessParams}`;
+    const url = `${state.activeBaseUrl}/api/voice/transcribe?agent=${encodeURIComponent(target.agent)}&inject=${injectFlag}&auto_send=${autoSendFlag}${sessParams}`;
     try {
       if (typeof native.stopAudioAndUploadWithToken === "function") native.stopAudioAndUploadWithToken(url, state.activeToken || "");
       else native.stopAudioAndUpload(url);
@@ -8920,9 +8959,12 @@
     const pendingMcps = state.selectedMcps.slice();
     const pendingAtts = state.selectedAttachments.filter((a) => a && a.path && !a.uploading);
 
+    const target = getActiveSendTarget();
+    const sendAgent = target.agent;
+
     // Only emit native slash commands supported by the active Agent (never fake text prefixes)
     if (pendingModes.length > 0) {
-      const allowedIds = new Set(getModesForAgent(state.agent).map((m) => m.id));
+      const allowedIds = new Set(getModesForAgent(sendAgent).map((m) => m.id));
       pendingModes.forEach((mid) => {
         const m = getModeById(mid);
         if (!m || !allowedIds.has(mid)) return;
@@ -8938,11 +8980,11 @@
     try {
       if (pendingText || pendingSkills.length > 0 || pendingMcps.length > 0 || pendingAtts.length > 0) {
         const clientMsgId = "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
-        const sel = getSelectedSession(state.agent);
-        const newDraft = getNewSessionDraft(state.agent);
+        const sel = target.session;
+        const newDraft = target.newDraft;
         const explicitInterrupt = (interruptFirst === true);
         const body = {
-          agent: state.agent,
+          agent: sendAgent,
           text: pendingText,
           auto_send: true,
           client_msg_id: clientMsgId,
@@ -9009,7 +9051,7 @@
         }
         return;
       }
-      const res = await apiJson("/api/chat/submit", { method: "POST", body: { agent: state.agent } });
+      const res = await apiJson("/api/chat/submit", { method: "POST", body: { agent: sendAgent } });
       if (res.drafts) state.drafts = res.drafts;
       if (res.history) state.history = res.history;
       renderDrafts();
@@ -9689,22 +9731,28 @@
       });
     }
     if ($("readerBgBannerMain")) {
-      $("readerBgBannerMain").addEventListener("click", () => {
+      $("readerBgBannerMain").addEventListener("click", async () => {
         const s = state.readerBgBannerSession;
         if (!s || !s.id) { hideReaderBgBanner(); return; }
         haptic("click");
         hideReaderBgBanner();
         const targetAgent = s.agent || state.agent;
         const targetDev = s._deviceId || state.activeDeviceId;
-        if (state.readerImmersive && (!targetDev || targetDev === state.activeDeviceId)) {
+        if (state.readerImmersive) {
           saveActiveSessionDraft();
+          if (targetDev && targetDev !== state.activeDeviceId) {
+            const devObj = getVisibleDevices().find((d) => d.id === targetDev);
+            if (devObj) {
+              try { await switchToDeviceInstant(devObj); } catch (_) {}
+            }
+          }
           if (targetAgent && targetAgent !== state.agent) {
-            state.agent = targetAgent;
-            renderAgentSwitcher();
+            saveSelectedAgent(targetAgent);
           }
           setSelectedSession(targetAgent, s);
           restoreActiveSessionDraft();
           updateComposeMeta();
+          fetchComposerState(true);
         }
         openReplyReader(s.id, s.title || "", targetAgent, targetDev, { immersive: state.readerImmersive });
       });

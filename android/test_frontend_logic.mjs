@@ -435,4 +435,6 @@ test("Full-Screen Chat supports live auto-refresh, thinking bubble, new-reply pi
   assert.match(stylesCss, /\.reader-bg-banner\b/, "CSS must style the background session banner");
   assert.match(stylesCss, /\.reader-live-status\b/, "CSS must style the live thinking indicator");
   assert.match(stylesCss, /\.reader-back-badge\b/, "CSS must style the back button unread badge");
+  assert.match(appJs, /function getActiveSendTarget\(/, "Full-Screen Chat must resolve send target from readerSessionMeta");
+  assert.match(appJs, /const target = getActiveSendTarget\(\);/, "Both text & voice send must use getActiveSendTarget()");
 });
