@@ -1297,6 +1297,32 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
             except Exception:
                 pass
 
+        class _ConsoleWindowApi:
+            def set_window_theme(self, mode: str = "dark") -> bool:
+                if sys.platform != "darwin":
+                    return False
+                try:
+                    from AppKit import NSApplication, NSAppearance  # type: ignore
+                    from PyObjCTools import AppHelper  # type: ignore
+
+                    target_name = "NSAppearanceNameDarkAqua" if str(mode).lower() == "dark" else "NSAppearanceNameAqua"
+
+                    def _apply() -> None:
+                        try:
+                            app = NSApplication.sharedApplication()
+                            appearance = NSAppearance.appearanceNamed_(target_name)
+                            if appearance is not None:
+                                app.setAppearance_(appearance)
+                                for w in app.windows():
+                                    w.setAppearance_(appearance)
+                        except Exception:
+                            pass
+
+                    AppHelper.callAfter(_apply)
+                    return True
+                except Exception:
+                    return False
+
         win_w, win_h = load_ui_window_size()
         win = webview.create_window(
             "VoPort AI",
@@ -1305,6 +1331,7 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
             height=win_h,
             min_size=(MIN_UI_WIDTH, MIN_UI_HEIGHT),
             resizable=True,
+            js_api=_ConsoleWindowApi(),
         )
 
         def _on_resized(w: int, h: int) -> None:
@@ -1315,7 +1342,34 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
         except Exception:
             pass
 
-        webview.start(gui="cocoa" if sys.platform == "darwin" else None)
+        def _configure_native_chrome() -> None:
+            if sys.platform != "darwin":
+                return
+            try:
+                from AppKit import (  # type: ignore
+                    NSApplication,
+                    NSWindowStyleMaskFullSizeContentView,
+                    NSWindowTitleHidden,
+                )
+                from PyObjCTools import AppHelper  # type: ignore
+
+                def _apply_chrome() -> None:
+                    try:
+                        for w in NSApplication.sharedApplication().windows():
+                            w.setStyleMask_(w.styleMask() | NSWindowStyleMaskFullSizeContentView)
+                            w.setTitlebarAppearsTransparent_(True)
+                            w.setTitleVisibility_(NSWindowTitleHidden)
+                    except Exception:
+                        pass
+
+                AppHelper.callAfter(_apply_chrome)
+            except Exception:
+                pass
+
+        webview.start(
+            _configure_native_chrome,
+            gui="cocoa" if sys.platform == "darwin" else None,
+        )
         return 0
     except Exception:
         open_standalone_app_window(url)

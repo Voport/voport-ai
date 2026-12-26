@@ -95,20 +95,47 @@
     line-height: 1.5;
     background: var(--canvas);
     color: var(--ink);
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
-  .app-layout { display: flex; flex-direction: column; min-height: 100vh; }
-  .app-body { flex: 1; display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 0; }
+  .app-layout { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .window-titlebar {
+    height: 38px;
+    flex-shrink: 0;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 14px 0 82px;
+    gap: 8px;
+    position: relative;
+    z-index: 40;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .window-titlebar-drag {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .window-titlebar-controls {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .app-body { flex: 1; display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 0; overflow: hidden; }
   .sidebar {
     background: var(--sidebar-bg);
     border-right: 1px solid var(--line);
-    padding: 20px 14px 16px;
+    padding: 16px 14px 14px;
     display: flex;
     flex-direction: column;
-    position: sticky;
-    top: 0;
-    height: calc(100vh - 46px);
+    height: 100%;
+    overflow-y: auto;
   }
   .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }
   .brand-svg { width: 26px; height: 26px; color: var(--ink); flex-shrink: 0; display: block; }
@@ -198,7 +225,7 @@
   }
   .lang-btn:hover, .lang-picker.open .lang-btn { color: var(--ink); border-color: var(--line-strong); }
   .lang-menu {
-    position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 136px;
+    position: absolute; right: 0; top: calc(100% + 6px); min-width: 136px;
     background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22); padding: 4px; z-index: 60;
     display: none; flex-direction: column; gap: 2px;
@@ -215,13 +242,22 @@
   .lang-opt-check { opacity: 0; color: var(--accent); font-size: 12px; font-weight: 700; }
   .lang-opt.active .lang-opt-check { opacity: 1; }
 
-  .main-stage { padding: 36px 40px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-  .main-stage.top-align { justify-content: flex-start; }
+  .main-stage {
+    padding: 18px 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
+  }
+  .main-stage.top-align { justify-content: flex-start; padding: 24px 36px; }
+  .main-stage:not(.top-align) { overflow-y: hidden; }
   .view { display: none; width: 100%; max-width: 680px; margin: 0 auto; }
   .view.active { display: block; }
 
   .connect-shell { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
-  .mode-pill { display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--surface-subtle); padding: 3px; border-radius: 10px; gap: 3px; margin-bottom: 22px; }
+  .mode-pill { display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--surface-subtle); padding: 3px; border-radius: 10px; gap: 3px; margin-bottom: 18px; }
   .mode-btn {
     border: none; background: transparent; color: var(--ink-2); font-family: inherit;
     font-size: 13px; font-weight: 600; padding: 7px 18px; border-radius: 7px; cursor: pointer;
@@ -231,16 +267,16 @@
   .mode-rec { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 
   .qr-stage {
-    background: var(--surface); border-radius: 22px; box-shadow: var(--card-shadow);
-    padding: 20px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 340px;
+    background: var(--surface); border-radius: 20px; box-shadow: var(--card-shadow);
+    padding: 16px 18px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 332px;
   }
-  .qr-mat { background: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid rgba(17, 19, 24, 0.06); width: 240px; height: 240px; display: grid; place-items: center; }
+  .qr-mat { background: #ffffff; border-radius: 13px; padding: 7px; border: 1px solid rgba(17, 19, 24, 0.06); width: 212px; height: 212px; display: grid; place-items: center; }
   #qr-box, #qr-box svg { width: 100%; height: 100%; display: block; }
-  .qr-hint { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.55; }
+  .qr-hint { margin-top: 10px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.5; }
   .qr-hint strong { color: var(--ink); font-weight: 600; }
-  .qr-hint-sub { display: inline-block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
+  .qr-hint-sub { display: inline-block; margin-top: 1px; font-size: 11.5px; color: var(--ink-3); }
   .uri-box {
-    margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 6px;
+    margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 6px;
     background: var(--surface-inset); border: 1px solid var(--line); border-radius: 9px; padding: 4px 4px 4px 10px;
   }
   .uri-input {
@@ -250,9 +286,9 @@
 
   .apk-install-wrap {
     position: relative;
-    margin-top: 16px;
+    margin-top: 12px;
     width: 100%;
-    max-width: 340px;
+    max-width: 332px;
   }
   .apk-install-bar {
     width: 100%;
@@ -437,6 +473,28 @@
 </head>
 <body>
 <div class="app-layout">
+  <header class="window-titlebar">
+    <div class="window-titlebar-drag pywebview-drag-region"></div>
+    <div class="window-titlebar-controls">
+      <div class="lang-picker" id="pair-lang-picker">
+        <button type="button" class="lang-btn" id="pair-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <span id="pair-lang-label">中文</span>
+        </button>
+        <div class="lang-menu" id="pair-lang-menu" role="listbox" aria-label="Select language">
+          <button type="button" class="lang-opt" data-lang-opt="zh" role="option"><span>简体中文</span><span class="lang-opt-check">✓</span></button>
+          <button type="button" class="lang-opt" data-lang-opt="en" role="option"><span>English</span><span class="lang-opt-check">✓</span></button>
+        </div>
+      </div>
+      <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="Toggle Light / Dark">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
   <div class="app-body">
   <aside class="sidebar">
     <div class="brand">
@@ -739,23 +797,6 @@
     <div class="status-meta-group">
       <a href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-mini-link" title="在 GitHub 上给 VoPort AI 点颗 Star">★ Star</a>
       <button type="button" class="ver-btn" id="side-ver-btn">v__VOPORT_APP_VERSION_ESC__</button>
-      <div class="lang-picker" id="pair-lang-picker">
-        <button type="button" class="lang-btn" id="pair-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-          </svg>
-          <span id="pair-lang-label">中文</span>
-        </button>
-        <div class="lang-menu" id="pair-lang-menu" role="listbox" aria-label="Select language">
-          <button type="button" class="lang-opt" data-lang-opt="zh" role="option"><span>简体中文</span><span class="lang-opt-check">✓</span></button>
-          <button type="button" class="lang-opt" data-lang-opt="en" role="option"><span>English</span><span class="lang-opt-check">✓</span></button>
-        </div>
-      </div>
-      <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-      </button>
     </div>
   </footer>
 </div>
@@ -848,10 +889,38 @@
     if (s) s.click();
   });
   const themeBtn = document.getElementById('pair-theme-btn');
+  function resolveInitialTheme() {
+    try {
+      const saved = localStorage.getItem('voport_pair_theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch (_) {}
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  function syncNativeWindowTheme(theme) {
+    try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_window_theme === 'function') {
+        window.pywebview.api.set_window_theme(theme);
+      }
+    } catch (_) {}
+  }
+  function applyPairTheme(theme) {
+    const t = (theme === 'light') ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('voport_pair_theme', t); } catch (_) {}
+    if (themeBtn) {
+      themeBtn.innerHTML = t === 'dark'
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    }
+    syncNativeWindowTheme(t);
+  }
+  applyPairTheme(resolveInitialTheme());
+  window.addEventListener('pywebviewready', function() {
+    syncNativeWindowTheme(document.documentElement.getAttribute('data-theme') || resolveInitialTheme());
+  });
   if (themeBtn) themeBtn.addEventListener('click', function() {
-    const r = document.documentElement;
-    const isDark = r.getAttribute('data-theme') === 'dark' || (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    r.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    const cur = document.documentElement.getAttribute('data-theme') || resolveInitialTheme();
+    applyPairTheme(cur === 'dark' ? 'light' : 'dark');
   });
 
   const PAIR_I18N = {
