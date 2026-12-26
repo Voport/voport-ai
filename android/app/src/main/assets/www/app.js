@@ -6301,6 +6301,10 @@
           setSelectedSession(aid, { id: jSid, title: jTitle || aid });
         }
         renderAgentSwitcher();
+        if (state.inputMode === "immersive" && jSid) {
+          openReplyReader(jSid, jTitle || aid, aid, jDevId || state.activeDeviceId);
+          return;
+        }
         switchTab("voice");
       });
     });
@@ -6426,38 +6430,32 @@
       }
     }
     if ($("activitySyncTime")) {
-      $("activitySyncTime").textContent = bundle.hasData ? t("activity.updated_at", { time: bundle.updated_at_label || "--:--:--" }) : "--:--:--";
+      $("activitySyncTime").textContent = bundle.hasData ? (bundle.updated_at_label || "") : "";
     }
 
-    // Device filter strip (shown when 2+ devices are configured)
-    const devFilterRow = $("activityDeviceFilterRow");
+    // Compact Device dropdown filter (shown only when 2+ devices are configured)
+    const devSelect = $("activityDeviceSelect");
     const visibleDevs = getVisibleDevices();
     const showHostBadges = visibleDevs.length > 1;
-    if (devFilterRow) {
+    if (devSelect) {
       if (visibleDevs.length > 1) {
-        devFilterRow.hidden = false;
+        devSelect.hidden = false;
         if (state.activityDeviceFilter !== "all" && !visibleDevs.some((d) => d.id === state.activityDeviceFilter)) {
           state.activityDeviceFilter = "all";
         }
         const byDev = sum.by_device || {};
-        devFilterRow.innerHTML = [
-          `<button type="button" class="act-filter-chip ${state.activityDeviceFilter === "all" ? "active" : ""}" data-act-dev-filter="all">${escapeHtml(t("activity.all_devices_chip", { n: sum.total || 0 }))}</button>`,
+        devSelect.innerHTML = [
+          `<option value="all">${escapeHtml(t("activity.all_devices_chip", { n: sum.total || 0 }))}</option>`,
           ...visibleDevs.map((dev) => {
-            const st = byDev[dev.id] || { total: 0, running: 0, waiting: 0, online: false };
+            const st = byDev[dev.id] || { total: 0, running: 0, waiting: 0 };
             const name = getDeviceDisplayName(dev);
             const suffix = st.waiting > 0 ? ` · ${t("activity.chip_wait", { n: st.waiting })}` : (st.running > 0 ? ` · ${t("activity.chip_run", { n: st.running })}` : ` (${st.total})`);
-            return `<button type="button" class="act-filter-chip ${state.activityDeviceFilter === dev.id ? "active" : ""}" data-act-dev-filter="${escapeHtml(dev.id)}">${escapeHtml(name + suffix)}</button>`;
+            return `<option value="${escapeHtml(dev.id)}">${escapeHtml(name + suffix)}</option>`;
           }),
         ].join("");
-        devFilterRow.querySelectorAll("[data-act-dev-filter]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            haptic("click");
-            state.activityDeviceFilter = btn.dataset.actDevFilter;
-            renderActivityView();
-          });
-        });
+        devSelect.value = state.activityDeviceFilter;
       } else {
-        devFilterRow.hidden = true;
+        devSelect.hidden = true;
         state.activityDeviceFilter = "all";
       }
     }
@@ -6466,8 +6464,9 @@
       ? bundle.sessions
       : bundle.sessions.filter((s) => s._deviceId === state.activityDeviceFilter);
 
-    const filterRow = $("activityFilterRow");
-    if (filterRow) {
+    // Compact Agent dropdown filter
+    const agentSelect = $("activityAgentSelect");
+    if (agentSelect) {
       const byAgent = {};
       devScopedSessions.forEach((s) => {
         const aid = s.agent || "unknown";
@@ -6491,8 +6490,8 @@
       if (state.activityFilter !== "all" && !chipIds.includes(state.activityFilter)) {
         state.activityFilter = "all";
       }
-      const chipsHtml = [
-        `<button type="button" class="act-filter-chip ${state.activityFilter === "all" ? "active" : ""}" data-act-filter="all">${escapeHtml(t("activity.all_agents_chip", { n: devScopedSessions.length }))}</button>`,
+      agentSelect.innerHTML = [
+        `<option value="all">${escapeHtml(t("activity.all_agents_chip", { n: devScopedSessions.length }))}</option>`,
         ...chipIds.map((aid) => {
           const b = byAgent[aid] || { total: 0, running: 0, waiting: 0 };
           const meta = getAgentMeta(aid);
@@ -6500,17 +6499,10 @@
           let label = `${name} (${b.total || 0})`;
           if (b.waiting > 0) label = `${name} · ${t("activity.chip_wait", { n: b.waiting })}`;
           else if (b.running > 0) label = `${name} · ${t("activity.chip_run", { n: b.running })}`;
-          return `<button type="button" class="act-filter-chip ${state.activityFilter === aid ? "active" : ""}" data-act-filter="${escapeHtml(aid)}">${escapeHtml(label)}</button>`;
+          return `<option value="${escapeHtml(aid)}">${escapeHtml(label)}</option>`;
         }),
       ].join("");
-      filterRow.innerHTML = chipsHtml;
-      filterRow.querySelectorAll("[data-act-filter]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          haptic("click");
-          state.activityFilter = btn.dataset.actFilter;
-          renderActivityView();
-        });
-      });
+      agentSelect.value = state.activityFilter;
     }
 
     if (!listEl) return;
@@ -11369,6 +11361,20 @@
     }
     if ($("deskOverlay")) {
       $("deskOverlay").addEventListener("click", () => { if (state.deskMode) wakeDeskHud(); });
+    }
+    if ($("activityDeviceSelect")) {
+      $("activityDeviceSelect").addEventListener("change", (e) => {
+        haptic("click");
+        state.activityDeviceFilter = e.target.value || "all";
+        renderActivityView();
+      });
+    }
+    if ($("activityAgentSelect")) {
+      $("activityAgentSelect").addEventListener("change", (e) => {
+        haptic("click");
+        state.activityFilter = e.target.value || "all";
+        renderActivityView();
+      });
     }
     document.querySelectorAll("[data-act-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {

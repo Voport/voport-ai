@@ -508,8 +508,12 @@ test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day A
 });
 
 test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing and no LAN blind-add", () => {
-  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.top-bar\s*\{\s*display:\s*none;/, "Settings tab must hide topbar");
-  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.main-content\s*\{[^}]*--inset-top/, "Settings tab must preserve top safe-area inset");
+  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.top-bar[\s\S]{0,60}display:\s*none;/, "Settings tab must hide topbar");
+  assert.match(stylesCss, /:root\[data-tab="activity"\]\s+\.top-bar\s*\{\s*display:\s*none;/, "Activity tab must also hide topbar");
+  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.main-content[\s\S]{0,80}--inset-top/, "Settings & Activity tabs must preserve top safe-area inset");
+  assert.match(indexHtml, /id="activityDeviceSelect"/, "Activity tab must use compact device filter dropdown");
+  assert.match(indexHtml, /id="activityAgentSelect"/, "Activity tab must use compact agent filter dropdown");
+  assert.match(appJs, /state\.inputMode === "immersive" && jSid[\s\S]{0,120}openReplyReader\(/, "Activity jump-to-input in immersive mode must open full-screen chat directly");
   assert.match(indexHtml, /class="settings-page-title"/, "Settings Level 1 must render clean page title");
   assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
   assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");

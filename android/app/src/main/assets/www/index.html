@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=280">
+  <link rel="stylesheet" href="styles.css?v=283">
   <link rel="stylesheet" href="styles-compose.css?v=279">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -102,10 +102,10 @@
 
       <!-- ==================== TAB 2: ALL-AGENTS LIVE ACTIVITY SUMMARY ==================== -->
       <section id="viewActivity" class="view-panel" aria-label="所有 Agent 实时动态">
-        <div class="sync-strip activity-top-strip">
-          <div class="sync-meta">
-            <span id="activityHostSummary" data-i18n="act.scanning">正在扫描本机活跃会话…</span>
-            <span id="activitySyncTime" class="sync-time mono">--:--:--</span>
+        <div class="activity-header">
+          <div class="activity-header-left">
+            <h1 class="settings-page-title" data-i18n="nav.activity">动态</h1>
+            <span id="activitySyncTime" class="act-sync-clock mono"></span>
           </div>
           <div class="activity-top-actions">
             <button id="activitySoundBtn" class="desk-sound-mini" type="button" data-muted="false" aria-label="静音或开启提示音" title="开关提示音">
@@ -124,22 +124,22 @@
           </div>
         </div>
 
-        <div id="activityKpiStrip" class="activity-kpi-strip">
-          <div class="act-kpi" data-tone="run"><span class="act-kpi-num mono" id="kpiRunning">0</span><span class="act-kpi-lbl" data-i18n="act.running">运行中</span></div>
-          <div class="act-kpi" data-tone="wait"><span class="act-kpi-num mono" id="kpiWaiting">0</span><span class="act-kpi-lbl" data-i18n="act.waiting">待响应</span></div>
-          <div class="act-kpi" data-tone="done"><span class="act-kpi-num mono" id="kpiDone">0</span><span class="act-kpi-lbl" data-i18n="act.recent_done">近期完成</span></div>
-        </div>
-
-        <div id="activityDeviceFilterRow" class="activity-filter-row activity-device-filter-row" role="tablist" aria-label="按电脑设备筛选动态" hidden></div>
-
-        <div id="activityFilterRow" class="activity-filter-row" role="tablist" aria-label="按 Agent 筛选动态">
-          <button type="button" class="act-filter-chip active" data-act-filter="all" data-i18n="act.all">全部</button>
+        <div class="activity-toolbar">
+          <div class="act-inline-kpis" id="activityKpiStrip">
+            <span class="act-kpi-pill" data-tone="run"><i class="act-kpi-dot" aria-hidden="true"></i><b class="mono" id="kpiRunning">0</b><span data-i18n="act.running">运行中</span></span>
+            <span class="act-kpi-pill" data-tone="wait"><i class="act-kpi-dot" aria-hidden="true"></i><b class="mono" id="kpiWaiting">0</b><span data-i18n="act.waiting">待响应</span></span>
+            <span class="act-kpi-pill" data-tone="done"><b class="mono" id="kpiDone">0</b><span data-i18n="act.recent_done">近期完成</span></span>
+          </div>
+          <div class="act-filter-selects">
+            <select id="activityDeviceSelect" class="act-filter-select" aria-label="按电脑设备筛选动态" hidden></select>
+            <select id="activityAgentSelect" class="act-filter-select" aria-label="按 Agent 筛选动态"></select>
+          </div>
         </div>
 
         <div id="activitySessionList" class="session-list">
           <div class="vp-loading-block">
             <voport-loader size="44"></voport-loader>
-            <span data-i18n="act.loading_all">正在读取本机全部 18 个 Agent 的活跃会话…</span>
+            <span data-i18n="act.loading_all">正在读取本机全部 Agent 的活跃会话…</span>
           </div>
         </div>
       </section>
@@ -487,12 +487,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b282</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b283</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 282)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 283)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1354,6 +1354,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=282"></script>
+  <script src="app.js?v=283"></script>
 </body>
 </html>
