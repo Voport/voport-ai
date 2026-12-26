@@ -14,9 +14,13 @@ def _win_no_window_kwargs():
  return {'creationflags':getattr(subprocess,'CREATE_NO_WINDOW',0x08000000),'startupinfo':si}
 
 class Codex:
- def __init__(self,cwd):
+ def __init__(self,cwd,codex_home=None):
   codex_bin=resolve_codex_binary()
-  self.proc=subprocess.Popen([codex_bin,'app-server'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1,**_win_no_window_kwargs())
+  env=None
+  if codex_home:
+   env=dict(os.environ)
+   env['CODEX_HOME']=str(Path(codex_home).expanduser())
+  self.proc=subprocess.Popen([codex_bin,'app-server'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1,env=env,**_win_no_window_kwargs())
   self.lock=threading.Lock();self.pending={};self.events=queue.Queue();self.counter=0;self.thread_id=None;self.cwd=str(Path(cwd).resolve())
   threading.Thread(target=self.read,daemon=True).start()
   try:
@@ -49,6 +53,7 @@ class Codex:
    return r['result']
   finally:self.pending.pop(i,None)
  def usage(self):return self.call('account/rateLimits/read',{},timeout=20)
+ def account(self):return self.call('account/read',{},timeout=10)
  def chat(self,text):
   if self.thread_id is None:
    models=self.call('model/list',{'limit':100})['data']

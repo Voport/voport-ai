@@ -92,6 +92,64 @@ class TestQuotaStore(unittest.TestCase):
             self.assertEqual(pruned, 1)
             self.assertIsNone(store.lookup_upload_hash(sha2))
 
+    def test_upsert_provider_validates_sort_order_and_base_url(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            store = qs.QuotaStore(db_path=Path(td) / "voport.db")
+            with self.assertRaises(ValueError) as ctx1:
+                store.upsert_provider({"name": "Bad Sort", "template": "custom", "sort_order": "abc"})
+            self.assertIn("sort_order", str(ctx1.exception))
+            with self.assertRaises(ValueError) as ctx2:
+                store.upsert_provider({"name": "Bad URL", "template": "custom", "base_url": "not a url"})
+            self.assertIn("base_url", str(ctx2.exception))
+
+    def test_codex_multi_account_passive_switch_and_custom_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            store = qs.QuotaStore(db_path=root / "voport.db")
+            self.assertEqual(qs.mask_email("alice@example.com"), "al***@example.com")
+
+            # Layer 1: active account A, then user switches to account B -> both remembered, only B active
+            store.upsert_codex_account_snapshot(
+                "acc-work",
+                email="alice@work.com",
+                plan_type="pro",
+                is_active=True,
+                snapshot={"ok": True, "plan_type": "PRO", "windows": [{"id": "weekly", "remaining_pct": 88.0}]},
+            )
+            store.upsert_codex_account_snapshot(
+                "acc-personal",
+                email="bob@gmail.com",
+                plan_type="prolite",
+                is_active=True,
+                snapshot={"ok": True, "plan_type": "PROLITE", "windows": [{"id": "weekly", "remaining_pct": 95.0}]},
+            )
+
+            # Layer 2: register custom CODEX_HOME directory profile
+            prof_dir = root / "codex-team"
+            prof_dir.mkdir()
+            prof = store.add_codex_profile("Team Account", str(prof_dir))
+            store.upsert_codex_account_snapshot(
+                prof["account_key"],
+                email="team@corp.io",
+                plan_type="team",
+                codex_home=str(prof_dir.resolve()),
+                label="Team Account",
+                is_active=False,
+                snapshot={"ok": True, "plan_type": "TEAM", "windows": [{"id": "5h", "remaining_pct": 72.0}]},
+            )
+
+            accounts = store.list_codex_accounts()
+            self.assertEqual(len(accounts), 3)
+            self.assertEqual(accounts[0]["account_key"], "acc-personal")
+            self.assertTrue(accounts[0]["is_active"])
+            self.assertEqual(accounts[0]["email_masked"], "b***@gmail.com")
+            self.assertTrue(any(a["has_codex_home"] and a["label"] == "Team Account" for a in accounts))
+            self.assertTrue(any(a["account_key"] == "acc-work" and not a["is_active"] for a in accounts))
+
+            # Delete works cleanly
+            self.assertTrue(store.delete_codex_account(prof["id"]))
+            self.assertEqual(len(store.list_codex_accounts()), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

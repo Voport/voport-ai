@@ -5276,6 +5276,48 @@
     return !!(ag && Array.isArray(ag.groups) && ag.groups.length > 0);
   }
 
+  function renderCodexExtraAccountsHtml(cx) {
+    const all = (cx && Array.isArray(cx.accounts)) ? cx.accounts : [];
+    const others = all.filter((a) => a && !a.is_active && Array.isArray(a.windows) && a.windows.length > 0);
+    if (!others.length) return "";
+    return `
+      <div class="codex-extra-accounts">
+        <div class="cx-acc-head">
+          <span class="cx-acc-title">${escapeHtml(t("quota.other_codex_accounts"))}</span>
+          <span class="cx-acc-count mono">${others.length}</span>
+        </div>
+        <div class="cx-acc-list">
+          ${others.map((acc) => {
+            const parts = splitQuotaWindows(acc.windows);
+            const mainW = parts.weekly || parts.h5 || acc.windows[0];
+            const secW = (parts.weekly && parts.h5) ? parts.h5 : null;
+            const mainPct = mainW && typeof mainW.remaining_pct === "number" ? formatPctNum(mainW.remaining_pct) + "%" : "--";
+            const mainLvl = mainW ? levelForPct(mainW.remaining_pct) : "ok";
+            const badgeTxt = acc.has_codex_home ? t("quota.acc_live") : t("quota.acc_cached");
+            const planTag = acc.plan_type ? `<span class="cx-acc-plan mono">${escapeHtml(String(acc.plan_type).toUpperCase())}</span>` : "";
+            const subParts = [];
+            if (acc.email_masked && acc.email_masked !== acc.label) subParts.push(acc.email_masked);
+            if (secW && typeof secW.remaining_pct === "number") subParts.push(`${secW.label || "5h"} ${formatPctNum(secW.remaining_pct)}%`);
+            if (mainW && mainW.reset_label) subParts.push(mainW.reset_label);
+            return `
+              <div class="cx-acc-row">
+                <div class="cx-acc-left">
+                  <div class="cx-acc-name-row">
+                    <span class="cx-acc-name">${escapeHtml(acc.label || acc.email_masked || "Codex")}</span>
+                    ${planTag}
+                    <span class="cx-acc-mode" data-live="${acc.has_codex_home ? "1" : "0"}">${escapeHtml(badgeTxt)}</span>
+                  </div>
+                  ${subParts.length ? `<span class="cx-acc-sub mono">${escapeHtml(subParts.join(" · "))}</span>` : ""}
+                </div>
+                <span class="cx-acc-pct mono" data-level="${mainLvl}">${escapeHtml(mainPct)}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+  }
+
   function renderExtraAgentsHtml(data) {
     const heroCreditIds = new Set(getHeroCreditAgents(data).map((x) => x.ag.id));
     const hasCxHero = hasCodexLiveQuota(data);
@@ -5430,6 +5472,7 @@
           <span>${escapeHtml(t("quota.extra_credits"))}</span>
           <span class="mono" style="color:var(--ink);font-weight:700">${escapeHtml(formatCredits(cx))}</span>
         </div>
+        ${renderCodexExtraAccountsHtml(cx)}
       </section>
     ` : "";
 
@@ -5565,6 +5608,7 @@
           <div class="dial-cx-foot">
             <span class="dial-credit-pill mono">Credits ${escapeHtml(formatCredits(cx))}</span>
           </div>
+          ${renderCodexExtraAccountsHtml(cx)}
         </article>
       `;
     })() : `
@@ -5579,6 +5623,7 @@
           </div>
         </div>
       </article>
+      ${renderCodexExtraAccountsHtml(cx)}
     `) : "";
 
     const tasteCredits = getHeroCreditAgents(data);
@@ -5685,6 +5730,7 @@
         <div class="gauge-section">
           <div class="gauge-stack">${cxParts.ordered.map((w) => buildLinearGaugeRow(w, "codex", false)).join("")}</div>
           <div class="detail-foot"><span>${escapeHtml(t("quota.extra_credits"))}</span><span class="credit-val mono">${escapeHtml(formatCredits(cx))}</span></div>
+          ${renderCodexExtraAccountsHtml(cx)}
         </div>
       </article>
     ` : "";
@@ -5818,6 +5864,7 @@
             <span class="ap-detail-k" data-tone="cyan">CREDIT</span>
             <span class="ap-detail-v">${escapeHtml(formatCredits(cx))}</span>
           </div>
+          ${renderCodexExtraAccountsHtml(cx)}
         </div>
       </article>
     ` : "";
@@ -9892,6 +9939,7 @@
     let heroHtml = "";
     if (selAcct && selAcct.kind === "api" && selAcct.balance != null) {
       const rw = battleRunwayText(selAcct);
+      const showHeroRwPill = rw && selAcct.runway_status !== "sampling";
       const balStr = battleFmtBal(selAcct.balance, selAcct.currency, selAcct.currency_symbol);
       const burnStr = battleFmtBal(selAcct.daily_burn || 0, selAcct.currency, selAcct.currency_symbol);
       heroHtml = `
@@ -9902,7 +9950,7 @@
           </div>
           <div class="br-hero-row">
             <span class="br-hero-num mono br-tnum">${escapeHtml(balStr)}</span>
-            ${rw ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(rw.text)}</span>` : ""}
+            ${showHeroRwPill ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(rw.text)}</span>` : ""}
           </div>
           <div class="br-kpi-grid">
             <div class="br-kpi-cell">
@@ -10101,7 +10149,7 @@
       const isAct = selKey === a.account_key;
       const kindLbl = a.kind === "api" ? t("battle.kind_api") : t("battle.kind_sub");
       const devTag = a.host_count > 1 ? " · " + t("battle.devices_tag", { n: a.host_count }) : "";
-      const rw = a.kind === "api" ? battleRunwayText(a) : null;
+      const rw = (a.kind === "api" && a.runway_status !== "sampling") ? battleRunwayText(a) : null;
       const rwHtml = rw ? `<span class="br-runway-pill ${rw.cls} mono">${escapeHtml(rw.text)}</span>` : "";
       const mainVal = a.kind === "api" && a.balance != null && metric === "value"
         ? battleFmtBal(a.balance, a.currency, a.currency_symbol)

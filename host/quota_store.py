@@ -92,6 +92,17 @@ def mask_secret(secret: str) -> str:
     return f"{s[:4]}…{s[-4:]}"
 
 
+def mask_email(email: str) -> str:
+    s = str(email or "").strip()
+    if not s:
+        return ""
+    if "@" not in s:
+        return s[:2] + "***" if len(s) > 2 else s
+    local, domain = s.split("@", 1)
+    keep = 2 if len(local) >= 4 else 1
+    return f"{local[:keep]}***@{domain}"
+
+
 def _json_path_get(obj: Any, path_expr: str) -> Any:
     """Resolve dot-separated JSON path such as `data.balance` or `balance_infos.0.total_balance`."""
     cur = obj
@@ -448,6 +459,20 @@ class QuotaStore:
                         mime TEXT NOT NULL DEFAULT '',
                         created_at INTEGER NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS codex_accounts (
+                        id TEXT PRIMARY KEY,
+                        account_key TEXT UNIQUE NOT NULL,
+                        label TEXT NOT NULL DEFAULT '',
+                        email_masked TEXT NOT NULL DEFAULT '',
+                        plan_type TEXT NOT NULL DEFAULT '',
+                        codex_home TEXT NOT NULL DEFAULT '',
+                        is_active INTEGER NOT NULL DEFAULT 0,
+                        enabled INTEGER NOT NULL DEFAULT 1,
+                        snapshot_json TEXT NOT NULL DEFAULT '{}',
+                        fetched_at INTEGER NOT NULL DEFAULT 0,
+                        created_at INTEGER NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    );
                     """
                 )
                 conn.commit()
@@ -514,10 +539,16 @@ class QuotaStore:
         tpl = _TEMPLATE_BY_ID[template]
         name = str(data.get("name") or tpl["name"]).strip()[:64]
         base_url = str(data.get("base_url") or tpl["default_base_url"]).strip().rstrip("/")
+        if base_url and not (base_url.startswith("http://") or base_url.startswith("https://")):
+            raise ValueError("Invalid base_url: must start with http:// or https://")
         api_key = str(data.get("api_key") or "").strip()
         agent_id = str(data.get("agent_id") or ("dsh" if template == "deepseek" else "")).strip()
         enabled = 1 if data.get("enabled", True) else 0
-        sort_order = int(data.get("sort_order") or 0)
+        raw_sort = data.get("sort_order", 0)
+        try:
+            sort_order = int(0 if raw_sort in (None, "") else raw_sort)
+        except (TypeError, ValueError):
+            raise ValueError("Invalid sort_order: must be an integer")
         extra = data.get("extra") if isinstance(data.get("extra"), dict) else {}
         now = int(time.time())
 
@@ -738,3 +769,170 @@ class QuotaStore:
                 conn.commit()
             finally:
                 conn.close()
+
+    # -------------------- Multi-Account Codex Store --------------------
+
+    def upsert_codex_account_snapshot(
+        self,
+        account_key: str,
+        *,
+        email: str = "",
+        plan_type: str = "",
+        workspace_name: str = "",
+        codex_home: str = "",
+        label: str = "",
+        is_active: bool = False,
+        snapshot: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        key = str(account_key or "").strip()
+        if not key:
+            return {}
+        now = int(time.time())
+        masked = mask_email(email) if email else ""
+        default_label = (label or "").strip() or (workspace_name or "").strip() or masked or key[:12]
+        plan = str(plan_type or (snapshot or {}).get("plan_type") or "").strip().upper()
+        home_str = str(codex_home or "").strip()
+        snap_payload = {}
+        if isinstance(snapshot, dict):
+            snap_payload = {
+                "ok": bool(snapshot.get("ok")),
+                "plan_type": plan or str(snapshot.get("plan_type") or ""),
+                "windows": list(snapshot.get("windows") or []),
+                "credits": snapshot.get("credits"),
+                "has_credits": bool(snapshot.get("has_credits")),
+                "unlimited": bool(snapshot.get("unlimited")),
+            }
+        snap_json = json.dumps(snap_payload, ensure_ascii=False)
+        with self._lock:
+            conn = self._connect()
+            try:
+                if is_active:
+                    conn.execute("UPDATE codex_accounts SET is_active = 0 WHERE codex_home = ''")
+                existing = conn.execute(
+                    "SELECT id, label, email_masked, codex_home FROM codex_accounts WHERE account_key = ?",
+                    (key,),
+                ).fetchone()
+                if existing:
+                    acc_id = str(existing["id"])
+                    final_label = (label or "").strip() or str(existing["label"] or "") or default_label
+                    final_email = masked or str(existing["email_masked"] or "")
+                    final_home = home_str or str(existing["codex_home"] or "")
+                    conn.execute(
+                        """
+                        UPDATE codex_accounts
+                        SET label=?, email_masked=?, plan_type=?, codex_home=?,
+                            is_active=?, snapshot_json=?, fetched_at=?, updated_at=?
+                        WHERE id=?
+                        """,
+                        (
+                            final_label,
+                            final_email,
+                            plan,
+                            final_home,
+                            1 if is_active else 0,
+                            snap_json,
+                            now if snap_payload.get("ok") else 0,
+                            now,
+                            acc_id,
+                        ),
+                    )
+                else:
+                    acc_id = f"cx_{uuid.uuid4().hex[:10]}"
+                    conn.execute(
+                        """
+                        INSERT INTO codex_accounts
+                        (id, account_key, label, email_masked, plan_type, codex_home,
+                         is_active, enabled, snapshot_json, fetched_at, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+                        """,
+                        (
+                            acc_id,
+                            key,
+                            default_label,
+                            masked,
+                            plan,
+                            home_str,
+                            1 if is_active else 0,
+                            snap_json,
+                            now if snap_payload.get("ok") else 0,
+                            now,
+                            now,
+                        ),
+                    )
+                conn.commit()
+            finally:
+                conn.close()
+        return {"id": acc_id, "account_key": key, "label": default_label, "email_masked": masked, "plan_type": plan}
+
+    def add_codex_profile(self, label: str, codex_home: str) -> dict[str, Any]:
+        raw_home = str(codex_home or "").strip()
+        if not raw_home:
+            raise ValueError("CODEX_HOME 目录不能为空")
+        expanded = str(Path(raw_home).expanduser().resolve())
+        if not Path(expanded).is_dir():
+            raise ValueError(f"目录不存在：{expanded}")
+        key = f"profile:{expanded}"
+        clean_label = str(label or "").strip() or Path(expanded).name
+        return self.upsert_codex_account_snapshot(
+            key,
+            label=clean_label,
+            codex_home=expanded,
+            is_active=False,
+            snapshot=None,
+        )
+
+    def delete_codex_account(self, account_id: str) -> bool:
+        aid = str(account_id or "").strip()
+        if not aid:
+            return False
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute("DELETE FROM codex_accounts WHERE id = ?", (aid,))
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def list_codex_accounts(self) -> list[dict[str, Any]]:
+        now = int(time.time())
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT id, account_key, label, email_masked, plan_type, codex_home,
+                           is_active, enabled, snapshot_json, fetched_at, updated_at
+                    FROM codex_accounts
+                    WHERE enabled = 1
+                    ORDER BY is_active DESC, (CASE WHEN codex_home != '' THEN 0 ELSE 1 END) ASC, updated_at DESC
+                    """
+                ).fetchall()
+            finally:
+                conn.close()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            try:
+                snap = json.loads(r["snapshot_json"] or "{}")
+                if not isinstance(snap, dict):
+                    snap = {}
+            except Exception:
+                snap = {}
+            fetched_at = int(r["fetched_at"] or 0)
+            has_home = bool(str(r["codex_home"] or "").strip())
+            out.append({
+                "id": str(r["id"]),
+                "account_key": str(r["account_key"]),
+                "label": str(r["label"] or r["email_masked"] or "Codex"),
+                "email_masked": str(r["email_masked"] or ""),
+                "plan_type": str(r["plan_type"] or snap.get("plan_type") or ""),
+                "codex_home": str(r["codex_home"] or ""),
+                "has_codex_home": has_home,
+                "is_active": bool(r["is_active"]),
+                "fetched_at": fetched_at,
+                "age_sec": max(0, now - fetched_at) if fetched_at > 0 else None,
+                "windows": list(snap.get("windows") or []),
+                "credits": snap.get("credits"),
+                "ok": bool(snap.get("ok")),
+            })
+        return out

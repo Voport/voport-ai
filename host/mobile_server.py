@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import base64
+import battle_record
 import pairing
 import session_monitor
 import sounds
@@ -203,7 +204,7 @@ class VoPortHTTPServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 MAX_RECORD_SECONDS = 180
 MAX_AUDIO_BYTES = 16000 * 2 * (MAX_RECORD_SECONDS + 5)
-QUOTA_CACHE_TTL_SECONDS = 50.0
+QUOTA_CACHE_TTL_SECONDS = 180.0
 MAX_HISTORY_ITEMS = 50
 # Per-agent idle grace window for app-queued messages:
 # Antigravity AX re-reports its own queue every poll (short grace), whereas
@@ -1126,7 +1127,9 @@ class MobileCompanionState:
         self._quota_cache: dict[str, Any] | None = None
         self._quota_fetched_at = 0.0
         self._quota_refreshing = False
-        self._quota_disk_path = Path.home() / ".voport" / "last_quotas.json"
+        _state_dir_env = (os.environ.get("VOPORT_CONFIG_DIR") or "").strip()
+        self._state_dir = Path(_state_dir_env) if _state_dir_env else (Path.home() / ".voport")
+        self._quota_disk_path = self._state_dir / "last_quotas.json"
         self.sessions_lock = threading.Lock()
         self._sessions_cache: dict[str, Any] | None = None
         self._sessions_fetched_at = 0.0
@@ -1138,10 +1141,19 @@ class MobileCompanionState:
         self.drafts: dict[str, list[str]] = {}
         self.history: dict[str, list[dict[str, Any]]] = self._load_history()
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=6)
-        self.quota_store = quota_store.QuotaStore()
-        self._upload_dir = Path.home() / ".voport" / "uploads"
-        self._desktop_prefs_path = Path.home() / ".voport" / "desktop_prefs.json"
-        self._revoked_clients_path = Path.home() / ".voport" / "revoked_clients.json"
+        self.quota_store = quota_store.QuotaStore(db_path=self._state_dir / "voport.db")
+        self._battle_lock = threading.Lock()
+        self._battle_synced_at = 0.0
+        _bdb_env = (os.environ.get("VOPORT_BATTLE_DB_PATH") or "").strip()
+        if _bdb_env.lower() == "off":
+            self._battle_store: battle_record.BattleRecordStore | None = None
+        else:
+            self._battle_store = battle_record.BattleRecordStore(
+                db_path=Path(_bdb_env) if _bdb_env else (self._state_dir / "voport.db")
+            )
+        self._upload_dir = self._state_dir / "uploads"
+        self._desktop_prefs_path = self._state_dir / "desktop_prefs.json"
+        self._revoked_clients_path = self._state_dir / "revoked_clients.json"
         self._clients_lock = threading.Lock()
         self._connected_clients: dict[str, dict[str, Any]] = {}
         self._revoked_clients: set[str] = self._load_revoked_clients()
@@ -1501,6 +1513,57 @@ class MobileCompanionState:
 
         threading.Thread(target=_run, daemon=True).start()
 
+    def _read_codex_profile_once(self, codex_home: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Query a single custom CODEX_HOME directory in a short-lived Codex app-server."""
+        c = Codex(CONVERSATION_DIR, codex_home=codex_home)
+        try:
+            raw = c.usage()
+            acc_info: dict[str, Any] = {}
+            try:
+                acc_info = c.account() or {}
+            except Exception:
+                acc_info = {}
+            return parse_codex_rich(raw), {"raw": raw, "account": acc_info}
+        finally:
+            try:
+                c.close()
+            except Exception:
+                pass
+
+    def _refresh_codex_custom_profiles(self, force: bool = False) -> None:
+        now_m = time.monotonic()
+        last_m = float(getattr(self, "_codex_profiles_fetched_at", 0.0) or 0.0)
+        if not force and (now_m - last_m) < 60.0:
+            return
+        accounts = self.quota_store.list_codex_accounts()
+        custom = [a for a in accounts if a.get("has_codex_home") and a.get("codex_home")]
+        if not custom:
+            self._codex_profiles_fetched_at = now_m
+            return
+        self._codex_profiles_fetched_at = now_m
+        for prof in custom:
+            ch = str(prof["codex_home"])
+            if not Path(ch).is_dir():
+                continue
+            try:
+                parsed, meta = self._read_codex_profile_once(ch)
+                acc_obj = (meta.get("account") or {}).get("account") or {}
+                email = str(acc_obj.get("email") or "")
+                ws_name = str(acc_obj.get("workspaceName") or "")
+                plan = str(acc_obj.get("planType") or parsed.get("plan_type") or "")
+                self.quota_store.upsert_codex_account_snapshot(
+                    prof["account_key"],
+                    email=email,
+                    plan_type=plan,
+                    workspace_name=ws_name,
+                    codex_home=ch,
+                    label=prof.get("label") or "",
+                    is_active=False,
+                    snapshot=parsed,
+                )
+            except Exception:
+                pass
+
     def _read_codex_live(self) -> dict[str, Any]:
         with self.codex_lock:
             for attempt in range(2):
@@ -1509,7 +1572,40 @@ class MobileCompanionState:
                         CONVERSATION_DIR.mkdir(parents=True, exist_ok=True)
                         self._codex = Codex(CONVERSATION_DIR)
                     raw = self._codex.usage()
-                    return parse_codex_rich(raw)
+                    parsed = parse_codex_rich(raw)
+                    acc_id = str((raw or {}).get("accountId") or "").strip()
+                    email = ""
+                    ws_name = ""
+                    plan = str(parsed.get("plan_type") or "")
+                    try:
+                        acc_res = self._codex.account() or {}
+                        acc_obj = acc_res.get("account") if isinstance(acc_res, dict) else {}
+                        if isinstance(acc_obj, dict):
+                            email = str(acc_obj.get("email") or "")
+                            ws_name = str(acc_obj.get("workspaceName") or "")
+                            plan = str(acc_obj.get("planType") or plan)
+                        if not acc_id and isinstance(acc_res, dict):
+                            acc_id = str(acc_res.get("userId") or "").strip()
+                    except Exception:
+                        pass
+                    if acc_id or email:
+                        key = acc_id or f"email:{email.lower()}"
+                        saved = self.quota_store.upsert_codex_account_snapshot(
+                            key,
+                            email=email,
+                            plan_type=plan,
+                            workspace_name=ws_name,
+                            codex_home="",
+                            is_active=True,
+                            snapshot=parsed,
+                        )
+                        parsed["account_label"] = saved.get("email_masked") or saved.get("label") or ""
+                    try:
+                        self._refresh_codex_custom_profiles(force=False)
+                    except Exception:
+                        pass
+                    parsed["accounts"] = self.quota_store.list_codex_accounts()
+                    return parsed
                 except Exception:
                     if self._codex is not None:
                         try:
@@ -1761,9 +1857,52 @@ class MobileCompanionState:
                 self._quota_fetched_at = time.monotonic()
                 if result["ok"]:
                     self._save_persisted_quotas(result)
+                    if self._battle_store is not None:
+                        try:
+                            self._battle_store.record_balance_snapshots(result, host_name=self.hostname)
+                        except Exception:
+                            pass
                 return result
             finally:
                 self._quota_refreshing = False
+
+    def get_battle_record(self, days: int = 180, force: bool = False) -> dict[str, Any]:
+        """Sync recent local sessions & balance snapshots and return Battle Record analytics."""
+        win_days = max(7, min(365, int(days or 180)))
+        if self._battle_store is None:
+            return {
+                "ok": True,
+                "host_name": self.hostname,
+                "fx_usd_cny": battle_record.fx_usd_cny(),
+                "days": win_days,
+                "daily": [],
+                "accounts": [],
+                "agents": [],
+                "generated_at": time.time(),
+            }
+        with self._battle_lock:
+            now_mono = time.monotonic()
+            # Zero background polling: only re-scan local session logs on demand when >15 min stale (900s) or forced.
+            if force or self._battle_synced_at <= 0.0 or (now_mono - self._battle_synced_at) > 900.0:
+                sessions_list: list[dict[str, Any]] = []
+                try:
+                    raw = session_monitor.collect_local_sessions(limit=500)
+                    sessions_list = list(raw.get("sessions") or [])
+                except Exception:
+                    if isinstance(self._sessions_cache, dict):
+                        sessions_list = list(self._sessions_cache.get("sessions") or [])
+                if sessions_list:
+                    try:
+                        self._battle_store.sync_from_sessions(sessions_list, host_name=self.hostname)
+                    except Exception:
+                        pass
+                if isinstance(self._quota_cache, dict):
+                    try:
+                        self._battle_store.record_balance_snapshots(self._quota_cache, host_name=self.hostname)
+                    except Exception:
+                        pass
+                self._battle_synced_at = time.monotonic()
+        return self._battle_store.build_battle_record(days=win_days, host_name=self.hostname)
 
     def get_sessions(
         self,
@@ -4796,6 +4935,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     "templates": quota_store.PROVIDER_TEMPLATES,
                     "providers": state.quota_store.list_providers(include_secret=False),
                 })
+            elif parsed.path == "/api/codex-accounts":
+                self._send_json({
+                    "ok": True,
+                    "accounts": state.quota_store.list_codex_accounts(),
+                })
             elif parsed.path == "/api/attachments/check":
                 sha = str(qs.get("sha256", [""])[0] or "").strip().lower()
                 hit = state.quota_store.lookup_upload_hash(sha) if sha else None
@@ -4823,6 +4967,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 sid_q = qs.get("session_id", [""])[0].strip()
                 try:
                     self._send_json(state.get_interactive_prompt(agent_q, session_id=sid_q))
+                except ValueError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=400)
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=500)
             elif parsed.path == "/api/composer/state":
@@ -4847,6 +4993,17 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
                 try:
                     self._send_json(state.get_quotas(force=force))
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+            elif parsed.path == "/api/battle-record":
+                force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
+                days_raw = qs.get("days", ["180"])[0]
+                try:
+                    days_n = max(7, min(365, int(days_raw)))
+                except ValueError:
+                    days_n = 180
+                try:
+                    self._send_json(state.get_battle_record(days=days_n, force=force))
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=500)
             elif parsed.path == "/api/sessions/reply":
@@ -5174,8 +5331,33 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     fresh = state.refresh_agents_catalog()
                     installed_count = sum(1 for a in fresh if a.get("installed"))
                     self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
+                elif parsed.path == "/api/codex-accounts":
+                    if not is_localhost_request(self.client_address[0], self.headers):
+                        self._send_json({"ok": False, "error": "仅允许本机管理 Codex 多账号"}, status=403, allow_cors=False)
+                        return
+                    try:
+                        saved = state.quota_store.add_codex_profile(
+                            label=str(data.get("label") or ""),
+                            codex_home=str(data.get("codex_home") or ""),
+                        )
+                        state._refresh_codex_custom_profiles(force=True)
+                        state._quota_fetched_at = 0.0
+                        self._send_json({"ok": True, "account": saved, "accounts": state.quota_store.list_codex_accounts()})
+                    except ValueError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, status=400)
+                elif parsed.path == "/api/codex-accounts/delete":
+                    if not is_localhost_request(self.client_address[0], self.headers):
+                        self._send_json({"ok": False, "error": "仅允许本机管理 Codex 多账号"}, status=403, allow_cors=False)
+                        return
+                    deleted = state.quota_store.delete_codex_account(str(data.get("id") or ""))
+                    state._quota_fetched_at = 0.0
+                    self._send_json({"ok": deleted, "accounts": state.quota_store.list_codex_accounts()})
                 elif parsed.path == "/api/quota-providers":
-                    saved = state.quota_store.upsert_provider(data)
+                    try:
+                        saved = state.quota_store.upsert_provider(data)
+                    except ValueError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, status=400)
+                        return
                     full_p = state.quota_store.get_provider(saved["id"], include_secret=True) or saved
                     bal = quota_store.query_provider_balance(full_p, timeout=6.0)
                     if bal.get("ok"):

@@ -4513,6 +4513,558 @@
       "ja": "クリップボードにVoPortリンクがありません。上のアドレス欄に直接貼り付けてください。",
       "ko": "클립보드에 VoPort 링크가 없습니다. 위 주소란에 직접 붙여넣어 주세요.",
       "es": "No hay ningún enlace de VoPort en el portapapeles; pégalo en el campo de dirección."
+    },
+    "battle.entry_btn": {
+      "zh-CN": "战绩可查",
+      "zh-TW": "戰績可查",
+      "en": "Battle Record",
+      "ja": "戦績",
+      "ko": "전적 기록",
+      "es": "Récord"
+    },
+    "battle.title": {
+      "zh-CN": "战绩可查",
+      "zh-TW": "戰績可查",
+      "en": "Battle Record",
+      "ja": "戦績ダッシュボード",
+      "ko": "전적 기록",
+      "es": "Récord de uso"
+    },
+    "battle.range_7d": {
+      "zh-CN": "7天",
+      "zh-TW": "7天",
+      "en": "7D",
+      "ja": "7日",
+      "ko": "7일",
+      "es": "7d"
+    },
+    "battle.range_30d": {
+      "zh-CN": "30天",
+      "zh-TW": "30天",
+      "en": "30D",
+      "ja": "30日",
+      "ko": "30일",
+      "es": "30d"
+    },
+    "battle.metric_value": {
+      "zh-CN": "$价值",
+      "zh-TW": "$價值",
+      "en": "Value",
+      "ja": "価値",
+      "ko": "가치",
+      "es": "Valor"
+    },
+    "battle.metric_tokens": {
+      "zh-CN": "Token",
+      "zh-TW": "Token",
+      "en": "Token",
+      "ja": "Token",
+      "ko": "Token",
+      "es": "Token"
+    },
+    "battle.metric_turns": {
+      "zh-CN": "轮次",
+      "zh-TW": "輪次",
+      "en": "Turns",
+      "ja": "ターン",
+      "ko": "턴",
+      "es": "Turnos"
+    },
+    "battle.loading": {
+      "zh-CN": "正在汇总跨设备战绩与算力估值…",
+      "zh-TW": "正在彙總跨裝置戰績與算力估值…",
+      "en": "Aggregating cross-device usage & compute value…",
+      "ja": "複数デバイスの戦績と計算価値を集計中…",
+      "ko": "기기 간 사용 전적과 연산 가치를 집계 중…",
+      "es": "Agregando uso multidispositivo y valor de cómputo…"
+    },
+    "battle.empty": {
+      "zh-CN": "暂无可统计的会话或余额数据，使用任意 Agent 后将自动生成战绩。",
+      "zh-TW": "暫無可統計的對話或餘額資料，使用任意 Agent 後將自動生成戰績。",
+      "en": "No session or balance history yet. Use any Agent to generate your Battle Record.",
+      "ja": "集計できるセッションや残高履歴がありません。Agentを使用すると自動で記録されます。",
+      "ko": "집계할 세션이나 잔액 기록이 없습니다. Agent를 사용하면 자동으로 생성됩니다.",
+      "es": "Aún no hay sesiones ni historial de saldo. Usa cualquier Agent para generar tu récord."
+    },
+    "battle.scope_summary": {
+      "zh-CN": "{accounts} 个账号 · {devices} 台电脑",
+      "zh-TW": "{accounts} 個帳號 · {devices} 台電腦",
+      "en": "{accounts} accounts · {devices} hosts",
+      "ja": "{accounts} アカウント · {devices} 台",
+      "ko": "{accounts}개 계정 · {devices}대 호스트",
+      "es": "{accounts} cuentas · {devices} equipos"
+    },
+    "battle.scope_single": {
+      "zh-CN": "单账号聚焦 · {devices} 台电脑",
+      "zh-TW": "單帳號聚焦 · {devices} 台電腦",
+      "en": "Account focus · {devices} hosts",
+      "ja": "単一アカウント · {devices} 台",
+      "ko": "계정 집중 · {devices}대 호스트",
+      "es": "Cuenta enfocada · {devices} equipos"
+    },
+    "battle.roi_badge": {
+      "zh-CN": "订阅回本 {x}×",
+      "zh-TW": "訂閱回本 {x}×",
+      "en": "ROI {x}×",
+      "ja": "回収 {x}×",
+      "ko": "구독 회수 {x}×",
+      "es": "ROI {x}×"
+    },
+    "battle.actual_spend": {
+      "zh-CN": "实际支出",
+      "zh-TW": "實際支出",
+      "en": "Actual spend",
+      "ja": "実支出",
+      "ko": "실제 지출",
+      "es": "Gasto real"
+    },
+    "battle.net_saved": {
+      "zh-CN": "订阅净省",
+      "zh-TW": "訂閱淨省",
+      "en": "Net saved",
+      "ja": "純節約",
+      "ko": "순절감액",
+      "es": "Ahorro neto"
+    },
+    "battle.daily_avg": {
+      "zh-CN": "日均算力价值",
+      "zh-TW": "日均算力價值",
+      "en": "Daily value",
+      "ja": "日次価値",
+      "ko": "일평균 가치",
+      "es": "Valor diario"
+    },
+    "battle.total_tokens": {
+      "zh-CN": "累计 Token",
+      "zh-TW": "累計 Token",
+      "en": "Total tokens",
+      "ja": "累計トークン",
+      "ko": "누적 토큰",
+      "es": "Tokens totales"
+    },
+    "battle.total_turns": {
+      "zh-CN": "有效轮次",
+      "zh-TW": "有效輪次",
+      "en": "Active turns",
+      "ja": "有効ターン",
+      "ko": "유효 턴",
+      "es": "Turnos activos"
+    },
+    "battle.max_streak": {
+      "zh-CN": "最长连击",
+      "zh-TW": "最長連擊",
+      "en": "Best streak",
+      "ja": "最長連続",
+      "ko": "최장 연속",
+      "es": "Mejor racha"
+    },
+    "battle.streak_days": {
+      "zh-CN": "{n} 天",
+      "zh-TW": "{n} 天",
+      "en": "{n}d",
+      "ja": "{n}日",
+      "ko": "{n}일",
+      "es": "{n} d"
+    },
+    "battle.hero_desc_all": {
+      "zh-CN": "近 {days} 天折合官方 API 约 {total}（订阅等价 {sub} + API 实耗 {api}），日均 {daily}。",
+      "zh-TW": "近 {days} 天折合官方 API 約 {total}（訂閱等價 {sub} + API 實耗 {api}），日均 {daily}。",
+      "en": "Last {days}d equals ~{total} at official API rates ({sub} sub equiv + {api} API spend), {daily}/day.",
+      "ja": "直近{days}日間のAPI換算価値は約{total}（定額換算{sub}＋API実消費{api}）、日平均{daily}。",
+      "ko": "최근 {days}일 공식 API 환산 약 {total}(구독 환산 {sub} + API 실사용 {api}), 일평균 {daily}.",
+      "es": "Últimos {days}d equivalen a ~{total} en tarifa API ({sub} suscripción + {api} API), {daily}/día."
+    },
+    "battle.hero_desc_sub": {
+      "zh-CN": "近 {days} 天订阅算力折合官方 API 约 {total}，日均 {daily}，最长连击 {streak} 天。",
+      "zh-TW": "近 {days} 天訂閱算力折合官方 API 約 {total}，日均 {daily}，最長連擊 {streak} 天。",
+      "en": "Last {days}d subscription compute equals ~{total} at API rates ({daily}/day), {streak}d best streak.",
+      "ja": "直近{days}日間の定額計算価値は約{total}（日平均{daily}）、最長{streak}日連続。",
+      "ko": "최근 {days}일 구독 연산 가치 약 {total}(일평균 {daily}), 최장 {streak}일 연속.",
+      "es": "Últimos {days}d equivalen a ~{total} ({daily}/día), racha máxima de {streak} días."
+    },
+    "battle.hero_desc_api": {
+      "zh-CN": "当前余额 {bal}，近 14 天平滑日均消耗 {burn}。",
+      "zh-TW": "目前餘額 {bal}，近 14 天平滑日均消耗 {burn}。",
+      "en": "Balance {bal} · 14-day smoothed burn {burn}/day.",
+      "ja": "現在残高 {bal}・14日平滑日消費 {burn}。",
+      "ko": "현재 잔액 {bal} · 14일 평활 일소모 {burn}.",
+      "es": "Saldo {bal} · consumo diario suavizado (14d) {burn}."
+    },
+    "battle.radar_title": {
+      "zh-CN": "六边形 Agent 战力星芒",
+      "zh-TW": "六邊形 Agent 戰力星芒",
+      "en": "6-Axis Agent Radar",
+      "ja": "6軸 Agent レーダー",
+      "ko": "6각형 Agent 레이더",
+      "es": "Radar hexagonal de Agents"
+    },
+    "battle.radar_sub": {
+      "zh-CN": "点击顶点查看详情",
+      "zh-TW": "點擊頂點查看詳情",
+      "en": "Tap a vertex to inspect",
+      "ja": "頂点をタップして詳細表示",
+      "ko": "꼭짓점을 눌러 상세 보기",
+      "es": "Toca un vértice para inspeccionar"
+    },
+    "battle.radar_empty": {
+      "zh-CN": "活跃 Agent 较少，继续使用后点亮星芒",
+      "zh-TW": "活躍 Agent 較少，繼續使用後點亮星芒",
+      "en": "Use more Agents to light up the radar",
+      "ja": "さらにAgentを使用するとレーダーが点灯します",
+      "ko": "더 많은 Agent를 사용하면 레이더가 채워집니다",
+      "es": "Usa más Agents para iluminar el radar"
+    },
+    "battle.heatmap_title": {
+      "zh-CN": "180 天活跃点阵",
+      "zh-TW": "180 天活躍點陣",
+      "en": "180-Day Activity Matrix",
+      "ja": "180日アクティビティ",
+      "ko": "180일 활동 매트릭스",
+      "es": "Matriz de 180 días"
+    },
+    "battle.heatmap_sub": {
+      "zh-CN": "26 周 · 圆角微格",
+      "zh-TW": "26 週 · 圓角微格",
+      "en": "26 weeks",
+      "ja": "26週間",
+      "ko": "26주",
+      "es": "26 semanas"
+    },
+    "battle.heatmap_less": {
+      "zh-CN": "少",
+      "zh-TW": "少",
+      "en": "Less",
+      "ja": "少",
+      "ko": "적음",
+      "es": "Menos"
+    },
+    "battle.heatmap_more": {
+      "zh-CN": "多",
+      "zh-TW": "多",
+      "en": "More",
+      "ja": "多",
+      "ko": "많음",
+      "es": "Más"
+    },
+    "battle.heatmap_hint": {
+      "zh-CN": "点击任意方格查看当日战绩",
+      "zh-TW": "點擊任意方格查看當日戰績",
+      "en": "Tap any tile to inspect that day",
+      "ja": "マスをタップして当日の戦績を表示",
+      "ko": "칸을 눌러 해당 날짜 전적 보기",
+      "es": "Toca cualquier celda para ver ese día"
+    },
+    "battle.trend_title": {
+      "zh-CN": "近 30 天连续趋势",
+      "zh-TW": "近 30 天連續趨勢",
+      "en": "30-Day Continuous Trend",
+      "ja": "直近30日トレンド",
+      "ko": "최근 30일 추세",
+      "es": "Tendencia de 30 días"
+    },
+    "battle.trend_sub": {
+      "zh-CN": "点击立柱查看当日数值",
+      "zh-TW": "點擊立柱查看當日數值",
+      "en": "Tap a bar to inspect",
+      "ja": "バーをタップして詳細表示",
+      "ko": "막대를 눌러 상세 보기",
+      "es": "Toca una barra para ver detalle"
+    },
+    "battle.accounts_title": {
+      "zh-CN": "跨设备账号明细",
+      "zh-TW": "跨裝置帳號明細",
+      "en": "Cross-Device Accounts",
+      "ja": "クロスデバイス口座別",
+      "ko": "기기 간 계정별 내역",
+      "es": "Cuentas multidispositivo"
+    },
+    "battle.accounts_sub": {
+      "zh-CN": "点击单账号联动筛选",
+      "zh-TW": "點擊單帳號聯動篩選",
+      "en": "Tap an account to filter",
+      "ja": "アカウントをタップして絞り込み",
+      "ko": "계정을 눌러 필터링",
+      "es": "Toca una cuenta para filtrar"
+    },
+    "battle.show_all": {
+      "zh-CN": "查看全部",
+      "zh-TW": "查看全部",
+      "en": "Show all",
+      "ja": "すべて表示",
+      "ko": "전체 보기",
+      "es": "Ver todo"
+    },
+    "battle.runway_days": {
+      "zh-CN": "剩 {n} 天",
+      "zh-TW": "剩 {n} 天",
+      "en": "{n}d left",
+      "ja": "残{n}日",
+      "ko": "{n}일 남음",
+      "es": "{n}d rest."
+    },
+    "battle.runway_sampling": {
+      "zh-CN": "待满 2 天",
+      "zh-TW": "待滿 2 天",
+      "en": "Needs 2d",
+      "ja": "2日必要",
+      "ko": "2일 필요",
+      "es": "Req. 2d"
+    },
+    "battle.runway_idle": {
+      "zh-CN": "近期无消耗",
+      "zh-TW": "近期無消耗",
+      "en": "Idle",
+      "ja": "消費なし",
+      "ko": "소모 없음",
+      "es": "Sin uso"
+    },
+    "battle.runway_over90": {
+      "zh-CN": ">90 天",
+      "zh-TW": ">90 天",
+      "en": ">90d",
+      "ja": "90日超",
+      "ko": ">90일",
+      "es": ">90d"
+    },
+    "battle.kind_sub": {
+      "zh-CN": "订阅",
+      "zh-TW": "訂閱",
+      "en": "Sub",
+      "ja": "定額",
+      "ko": "구독",
+      "es": "Susc."
+    },
+    "battle.kind_api": {
+      "zh-CN": "API",
+      "zh-TW": "API",
+      "en": "API",
+      "ja": "API",
+      "ko": "API",
+      "es": "API"
+    },
+    "battle.devices_tag": {
+      "zh-CN": "{n} 台设备",
+      "zh-TW": "{n} 台裝置",
+      "en": "{n} hosts",
+      "ja": "{n}台",
+      "ko": "{n}대",
+      "es": "{n} eq."
+    },
+    "battle.persona_dual": {
+      "zh-CN": "多核架构师",
+      "zh-TW": "多核架構師",
+      "en": "Multi-Core Architect",
+      "ja": "マルチコア設計者",
+      "ko": "멀티코어 아키텍트",
+      "es": "Arquitecto Multicore"
+    },
+    "battle.persona_deep": {
+      "zh-CN": "深度狙击手",
+      "zh-TW": "深度狙擊手",
+      "en": "Deep-Focus Specialist",
+      "ja": "深掘りスペシャリスト",
+      "ko": "딥포커스 전문가",
+      "es": "Especialista Profundo"
+    },
+    "battle.persona_balanced": {
+      "zh-CN": "全能指挥官",
+      "zh-TW": "全能指揮官",
+      "en": "All-Round Commander",
+      "ja": "オールラウンド指揮官",
+      "ko": "올라운드 커맨더",
+      "es": "Comandante Integral"
+    },
+    "battle.persona_starter": {
+      "zh-CN": "算力启航者",
+      "zh-TW": "算力啟航者",
+      "en": "Compute Voyager",
+      "ja": "コンピュート航海者",
+      "ko": "컴퓨트 보야저",
+      "es": "Navegante de Cómputo"
+    },
+    "battle.balance_label": {
+      "zh-CN": "当前余额",
+      "zh-TW": "目前餘額",
+      "en": "Balance",
+      "ja": "現在残高",
+      "ko": "현재 잔액",
+      "es": "Saldo actual"
+    },
+    "battle.daily_burn_label": {
+      "zh-CN": "平滑日耗",
+      "zh-TW": "平滑日耗",
+      "en": "Daily burn",
+      "ja": "日次消費",
+      "ko": "일일 소모",
+      "es": "Consumo/día"
+    },
+    "battle.runway_label": {
+      "zh-CN": "预计可用",
+      "zh-TW": "預計可用",
+      "en": "Est. runway",
+      "ja": "推定残日数",
+      "ko": "예상 잔여",
+      "es": "Duración est."
+    },
+    "battle.src_upgrade": {
+      "zh-CN": "需升级桌面端",
+      "zh-TW": "需升級桌面端",
+      "en": "Update desktop",
+      "ja": "要デスクトップ更新",
+      "ko": "데스크톱 업데이트 필요",
+      "es": "Actualizar PC"
+    },
+    "battle.src_cached": {
+      "zh-CN": "离线缓存",
+      "zh-TW": "離線快取",
+      "en": "Cached",
+      "ja": "キャッシュ",
+      "ko": "캐시됨",
+      "es": "Caché"
+    },
+    "battle.src_offline": {
+      "zh-CN": "离线",
+      "zh-TW": "離線",
+      "en": "Offline",
+      "ja": "オフライン",
+      "ko": "오프라인",
+      "es": "Sin conexión"
+    },
+    "set.refresh_5m": {
+      "zh-CN": "5 分钟",
+      "zh-TW": "5 分鐘",
+      "en": "5m",
+      "ja": "5分",
+      "ko": "5분",
+      "es": "5m"
+    },
+    "set.refresh_15m": {
+      "zh-CN": "15 分钟",
+      "zh-TW": "15 分鐘",
+      "en": "15m",
+      "ja": "15分",
+      "ko": "15분",
+      "es": "15m"
+    },
+    "set.refresh_set_min": {
+      "zh-CN": "已设为每 {m} 分钟自动刷新（仅查看额度时生效）",
+      "zh-TW": "已設為每 {m} 分鐘自動重新整理（僅檢視額度時生效）",
+      "en": "Auto-refresh set to every {m}m (Quotas view only)",
+      "ja": "{m}分ごとの自動更新に設定しました（残高表示中のみ）",
+      "ko": "{m}분마다 자동 새로고침으로 설정됨 (한도 화면에서만)",
+      "es": "Actualización automática cada {m}m (solo en Cuotas)"
+    },
+    "set.refresh_set_manual": {
+      "zh-CN": "已切换为仅手动刷新",
+      "zh-TW": "已切換為僅手動重新整理",
+      "en": "Switched to manual refresh only",
+      "ja": "手動更新のみに切り替えました",
+      "ko": "수동 새로고침 전용으로 전환됨",
+      "es": "Cambiado a actualización manual"
+    },
+    "set.dev_config_btn": {
+      "zh-CN": "皮肤与 Agent ›",
+      "zh-TW": "皮膚與 Agent ›",
+      "en": "Skin & Agents ›",
+      "ja": "スキン・Agent ›",
+      "ko": "스킨 · Agent ›",
+      "es": "Tema y Agents ›"
+    },
+    "skin.short.taste": {
+      "zh-CN": "环形胶囊",
+      "zh-TW": "環形膠囊",
+      "en": "Dial & Pill",
+      "ja": "ダイヤル",
+      "ko": "다이얼 캡슐",
+      "es": "Dial y Cápsula"
+    },
+    "skin.short.agentpager": {
+      "zh-CN": "像素终端",
+      "zh-TW": "像素終端",
+      "en": "Pixel Matrix",
+      "ja": "ピクセル",
+      "ko": "픽셀 매트릭스",
+      "es": "Matriz Píxel"
+    },
+    "skin.short.impeccable": {
+      "zh-CN": "暖纸衬线",
+      "zh-TW": "暖紙襯線",
+      "en": "Editorial Serif",
+      "ja": "暖紙セリフ",
+      "ko": "에디토리얼 세리프",
+      "es": "Editorial Serif"
+    },
+    "skin.short.classic": {
+      "zh-CN": "Apex 遥测",
+      "zh-TW": "Apex 遙測",
+      "en": "Apex Telemetry",
+      "ja": "Apex 計測",
+      "ko": "Apex 텔레메트리",
+      "es": "Apex Telemetría"
+    },
+    "set.sound_muted": {
+      "zh-CN": "静音",
+      "zh-TW": "靜音",
+      "en": "Muted",
+      "ja": "ミュート",
+      "ko": "음소거",
+      "es": "Silenciado"
+    },
+    "set.timeout_min_short": {
+      "zh-CN": "{m}分钟",
+      "zh-TW": "{m}分鐘",
+      "en": "{m}m",
+      "ja": "{m}分",
+      "ko": "{m}분",
+      "es": "{m}m"
+    },
+    "set.input_section_title": {
+      "zh-CN": "对话与输入",
+      "zh-TW": "對話與輸入",
+      "en": "Chat & Input",
+      "ja": "チャットと入力",
+      "ko": "대화 및 입력",
+      "es": "Chat y entrada"
+    },
+    "chat.msg_placeholder": {
+      "zh-CN": "发消息…",
+      "zh-TW": "發訊息…",
+      "en": "Message…",
+      "ja": "メッセージ…",
+      "ko": "메시지…",
+      "es": "Mensaje…"
+    },
+    "update.btn_apply": {
+      "zh-CN": "升级到最新版本",
+      "zh-TW": "升級到最新版本",
+      "en": "Update to Latest",
+      "ja": "最新版に更新",
+      "ko": "최신 버전으로 업데이트",
+      "es": "Actualizar ahora"
+    },
+    "quota.other_codex_accounts": {
+      "zh-CN": "其他 Codex 账号",
+      "zh-TW": "其他 Codex 帳號",
+      "en": "Other Codex Accounts",
+      "ja": "その他の Codex アカウント",
+      "ko": "다른 Codex 계정",
+      "es": "Otras cuentas de Codex"
+    },
+    "quota.acc_live": {
+      "zh-CN": "实时",
+      "zh-TW": "即時",
+      "en": "Live",
+      "ja": "ライブ",
+      "ko": "실시간",
+      "es": "En vivo"
+    },
+    "quota.acc_cached": {
+      "zh-CN": "快照",
+      "zh-TW": "快取",
+      "en": "Cached",
+      "ja": "キャッシュ",
+      "ko": "캐시",
+      "es": "Caché"
     }
   }
 }

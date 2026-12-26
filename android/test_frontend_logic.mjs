@@ -491,6 +491,13 @@ test("iOS Web/PWA sound engine synthesizes PCM WAV via HTMLAudioElement with pla
   assert.match(appJs, /if \(audio\.src !== uri\)/, "Must guard currentTime reset when assigning new src on iOS WebKit");
 });
 
+test("Codex multi-account extra list is rendered across all 4 Home skins", () => {
+  assert.match(appJs, /function renderCodexExtraAccountsHtml\(/, "renderCodexExtraAccountsHtml helper must exist");
+  const matches = appJs.match(/renderCodexExtraAccountsHtml\(cx\)/g) || [];
+  assert.ok(matches.length >= 4, `Expected renderCodexExtraAccountsHtml(cx) in all 4 skins, found ${matches.length}`);
+  assert.match(stylesCss, /\.codex-extra-accounts\b/, "CSS must style .codex-extra-accounts");
+});
+
 test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day API are wired", () => {
   assert.match(indexHtml, /id="openBattleRecordBtn"/, "Quotas tab must render Battle Record entry button");
   assert.match(indexHtml, /id="battleRecordDrawer"/, "Battle Record fullscreen drawer must exist");
