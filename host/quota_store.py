@@ -59,13 +59,13 @@ PROVIDER_TEMPLATES: list[dict[str, Any]] = [
     },
     {
         "id": "newapi",
-        "name": "One API / New API 中转站",
-        "default_base_url": "https://your-relay.example.com",
+        "name": "One API / New API 兼容接口",
+        "default_base_url": "https://api.example.com",
         "currency": "USD",
         "currency_symbol": "$",
         "needs_base_url": True,
         "key_placeholder": "sk-... 或 System Access Token",
-        "hint": "兼容国内主流 One API / New API 中转站（自动探测 billing 与 /api/user/self）",
+        "hint": "兼容 One API / New API 接口标准（自动探测 billing 与 /api/user/self）",
     },
     {
         "id": "custom",
@@ -271,7 +271,7 @@ def query_provider_balance(provider: dict[str, Any], timeout: float = 6.0) -> di
 
         if template == "newapi":
             if not base_url:
-                raise RuntimeError("请填写中转站地址（Base URL）")
+                raise RuntimeError("请填写 API 接口地址（Base URL）")
             # Strategy 1: OpenAI-compatible billing subscription + usage (works with standard sk- key)
             last_err = None
             try:
@@ -355,7 +355,7 @@ def query_provider_balance(provider: dict[str, Any], timeout: float = 6.0) -> di
                     }
             except Exception as exc:
                 last_err = exc
-            raise RuntimeError(f"中转站查询失败：{last_err}")
+            raise RuntimeError(f"API 余额查询失败：{last_err}")
 
         # template == "custom"
         if not base_url:

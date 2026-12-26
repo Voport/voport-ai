@@ -336,7 +336,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M16 14h2"/>
         </svg>
-        <span data-i18n="nav_balances">余额与中转</span>
+        <span data-i18n="nav_balances">额度中心</span>
         <span class="nav-pill-badge" id="nav-badge-balances" style="display:none;">0</span>
       </button>
       <button type="button" class="nav-item" data-pair-nav="devices" role="tab" aria-selected="false">
@@ -395,8 +395,8 @@
       </div>
     </section>
 
-    <section id="view-balances" class="view" aria-label="余额与中转">
-      <h1 class="page-heading" data-i18n="h_balances">余额与中转</h1>
+    <section id="view-balances" class="view" aria-label="额度中心">
+      <h1 class="page-heading" data-i18n="h_balances">额度中心</h1>
 
       <div class="section-group">
         <div class="group-head">
@@ -417,12 +417,12 @@
 
       <div class="section-group">
         <div class="group-head">
-          <span class="group-title" data-i18n="g_balances">自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）</span>
+          <span class="group-title" data-i18n="g_balances">API 服务商余额（本地 SQLite · 密钥仅存本机）</span>
           <span id="qp-count-badge" class="badge">0 个已配置</span>
         </div>
         <div class="list-card">
           <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>
+            <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口</span>
           </div>
           <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -430,10 +430,10 @@
                 <option value="deepseek">DeepSeek 官方 (CNY)</option>
                 <option value="openrouter">OpenRouter (USD)</option>
                 <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
-                <option value="newapi">One API / New API 中转站</option>
+                <option value="newapi">One API / New API 兼容接口</option>
                 <option value="custom">自定义 HTTP JSON 接口</option>
               </select>
-              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / 我的中转站）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / OpenRouter / 自建网关）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
@@ -693,12 +693,12 @@
   const PAIR_I18N = {
     zh: {
       nav_connect: '连接手机',
-      nav_balances: '余额与中转',
+      nav_balances: '额度中心',
       nav_devices: '设备与队列',
       nav_settings: '本机设置',
-      h_balances: '余额与中转',
-      g_balances: '自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）',
-      qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站',
+      h_balances: '额度中心',
+      g_balances: 'API 服务商余额（本地 SQLite · 密钥仅存本机）',
+      qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口',
       qp_hint: '填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。',
       qp_test: '测试连接',
       qp_save: '保存并启用',
@@ -712,12 +712,12 @@
     },
     en: {
       nav_connect: 'Connect',
-      nav_balances: 'Balances',
+      nav_balances: 'Quota Hub',
       nav_devices: 'Devices & Queue',
       nav_settings: 'Settings',
-      h_balances: 'Balances & Relays',
-      g_balances: 'Custom API Balances & Relays (Local SQLite · Keys stay on this PC)',
-      qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API relay.',
+      h_balances: 'Quota Hub',
+      g_balances: 'API Provider Balances (Local SQLite · Keys stay on this PC)',
+      qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API compatible endpoint.',
       qp_hint: 'Click Test Connection to verify balance; saved accounts appear in the mobile Home Balance Ledger.',
       qp_test: 'Test Connection',
       qp_save: 'Save & Enable',
@@ -1043,7 +1043,7 @@
       if (tpl === 'deepseek') qpUrl.placeholder = 'https://api.deepseek.com（可留空）';
       else if (tpl === 'openrouter') qpUrl.placeholder = 'https://openrouter.ai（可留空）';
       else if (tpl === 'siliconflow') qpUrl.placeholder = 'https://api.siliconflow.cn（可留空）';
-      else if (tpl === 'newapi') qpUrl.placeholder = 'https://your-relay.example.com（必填）';
+      else if (tpl === 'newapi') qpUrl.placeholder = 'https://api.example.com（必填）';
       else qpUrl.placeholder = 'https://api.example.com/v1/balance（必填）';
     }
   }
@@ -1084,7 +1084,7 @@
       }
       qpList.innerHTML = '';
       if (!items.length) {
-        qpList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>';
+        qpList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">' + (PAIR_I18N[pairLang]?.qp_empty || PAIR_I18N.zh.qp_empty) + '</span>';
         return;
       }
       items.forEach(function(it) {

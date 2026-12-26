@@ -57,9 +57,9 @@ class TestQuotaStore(unittest.TestCase):
         with mock.patch.object(qs, "_http_get_json", return_value={"data": {"wallet": {"remain": "99.5"}}}):
             res = qs.query_provider_balance({
                 "id": "p_custom",
-                "name": "自建中转站",
+                "name": "自建 API 网关",
                 "template": "custom",
-                "base_url": "https://relay.example.com/balance",
+                "base_url": "https://api.example.com/balance",
                 "api_key": "tok-123",
                 "extra": {"json_path": "data.wallet.remain", "currency": "CNY"},
             })
