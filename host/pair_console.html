@@ -212,8 +212,9 @@
   }
   .qr-mat { background: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid rgba(17, 19, 24, 0.06); width: 240px; height: 240px; display: grid; place-items: center; }
   #qr-box, #qr-box svg { width: 100%; height: 100%; display: block; }
-  .qr-hint { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.5; }
+  .qr-hint { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.55; }
   .qr-hint strong { color: var(--ink); font-weight: 600; }
+  .qr-hint-sub { display: inline-block; margin-top: 2px; font-size: 11.5px; color: var(--ink-3); }
   .uri-box {
     margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 6px;
     background: var(--surface-inset); border: 1px solid var(--line); border-radius: 9px; padding: 4px 4px 4px 10px;
@@ -223,26 +224,97 @@
     font-family: var(--mono); font-size: 11.5px; outline: none;
   }
 
+  .apk-install-wrap {
+    position: relative;
+    margin-top: 16px;
+    width: 100%;
+    max-width: 340px;
+  }
   .apk-install-bar {
-    margin-top: 18px; width: 100%; max-width: 340px; background: var(--surface-subtle);
-    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%;
+    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+  }
+  .apk-install-bar:hover,
+  .apk-install-bar:focus-visible {
+    border-color: var(--accent);
+    background: var(--surface);
+    outline: none;
   }
   .apk-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .apk-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); color: var(--ok); display: grid; place-items: center; flex-shrink: 0; }
   .apk-title { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.25; }
   .apk-sub { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .apk-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .apk-qr-panel {
-    display: none; margin-top: 10px; width: 100%; max-width: 340px; background: var(--surface);
-    border-radius: 16px; box-shadow: var(--card-shadow); padding: 14px; align-items: center; gap: 12px;
+  .apk-hover-cue {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    padding: 4px 9px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line);
+    white-space: nowrap; flex-shrink: 0;
+    transition: color 160ms ease, border-color 160ms ease;
   }
-  .apk-qr-panel.open { display: flex; }
-  .apk-qr-box { width: 104px; height: 104px; flex: 0 0 104px; background: #fff; border-radius: 10px; padding: 5px; border: 1px solid rgba(2, 132, 199, 0.22); }
+  .apk-install-bar:hover .apk-hover-cue { color: var(--accent); border-color: var(--accent); }
+  .apk-hover-popover {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translateX(-50%) translateY(6px);
+    width: 248px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 30;
+    transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .apk-install-wrap:hover .apk-hover-popover,
+  .apk-install-wrap:focus-within .apk-hover-popover {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+  .apk-qr-box { width: 124px; height: 124px; background: #fff; border-radius: 10px; padding: 6px; border: 1px solid rgba(2, 132, 199, 0.22); }
   .apk-qr-box svg { width: 100%; height: 100%; display: block; }
-  .apk-qr-info { flex: 1; min-width: 0; }
-  .apk-qr-info h4 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-  .apk-qr-info p { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; line-height: 1.45; }
+  .apk-hover-title { font-size: 12.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+  .apk-hover-sub { font-size: 11px; color: var(--ink-3); line-height: 1.4; }
+
+  /* Quota Hub live overview rows */
+  .qh-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  .qh-row:last-child { border-bottom: none; }
+  .qh-left { min-width: 0; flex: 1; }
+  .qh-title-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .qh-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qh-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-align: right; }
+  .qh-pct-group { display: flex; align-items: center; gap: 8px; }
+  .qh-bar-track { width: 64px; height: 5px; border-radius: 99px; background: var(--surface-inset); overflow: hidden; }
+  .qh-bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 240ms ease; }
+  .qh-bar-fill.is-low { background: var(--danger); }
+  .qh-bar-fill.is-mid { background: var(--warn); }
+  .qh-val { font-family: var(--mono); font-size: 13.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 52px; }
+  .qh-val.is-err { color: var(--danger); font-size: 12px; font-weight: 600; }
+  .qh-head-actions { display: flex; align-items: center; gap: 8px; }
+  .qh-mini-btn { padding: 3px 9px; font-size: 11.5px; border-radius: 6px; }
 
   .page-heading { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 20px; }
   .section-group { margin-bottom: 24px; }
@@ -360,37 +432,33 @@
       <div class="connect-shell">
         <div class="qr-stage">
           <div class="qr-mat"><div id="qr-box">__VOPORT_WEB_SVG_RAW__</div></div>
-          <div class="qr-hint" id="qr-hint">手机相机直扫进入网页版 · 或用 <strong>VoPort App</strong> 扫码绑定</div>
+          <div class="qr-hint" id="qr-hint">相机直扫进网页 · <strong>VoPort App</strong> 扫码绑定<br><span class="qr-hint-sub">iPhone 点 Safari 分享 → <strong>添加到主屏幕</strong></span></div>
           <div class="uri-box">
             <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_WEB_URL_ESC__" aria-label="配对链接">
             <button type="button" id="copy-btn">复制</button>
           </div>
         </div>
 
-        <div class="apk-install-bar">
-          <div class="apk-left">
-            <div class="apk-icon" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
+        <div class="apk-install-wrap">
+          <div class="apk-hover-popover" role="tooltip" aria-label="扫码下载 Android APK">
+            <div class="apk-qr-box" id="apk-qr-box">__VOPORT_APK_SVG_BLUE__</div>
+            <div class="apk-hover-title" data-i18n="apk_hover_title">安卓手机扫码下载 APK</div>
+            <div class="apk-hover-sub" data-i18n="apk_hover_sub">点击下方直接下载到电脑</div>
+          </div>
+          <a class="apk-install-bar" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener">
+            <div class="apk-left">
+              <div class="apk-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+              </div>
+              <div>
+                <div class="apk-title">Android 客户端</div>
+                <div class="apk-sub">GitHub Latest · v__VOPORT_APP_VERSION_ESC__</div>
+              </div>
             </div>
-            <div>
-              <div class="apk-title">Android 客户端</div>
-              <div class="apk-sub">GitHub Latest · v__VOPORT_APP_VERSION_ESC__</div>
-            </div>
-          </div>
-          <div class="apk-actions">
-            <a class="btn" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener">下载</a>
-            <button type="button" class="btn primary" id="apk-qr-toggle-btn">扫码装</button>
-          </div>
-        </div>
-        <div class="apk-qr-panel" id="apk-qr-panel">
-          <div class="apk-qr-box" id="apk-qr-box">__VOPORT_APK_SVG_BLUE__</div>
-          <div class="apk-qr-info">
-            <h4>扫码获取最新 APK</h4>
-            <p>安卓浏览器扫此蓝色码，直达 GitHub Releases 下载安装。</p>
-            <button type="button" id="copy-apk-url-btn" data-url="__VOPORT_APK_URL_ESC__">复制链接</button>
-          </div>
+            <span class="apk-hover-cue" data-i18n="apk_hover_cue">悬浮扫码 · 点击下载</span>
+          </a>
         </div>
       </div>
     </section>
@@ -398,16 +466,36 @@
     <section id="view-balances" class="view" aria-label="额度中心">
       <h1 class="page-heading" data-i18n="h_balances">额度中心</h1>
 
+      <!-- 1. Live Recognized Accounts & Balances Overview (Top Priority) -->
       <div class="section-group">
         <div class="group-head">
-          <span class="group-title">Codex 多账号额度（自动记忆切换过的账号 · 支持添加独立 CODEX_HOME 并发刷新）</span>
-          <span id="cx-acc-badge" class="badge">0 个账号</span>
+          <span class="group-title" data-i18n="g_live_quotas">本机已识别账号与实时余额</span>
+          <div class="qh-head-actions">
+            <span id="live-quota-badge" class="badge">同步中…</span>
+            <button type="button" id="live-quota-refresh-btn" class="qh-mini-btn" data-i18n="btn_refresh">刷新</button>
+          </div>
+        </div>
+        <div class="list-card" id="live-quota-list">
+          <div class="list-body-pad">
+            <span style="font-size:12px;color:var(--ink-3);">正在读取本机已识别账号与额度…</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Codex Multi-Account Directories -->
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title" data-i18n="g_codex_accounts">Codex 多账号目录（自动记忆切换账号 · 支持独立 CODEX_HOME）</span>
+          <div class="qh-head-actions">
+            <span id="cx-acc-badge" class="badge">0 个账号</span>
+            <button type="button" id="cx-prof-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_dir">+ 添加目录</button>
+          </div>
         </div>
         <div class="list-card">
           <div class="list-body-pad" id="cx-acc-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">切换 Codex 账号后会自动在此记住各账号余量；也可下方登记独立 CODEX_HOME 目录并发实时监控。</span>
+            <span style="font-size:12px;color:var(--ink-3);">切换 Codex 账号后会自动在此记住各账号余量；也可点击右上角添加独立 CODEX_HOME 目录。</span>
           </div>
-          <div class="list-row" style="border-top:1px solid var(--line);gap:8px;flex-wrap:wrap;">
+          <div id="cx-prof-form" class="list-row" style="display:none;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap;">
             <input id="cx-prof-label" type="text" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             <input id="cx-prof-home" type="text" placeholder="CODEX_HOME 目录（如 ~/.codex-work）" style="flex:2;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             <button type="button" id="cx-prof-add-btn" class="primary">添加目录</button>
@@ -415,16 +503,20 @@
         </div>
       </div>
 
+      <!-- 3. Custom API Provider Balances -->
       <div class="section-group">
         <div class="group-head">
           <span class="group-title" data-i18n="g_balances">API 服务商余额（本地 SQLite · 密钥仅存本机）</span>
-          <span id="qp-count-badge" class="badge">0 个已配置</span>
+          <div class="qh-head-actions">
+            <span id="qp-count-badge" class="badge">0 个已配置</span>
+            <button type="button" id="qp-form-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_provider">+ 添加服务商</button>
+          </div>
         </div>
         <div class="list-card">
           <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
             <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口</span>
           </div>
-          <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
+          <div id="qp-add-form" class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <select id="qp-template" class="mirror-select" aria-label="选择模板">
                 <option value="deepseek">DeepSeek 官方 (CNY)</option>
@@ -649,8 +741,8 @@
     if (qrHint) {
       const isEn = (document.documentElement.getAttribute('lang') || '').toLowerCase().startsWith('en');
       qrHint.innerHTML = isEn
-        ? 'Scan with <strong>phone camera</strong> for Web · or scan inside <strong>VoPort App</strong>'
-        : '手机相机直扫进入网页版 · 或用 <strong>VoPort App</strong> 扫码绑定<br>iPhone 可点击 Safari 分享 → <strong>添加到主屏幕</strong>';
+        ? 'Camera for Web · <strong>VoPort App</strong> to Pair<br><span class="qr-hint-sub">iPhone: Safari Share → <strong>Add to Home Screen</strong></span>'
+        : '相机直扫进网页 · <strong>VoPort App</strong> 扫码绑定<br><span class="qr-hint-sub">iPhone 点 Safari 分享 → <strong>添加到主屏幕</strong></span>';
     }
   }
   const copyApkBtn = document.getElementById('copy-apk-url-btn');
@@ -675,6 +767,11 @@
       });
       const stage = document.getElementById('pair-main-stage');
       if (stage) stage.classList.toggle('top-align', id !== 'connect');
+      if (id === 'balances') {
+        if (typeof fetchLiveQuotas === 'function') fetchLiveQuotas(false);
+        if (typeof loadCodexAccounts === 'function') loadCodexAccounts();
+        if (typeof fetchQuotaProviders === 'function') fetchQuotaProviders();
+      }
     });
   });
   const sideVerBtn = document.getElementById('side-ver-btn');
@@ -696,7 +793,15 @@
       nav_devices: '设备与队列',
       nav_settings: '本机设置',
       h_balances: '额度中心',
+      g_live_quotas: '本机已识别账号与实时余额',
+      g_codex_accounts: 'Codex 多账号目录（自动记忆切换账号 · 支持独立 CODEX_HOME）',
       g_balances: 'API 服务商余额（本地 SQLite · 密钥仅存本机）',
+      btn_refresh: '刷新',
+      btn_add_dir: '+ 添加目录',
+      btn_add_provider: '+ 添加服务商',
+      apk_hover_title: '安卓手机扫码下载 APK',
+      apk_hover_sub: '点击下方直接下载到电脑',
+      apk_hover_cue: '悬浮扫码 · 点击下载',
       qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口',
       qp_hint: '填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。',
       qp_test: '测试连接',
@@ -715,7 +820,15 @@
       nav_devices: 'Devices & Queue',
       nav_settings: 'Settings',
       h_balances: 'Quota Hub',
+      g_live_quotas: 'Recognized Accounts & Live Balances',
+      g_codex_accounts: 'Codex Multi-Account Profiles (Auto-remember · Custom CODEX_HOME)',
       g_balances: 'API Provider Balances (Local SQLite · Keys stay on this PC)',
+      btn_refresh: 'Refresh',
+      btn_add_dir: '+ Add Dir',
+      btn_add_provider: '+ Add Provider',
+      apk_hover_title: 'Scan on Android to Download APK',
+      apk_hover_sub: 'Click below to download to this PC',
+      apk_hover_cue: 'Hover QR · Click',
       qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API compatible endpoint.',
       qp_hint: 'Click Test Connection to verify balance; saved accounts appear in the mobile Home Balance Ledger.',
       qp_test: 'Test Connection',
@@ -764,14 +877,20 @@
       showToast(pairLang === 'en' ? 'Failed to open logs folder' : '打开日志目录失败', true);
     }
   });
-  const apkToggleBtn = document.getElementById('apk-qr-toggle-btn');
-  const apkPanel = document.getElementById('apk-qr-panel');
-  if (apkToggleBtn && apkPanel) apkToggleBtn.addEventListener('click', function() {
-    const open = apkPanel.classList.toggle('open');
-    apkToggleBtn.textContent = open ? '收起' : '扫码装';
-  });
   renderQrMode();
   const tokenVal = document.getElementById('token-val');
+  function getActiveToken() {
+    const t = (tokenVal && tokenVal.textContent || '').trim();
+    return (t && !t.startsWith('（')) ? t : '';
+  }
+  function apiFetch(url, opts) {
+    const o = Object.assign({}, opts || {});
+    const headers = Object.assign({}, o.headers || {});
+    const tok = getActiveToken();
+    if (tok) headers['X-VoPort-Token'] = tok;
+    o.headers = headers;
+    return fetch(url, o);
+  }
   const authBadge = document.getElementById('auth-badge');
   const hostList = document.getElementById('host-list');
   bindHostRowClicks();
@@ -1067,18 +1186,185 @@
     };
   }
 
+  const liveQuotaList = document.getElementById('live-quota-list');
+  const liveQuotaBadge = document.getElementById('live-quota-badge');
+  const liveQuotaRefreshBtn = document.getElementById('live-quota-refresh-btn');
+  const qpAddForm = document.getElementById('qp-add-form');
+  const qpFormToggleBtn = document.getElementById('qp-form-toggle-btn');
+  let latestCustomBalanceMap = {};
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderLiveQuotas(data) {
+    if (!liveQuotaList) return;
+    const rows = [];
+    latestCustomBalanceMap = {};
+
+    const addPctRow = function(title, badges, sub, pct) {
+      const p = Math.max(0, Math.min(100, Math.round(Number(pct || 0))));
+      const cls = p <= 15 ? ' is-low' : (p <= 35 ? ' is-mid' : '');
+      rows.push(
+        '<div class="qh-row">'
+        + '<div class="qh-left">'
+        + '<div class="qh-title-line"><span>' + escHtml(title) + '</span>' + badges + '</div>'
+        + (sub ? '<div class="qh-sub">' + escHtml(sub) + '</div>' : '')
+        + '</div>'
+        + '<div class="qh-right"><div class="qh-pct-group">'
+        + '<div class="qh-bar-track"><div class="qh-bar-fill' + cls + '" style="width:' + p + '%"></div></div>'
+        + '<span class="qh-val">' + p + '%</span>'
+        + '</div></div></div>'
+      );
+    };
+
+    const addMoneyRow = function(title, badges, sub, valText, isErr) {
+      rows.push(
+        '<div class="qh-row">'
+        + '<div class="qh-left">'
+        + '<div class="qh-title-line"><span>' + escHtml(title) + '</span>' + badges + '</div>'
+        + (sub ? '<div class="qh-sub">' + escHtml(sub) + '</div>' : '')
+        + '</div>'
+        + '<div class="qh-right"><span class="qh-val' + (isErr ? ' is-err' : '') + '">' + escHtml(valText) + '</span></div>'
+        + '</div>'
+      );
+    };
+
+    // 1. Codex (primary + extra accounts)
+    const cx = data && data.codex;
+    if (cx && cx.ok) {
+      const wins = Array.isArray(cx.windows) ? cx.windows : [];
+      const primaryWin = wins[0];
+      const pct = primaryWin ? primaryWin.remaining_pct : (cx.weekly_remaining_pct != null ? cx.weekly_remaining_pct : cx.five_hour_remaining_pct);
+      const subParts = wins.map(function(w) {
+        return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%' + (w.reset ? ' (' + w.reset + ')' : '');
+      });
+      const planBadge = cx.plan_type ? '<span class="badge">' + escHtml(String(cx.plan_type).toUpperCase()) + '</span>' : '';
+      const activeBadge = '<span class="badge badge-ok">' + (pairLang === 'en' ? 'Active' : '当前使用') + '</span>';
+      if (pct != null) {
+        addPctRow('Codex' + (cx.account_label ? ' · ' + cx.account_label : ''), planBadge + activeBadge, subParts.join(' · '), pct);
+      }
+      const extras = Array.isArray(cx.extra_accounts) ? cx.extra_accounts : [];
+      extras.forEach(function(acc) {
+        const aw = Array.isArray(acc.windows) ? acc.windows : [];
+        const apct = aw[0] ? aw[0].remaining_pct : null;
+        const asub = (acc.email_masked ? acc.email_masked + ' · ' : '') + aw.map(function(w) {
+          return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%';
+        }).join(' · ');
+        const tag = acc.has_codex_home ? '<span class="badge">CODEX_HOME</span>' : '<span class="badge">' + (pairLang === 'en' ? 'Cached' : '历史快照') + '</span>';
+        if (apct != null) addPctRow('Codex · ' + (acc.label || 'Account'), tag, asub, apct);
+      });
+    }
+
+    // 2. Antigravity
+    const ag = data && data.antigravity;
+    if (ag && ag.ok) {
+      const gm = ag.gemini || {};
+      const cl = ag.claude_gpt || {};
+      if (gm.five_hour != null || gm.weekly != null) {
+        const gPct = gm.five_hour != null ? gm.five_hour : gm.weekly;
+        const gSub = [
+          gm.five_hour != null ? ('5h ' + Math.round(gm.five_hour) + '%' + (gm.five_hour_reset ? ' (' + gm.five_hour_reset + ')' : '')) : '',
+          gm.weekly != null ? ('周 ' + Math.round(gm.weekly) + '%' + (gm.weekly_reset ? ' (' + gm.weekly_reset + ')' : '')) : ''
+        ].filter(Boolean).join(' · ');
+        addPctRow('Antigravity · Gemini', '<span class="badge">AGY</span>', gSub, gPct);
+      }
+      if (cl.five_hour != null || cl.weekly != null) {
+        const cPct = cl.five_hour != null ? cl.five_hour : cl.weekly;
+        const cSub = [
+          cl.five_hour != null ? ('5h ' + Math.round(cl.five_hour) + '%' + (cl.five_hour_reset ? ' (' + cl.five_hour_reset + ')' : '')) : '',
+          cl.weekly != null ? ('周 ' + Math.round(cl.weekly) + '%' + (cl.weekly_reset ? ' (' + cl.weekly_reset + ')' : '')) : ''
+        ].filter(Boolean).join(' · ');
+        addPctRow('Antigravity · Claude / GPT', '<span class="badge">AGY</span>', cSub, cPct);
+      }
+    }
+
+    // 3. WorkBuddy & WorkBuddy AI
+    [['workbuddy', 'WorkBuddy'], ['workbuddy_ai', 'WorkBuddy AI']].forEach(function(pair) {
+      const wb = data && data[pair[0]];
+      if (wb && wb.ok && wb.credits != null) {
+        addMoneyRow(pair[1], '<span class="badge">Credits</span>', wb.plan || '', Number(wb.credits).toLocaleString() + ' Credits', Number(wb.credits) <= 0);
+      }
+    });
+
+    // 4. DeepSeek auto-detected official balance
+    const ds = data && data.deepseek;
+    if (ds && ds.ok && ds.credits != null) {
+      const sym = ds.currency_symbol || '¥';
+      const sub = (ds.plan || '') + (ds.topped_up_balance != null ? (' · 充值 ' + sym + Number(ds.topped_up_balance).toFixed(2)) : '');
+      addMoneyRow('DeepSeek', '<span class="badge">API</span>', sub, sym + Number(ds.credits).toFixed(2), Number(ds.credits) <= 0);
+    }
+
+    // 5. Custom SQLite API providers
+    const customs = Array.isArray(data && data.custom_balances) ? data.custom_balances : [];
+    customs.forEach(function(b) {
+      if (!b) return;
+      if (b.id) latestCustomBalanceMap[b.id] = b;
+      const sym = b.currency_symbol || '$';
+      const tplTag = '<span class="badge">' + escHtml(b.template || 'API') + '</span>';
+      if (b.ok && b.credits != null) {
+        addMoneyRow(b.name || b.template || 'API', tplTag, b.plan || b.source || '', sym + Number(b.credits).toFixed(2), Number(b.credits) <= 0);
+      } else {
+        addMoneyRow(b.name || b.template || 'API', tplTag, b.error || '查询失败', pairLang === 'en' ? 'Error' : '查询失败', true);
+      }
+    });
+
+    if (liveQuotaBadge) {
+      liveQuotaBadge.textContent = rows.length + (pairLang === 'en' ? ' recognized' : ' 个已识别');
+    }
+    const navBalBadge = document.getElementById('nav-badge-balances');
+    if (navBalBadge) {
+      navBalBadge.textContent = String(rows.length);
+      navBalBadge.style.display = rows.length > 0 ? 'inline-block' : 'none';
+    }
+    if (!rows.length) {
+      liveQuotaList.innerHTML = '<div class="list-body-pad"><span style="font-size:12px;color:var(--ink-3);">'
+        + (pairLang === 'en' ? 'No recognized accounts with live quota yet. Log in to Codex / Antigravity / WorkBuddy or add an API provider below.' : '暂未识别到有实时额度的账号，登录 Codex / Antigravity / WorkBuddy 或在下方添加 API 服务商后将自动展示。')
+        + '</span></div>';
+    } else {
+      liveQuotaList.innerHTML = rows.join('');
+    }
+  }
+
+  async function fetchLiveQuotas(force) {
+    if (!liveQuotaList) return;
+    if (liveQuotaRefreshBtn) liveQuotaRefreshBtn.disabled = true;
+    try {
+      const res = await apiFetch('/api/quotas' + (force ? '?force=1' : ''));
+      const data = await res.json();
+      if (res.ok && data) renderLiveQuotas(data);
+    } catch (_) {} finally {
+      if (liveQuotaRefreshBtn) liveQuotaRefreshBtn.disabled = false;
+    }
+  }
+
+  if (liveQuotaRefreshBtn) {
+    liveQuotaRefreshBtn.addEventListener('click', function() {
+      fetchLiveQuotas(true).then(function() {
+        fetchQuotaProviders();
+        showToast(pairLang === 'en' ? 'Quotas refreshed' : '已刷新本机账号与 API 额度', false);
+      });
+    });
+  }
+
+  if (qpFormToggleBtn && qpAddForm) {
+    qpFormToggleBtn.addEventListener('click', function() {
+      const open = qpAddForm.style.display === 'none';
+      qpAddForm.style.display = open ? 'flex' : 'none';
+      if (open && qpName) qpName.focus();
+    });
+  }
+
   async function fetchQuotaProviders() {
     if (!qpList) return;
     try {
-      const res = await fetch('/api/quota-providers');
+      const res = await apiFetch('/api/quota-providers');
       const data = await res.json();
       if (!res.ok || !data.ok) return;
       const items = data.providers || [];
       if (qpCountBadge) qpCountBadge.textContent = items.length + (pairLang === 'en' ? ' configured' : ' 个已配置');
-      const navBalBadge = document.getElementById('nav-badge-balances');
-      if (navBalBadge) {
-        navBalBadge.textContent = String(items.length);
-        navBalBadge.style.display = items.length > 0 ? 'inline-block' : 'none';
+      if (qpAddForm) {
+        qpAddForm.style.display = items.length > 0 ? 'none' : 'flex';
       }
       qpList.innerHTML = '';
       if (!items.length) {
@@ -1090,15 +1376,20 @@
         row.className = 'host-row';
         const left = document.createElement('div');
         left.style.minWidth = '0';
-        left.innerHTML = '<strong style="color:var(--ink)">' + (it.name || it.template).replace(/</g, '&lt;') + '</strong> <span class="tag">' + (it.template || '').replace(/</g, '&lt;') + '</span><div style="font-size:11px;color:var(--ink-3);margin-top:2px;font-family:var(--mono)">' + (it.api_key_masked || '无密钥').replace(/</g, '&lt;') + (it.base_url ? ' · ' + it.base_url.replace(/</g, '&lt;') : '') + '</div>';
+        left.style.flex = '1';
+        const bal = latestCustomBalanceMap[it.id];
+        const balHtml = (bal && bal.ok && bal.credits != null)
+          ? ' <span class="badge badge-ok" style="font-family:var(--mono)">' + escHtml((bal.currency_symbol || '$') + Number(bal.credits).toFixed(2)) + '</span>'
+          : '';
+        left.innerHTML = '<strong style="color:var(--ink)">' + escHtml(it.name || it.template) + '</strong> <span class="tag">' + escHtml(it.template || '') + '</span>' + balHtml + '<div style="font-size:11px;color:var(--ink-3);margin-top:2px;font-family:var(--mono)">' + escHtml(it.api_key_masked || '无密钥') + (it.base_url ? ' · ' + escHtml(it.base_url) : '') + '</div>';
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'danger';
-        del.textContent = '删除';
+        del.textContent = pairLang === 'en' ? 'Delete' : '删除';
         del.onclick = async function() {
           del.disabled = true;
           try {
-            const r = await fetch('/api/quota-providers/delete', {
+            const r = await apiFetch('/api/quota-providers/delete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ id: it.id })
@@ -1107,6 +1398,7 @@
             if (r.ok && d.ok) {
               showToast('已删除：' + (it.name || it.id));
               fetchQuotaProviders();
+              fetchLiveQuotas(true);
             } else showToast('删除失败', true);
           } catch (_) { showToast('删除失败', true); }
         };
@@ -1121,7 +1413,7 @@
     qpTestBtn.addEventListener('click', async function() {
       qpTestBtn.disabled = true;
       try {
-        const r = await fetch('/api/quota-providers/test', {
+        const r = await apiFetch('/api/quota-providers/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildQpPayload())
@@ -1145,7 +1437,7 @@
     qpSaveBtn.addEventListener('click', async function() {
       qpSaveBtn.disabled = true;
       try {
-        const r = await fetch('/api/quota-providers', {
+        const r = await apiFetch('/api/quota-providers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildQpPayload())
@@ -1161,6 +1453,7 @@
           } else {
             showToast('已保存到本地 SQLite');
           }
+          await fetchLiveQuotas(true);
           fetchQuotaProviders();
         } else {
           showToast('保存失败：' + ((d && d.error) || 'HTTP ' + r.status), true);
@@ -1175,7 +1468,7 @@
 
   fetchModelsStatus();
   fetchUploadCleanupStatus();
-  fetchQuotaProviders();
+  fetchLiveQuotas(false).then(function() { fetchQuotaProviders(); });
 
   let toastTimer = null;
   function showToast(msg, isError) {
@@ -1498,6 +1791,16 @@
   const cxProfLabel = document.getElementById('cx-prof-label');
   const cxProfHome = document.getElementById('cx-prof-home');
   const cxProfAddBtn = document.getElementById('cx-prof-add-btn');
+  const cxProfForm = document.getElementById('cx-prof-form');
+  const cxProfToggleBtn = document.getElementById('cx-prof-toggle-btn');
+
+  if (cxProfToggleBtn && cxProfForm) {
+    cxProfToggleBtn.addEventListener('click', function() {
+      const open = cxProfForm.style.display === 'none';
+      cxProfForm.style.display = open ? 'flex' : 'none';
+      if (open && cxProfLabel) cxProfLabel.focus();
+    });
+  }
 
   function renderCodexAccounts(accounts) {
     if (!cxAccList) return;
@@ -1533,13 +1836,14 @@
         const id = btn.getAttribute('data-del-cx-acc');
         if (!id) return;
         try {
-          const r = await fetch('/api/codex-accounts/delete', {
+          const r = await apiFetch('/api/codex-accounts/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: id }),
           });
           const d = await r.json();
           if (d && d.accounts) renderCodexAccounts(d.accounts);
+          fetchLiveQuotas(true);
           showToast('已移除该 Codex 账号记录', false);
         } catch (e) { showToast('移除失败：' + e, true); }
       });
@@ -1548,7 +1852,7 @@
 
   async function loadCodexAccounts() {
     try {
-      const r = await fetch('/api/codex-accounts');
+      const r = await apiFetch('/api/codex-accounts');
       const d = await r.json();
       if (d && d.ok) renderCodexAccounts(d.accounts || []);
     } catch (_) {}
@@ -1561,7 +1865,7 @@
       if (!home) { showToast('请填写 CODEX_HOME 目录路径', true); return; }
       cxProfAddBtn.disabled = true;
       try {
-        const r = await fetch('/api/codex-accounts', {
+        const r = await apiFetch('/api/codex-accounts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ label: label, codex_home: home }),
@@ -1570,7 +1874,9 @@
         if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
         if (cxProfLabel) cxProfLabel.value = '';
         if (cxProfHome) cxProfHome.value = '';
+        if (cxProfForm) cxProfForm.style.display = 'none';
         renderCodexAccounts(d.accounts || []);
+        fetchLiveQuotas(true);
         showToast('已添加 Codex 多账号目录并刷新额度', false);
       } catch (e) {
         showToast('添加失败：' + e.message, true);
