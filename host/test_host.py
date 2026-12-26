@@ -393,7 +393,7 @@ class AsrTests(unittest.TestCase):
   with self.assertRaises(RuntimeError):sv.transcribe(bytes(16000*2*2))
   self.assertIsInstance(create_asr(root,'whisper'),WhisperASR)
 
-class ChatInjectorTests(unittest.TestCase):
+class ChatInjectorRoutingTests(unittest.TestCase):
  def test_project_new_session_not_found_aborts_without_clipboard_fallback(self):
   from chat_injector import MacChatInjector,ChatInjectionError
   inj=MacChatInjector()

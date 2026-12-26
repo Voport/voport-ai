@@ -105,6 +105,11 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
 
         cls.state = ms.MobileCompanionState(auth_token="", no_asr=True)
         cls.state.injector = None
+        # Deterministic agent catalog so host-installed CLIs (e.g. /usr/local/bin/claude) never skew the sidebar
+        for _ag in cls.state.agents_catalog:
+            _ag["installed"] = _ag.get("id") in ("codex", "antigravity")
+            _ag["default_enabled"] = _ag.get("id") in ("codex", "antigravity")
+        cls.state.agents_by_id = {a["id"]: a for a in cls.state.agents_catalog}
 
         cls.recorded_injects: list[dict] = []
         cls.recorded_stops: list[dict] = []

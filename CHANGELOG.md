@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-26
+
+### Added
+- **Single Universal QR Pairing & Photo-QR / Paste-Link Onboarding**: Unified the desktop `/pair` console into a single universal QR code (`http://<ip>:<port>/m/#token=...&name=...&os=...&hosts=...`) compatible with both mobile cameras (for instant Web/PWA access) and the VoPort mobile app; added offline `jsQR` photo/gallery QR decoding for iOS & Web browsers and one-tap **Paste Link / Manual** pairing.
+- **Battle Record Analytics**: Added a full-screen cross-device compute value & balance runway view (`/api/battle-record?days=180`) with a Top-6 radar chart, 180-day activity heatmap, 30-day trend bar chart, real Agent icons on the cross-device account leaderboard, and offline cache fallback.
+- **Full-Screen Chat Live Perception & Swipeable Multi-Image Lightbox**: Added live thinking status, silent auto-refresh, a floating "New reply ↓" pill when scrolled up, an in-app background completion banner for other sessions, a back-button unread count badge, and per-message swipeable image lightbox gallery navigation with slide counters and keyboard/arrow controls.
+- **Unified macOS Desktop Console & Quota Hub**: Upgraded the macOS desktop console to a true unified frameless titlebar with native traffic lights, inline top-right language picker popover (60+ synced ZH/EN keys) & light/dark toggle, zero-scrollbar Connect home with hover-QR APK download bar, and a streamlined **Quota Hub** displaying all locally recognized accounts alongside compliant pay-as-you-go **+ Add API** balance providers.
+- **Full-Screen Settings, Full-Screen Activity & Drag-to-Reorder Computers**: Hid the redundant global top bar on both the Settings and Activity tabs (preserving safe-area insets), added 6-dot handle drag-to-reorder for multi-computer lists, replaced native `<select>` filters on Activity with clickable status pills + a custom device Bottom Sheet, and consolidated expanded Activity card actions into a single mode-aware **Enter Chat** button.
+- **Always-On Access Token Security & 401 Re-Pair Guidance**: Enabled persistent auto-generated 256-bit access tokens by default on startup, permanently disabled `/api/pair-disable` (`403`), removed unauthenticated LAN blind-scan pairing from mobile Settings, and added localized 6-language `401` re-pair prompts whenever a host token is rotated or newly enabled.
+
+### Fixed
+- **Multi-Agent Targeted Stop & Send-Target Locking**: Locked Full-Screen Chat text and voice sends strictly to the open session (`readerSessionMeta`), forwarded `session_title` across all adapters for targeted Stop generation, and synced history/voice backfills cleanly into the full-screen draft input.
+- **Offline Device Switch Isolation & Quota Card Demotion**: Immediately switched skin and cleared previous host quotas/sessions when switching to an offline or `401` computer (preventing stale UI bleed-through), demoted no-quota engines cleanly to compact shortcuts across all 4 Home skins, and fixed Android hardware Back button z-order across all drawers and modals.
+- **Real-Browser Visual E2E & Hardware E2E Gates**: Added 16 Chromium visual geometry/interaction E2E tests (`host/test_visual_e2e.py`) wired into CI and a 7-step Pixel hardware E2E suite (`android/test_android_device_e2e.py`).
+
 ## [1.4.5] - 2026-12-26
 
 ### Added

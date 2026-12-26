@@ -72,6 +72,7 @@ hidden_imports = [
     "adapters.workbuddy",
     "adapters.claude",
     "ghost_prompt",
+    "battle_record",
     "i18n",
     "reply_reader",
     "updater",

@@ -104,10 +104,13 @@ jobs:
             test_cli_discovery \
             test_quota_store \
             test_deepseek_quota \
+            test_battle_record \
             test_host.AudioStateTests \
             test_host.AntigravityTests \
             test_host.AntigravityJsonTests \
             test_host.WirelessTests \
+            test_host.ChatInjectorTests \
+            test_host.ChatInjectorRoutingTests \
             test_host.AsrTests.test_clean_transcript_strips_sensevoice_tags \
             test_host.AsrTests.test_hotwords_postprocess_and_live_reload \
             test_host.AsrTests.test_join_segments_and_fixed_chunk_split
