@@ -6235,13 +6235,9 @@
             ${tokLine ? `<div class="sess-detail-line"><span class="sess-dk">TOKEN</span><span class="sess-dv mono">${escapeHtml(tokLine)}</span></div>` : ""}
             ${!compact ? `
               <div class="sess-detail-actions">
-                <button class="btn-mini" type="button" data-read-full-sess="${escapeHtml(sess.id)}" data-read-full-title="${escapeHtml(sess.title || "")}" data-read-full-agent="${escapeHtml(sess.agent)}" data-read-full-dev="${devIdAttr}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                  <span>${escapeHtml(t("act.full_reply"))}</span>
-                </button>
-                <button class="btn-mini btn-mini-tonal" type="button" data-jump-agent="${escapeHtml(sess.agent)}" data-jump-session="${escapeHtml(sess.id)}" data-jump-title="${escapeHtml(sess.title || "")}" data-jump-dev="${devIdAttr}">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"></path><path d="m22 2-7 20-4-9-9-4 20-7z"></path></svg>
-                  <span>${escapeHtml(t("act.go_input"))}</span>
+                <button class="btn-mini" type="button" data-jump-agent="${escapeHtml(sess.agent)}" data-jump-session="${escapeHtml(sess.id)}" data-jump-title="${escapeHtml(sess.title || "")}" data-jump-dev="${devIdAttr}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                  <span>${escapeHtml(t("act.enter_chat"))}</span>
                 </button>
               </div>
             ` : ""}
@@ -6433,29 +6429,32 @@
       $("activitySyncTime").textContent = bundle.hasData ? (bundle.updated_at_label || "") : "";
     }
 
-    // Compact Device dropdown filter (shown only when 2+ devices are configured)
-    const devSelect = $("activityDeviceSelect");
+    // Update clickable status filter pills (all / running / waiting / done)
+    const statusFilter = state.activityStatusFilter || "all";
+    document.querySelectorAll("[data-act-status]").forEach((btn) => {
+      const on = btn.dataset.actStatus === statusFilter;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    // Lightweight funnel device filter button + custom Bottom Sheet (only when 2+ devices exist)
+    const devBtn = $("activityDevFilterBtn");
+    const devLbl = $("activityDevFilterLabel");
     const visibleDevs = getVisibleDevices();
     const showHostBadges = visibleDevs.length > 1;
-    if (devSelect) {
+    if (devBtn) {
       if (visibleDevs.length > 1) {
-        devSelect.hidden = false;
+        devBtn.hidden = false;
         if (state.activityDeviceFilter !== "all" && !visibleDevs.some((d) => d.id === state.activityDeviceFilter)) {
           state.activityDeviceFilter = "all";
         }
-        const byDev = sum.by_device || {};
-        devSelect.innerHTML = [
-          `<option value="all">${escapeHtml(t("activity.all_devices_chip", { n: sum.total || 0 }))}</option>`,
-          ...visibleDevs.map((dev) => {
-            const st = byDev[dev.id] || { total: 0, running: 0, waiting: 0 };
-            const name = getDeviceDisplayName(dev);
-            const suffix = st.waiting > 0 ? ` · ${t("activity.chip_wait", { n: st.waiting })}` : (st.running > 0 ? ` · ${t("activity.chip_run", { n: st.running })}` : ` (${st.total})`);
-            return `<option value="${escapeHtml(dev.id)}">${escapeHtml(name + suffix)}</option>`;
-          }),
-        ].join("");
-        devSelect.value = state.activityDeviceFilter;
+        const activeDevObj = state.activityDeviceFilter !== "all"
+          ? visibleDevs.find((d) => d.id === state.activityDeviceFilter)
+          : null;
+        devBtn.classList.toggle("is-filtered", !!activeDevObj);
+        if (devLbl) devLbl.textContent = activeDevObj ? getDeviceDisplayName(activeDevObj) : "";
       } else {
-        devSelect.hidden = true;
+        devBtn.hidden = true;
         state.activityDeviceFilter = "all";
       }
     }
@@ -6464,55 +6463,18 @@
       ? bundle.sessions
       : bundle.sessions.filter((s) => s._deviceId === state.activityDeviceFilter);
 
-    // Compact Agent dropdown filter
-    const agentSelect = $("activityAgentSelect");
-    if (agentSelect) {
-      const byAgent = {};
-      devScopedSessions.forEach((s) => {
-        const aid = s.agent || "unknown";
-        if (!byAgent[aid]) byAgent[aid] = { total: 0, running: 0, waiting: 0 };
-        byAgent[aid].total += 1;
-        if (s.lifecycle === "waiting_approval" || s.lifecycle === "waiting_answer") byAgent[aid].waiting += 1;
-        else if (s.lifecycle === "running") byAgent[aid].running += 1;
-      });
-      const withSessions = Object.keys(byAgent)
-        .filter((aid) => (byAgent[aid] && byAgent[aid].total > 0))
-        .sort((a, b) => {
-          const sa = byAgent[a] || {};
-          const sb = byAgent[b] || {};
-          const activeDiff = ((sb.waiting || 0) + (sb.running || 0)) - ((sa.waiting || 0) + (sa.running || 0));
-          if (activeDiff !== 0) return activeDiff;
-          return (sb.total || 0) - (sa.total || 0);
-        });
-      const chipIds = [];
-      withSessions.forEach((aid) => { if (!chipIds.includes(aid)) chipIds.push(aid); });
-      state.enabledAgents.forEach((aid) => { if (!chipIds.includes(aid)) chipIds.push(aid); });
-      if (state.activityFilter !== "all" && !chipIds.includes(state.activityFilter)) {
-        state.activityFilter = "all";
-      }
-      agentSelect.innerHTML = [
-        `<option value="all">${escapeHtml(t("activity.all_agents_chip", { n: devScopedSessions.length }))}</option>`,
-        ...chipIds.map((aid) => {
-          const b = byAgent[aid] || { total: 0, running: 0, waiting: 0 };
-          const meta = getAgentMeta(aid);
-          const name = meta ? meta.name : aid;
-          let label = `${name} (${b.total || 0})`;
-          if (b.waiting > 0) label = `${name} · ${t("activity.chip_wait", { n: b.waiting })}`;
-          else if (b.running > 0) label = `${name} · ${t("activity.chip_run", { n: b.running })}`;
-          return `<option value="${escapeHtml(aid)}">${escapeHtml(label)}</option>`;
-        }),
-      ].join("");
-      agentSelect.value = state.activityFilter;
-    }
+    const filtered = devScopedSessions.filter((s) => {
+      if (statusFilter === "running") return s.lifecycle === "running";
+      if (statusFilter === "waiting") return s.lifecycle === "waiting_approval" || s.lifecycle === "waiting_answer";
+      if (statusFilter === "done") return s.lifecycle !== "running" && s.lifecycle !== "waiting_approval" && s.lifecycle !== "waiting_answer";
+      return true;
+    });
 
     if (!listEl) return;
     if (!bundle.hasData) {
       listEl.innerHTML = `<p class="session-empty">${escapeHtml(t("activity.empty_offline"))}</p>`;
       return;
     }
-    const filtered = state.activityFilter === "all"
-      ? devScopedSessions
-      : devScopedSessions.filter((s) => s.agent === state.activityFilter);
 
     if (!filtered.length) {
       listEl.innerHTML = `<p class="session-empty">${escapeHtml(t("activity.empty_48h"))}</p>`;
@@ -6521,6 +6483,37 @@
     listEl.innerHTML = filtered.map((s) => sessionCardHtml(s, false, showHostBadges)).join("");
     bindSessionCardInteractions(listEl);
     syncPixelCoreCanvases();
+  }
+
+  function openActivityDevSheet() {
+    const sheet = $("activityDevSheet");
+    const list = $("activityDevSheetList");
+    if (!sheet || !list) return;
+    const bundle = getAllDevicesSessionsBundle();
+    const sum = bundle.summary || {};
+    const byDev = sum.by_device || {};
+    const visibleDevs = getVisibleDevices();
+    list.innerHTML = [
+      `<button type="button" class="act-dev-sheet-row ${state.activityDeviceFilter === "all" ? "active" : ""}" data-sheet-dev="all"><span>${escapeHtml(t("activity.all_devices_chip", { n: sum.total || 0 }))}</span><span class="act-dev-sheet-meta">${state.activityDeviceFilter === "all" ? "✓" : ""}</span></button>`,
+      ...visibleDevs.map((dev) => {
+        const st = byDev[dev.id] || { total: 0, running: 0, waiting: 0 };
+        const name = getDeviceDisplayName(dev);
+        const meta = st.waiting > 0
+          ? t("activity.chip_wait", { n: st.waiting })
+          : (st.running > 0 ? t("activity.chip_run", { n: st.running }) : `${st.total}`);
+        const on = state.activityDeviceFilter === dev.id;
+        return `<button type="button" class="act-dev-sheet-row ${on ? "active" : ""}" data-sheet-dev="${escapeHtml(dev.id)}"><span>${escapeHtml(name)}</span><span class="act-dev-sheet-meta">${escapeHtml(meta)}${on ? " · ✓" : ""}</span></button>`;
+      }),
+    ].join("");
+    list.querySelectorAll("[data-sheet-dev]").forEach((row) => {
+      row.addEventListener("click", () => {
+        haptic("click");
+        state.activityDeviceFilter = row.dataset.sheetDev || "all";
+        sheet.hidden = true;
+        renderActivityView();
+      });
+    });
+    sheet.hidden = false;
   }
 
   function shortModelLabel(model) {
@@ -11362,18 +11355,28 @@
     if ($("deskOverlay")) {
       $("deskOverlay").addEventListener("click", () => { if (state.deskMode) wakeDeskHud(); });
     }
-    if ($("activityDeviceSelect")) {
-      $("activityDeviceSelect").addEventListener("change", (e) => {
+    document.querySelectorAll("[data-act-status]").forEach((btn) => {
+      btn.addEventListener("click", () => {
         haptic("click");
-        state.activityDeviceFilter = e.target.value || "all";
+        const target = btn.dataset.actStatus || "all";
+        state.activityStatusFilter = (state.activityStatusFilter === target) ? "all" : target;
         renderActivityView();
       });
-    }
-    if ($("activityAgentSelect")) {
-      $("activityAgentSelect").addEventListener("change", (e) => {
+    });
+    if ($("activityDevFilterBtn")) {
+      $("activityDevFilterBtn").addEventListener("click", () => {
         haptic("click");
-        state.activityFilter = e.target.value || "all";
-        renderActivityView();
+        openActivityDevSheet();
+      });
+    }
+    if ($("activityDevSheetClose")) {
+      $("activityDevSheetClose").addEventListener("click", () => {
+        if ($("activityDevSheet")) $("activityDevSheet").hidden = true;
+      });
+    }
+    if ($("activityDevSheet")) {
+      $("activityDevSheet").addEventListener("click", (e) => {
+        if (e.target === $("activityDevSheet")) $("activityDevSheet").hidden = true;
       });
     }
     document.querySelectorAll("[data-act-filter]").forEach((btn) => {

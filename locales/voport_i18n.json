@@ -266,6 +266,22 @@
       "ko": "최근 완료",
       "es": "Completados"
     },
+    "act.enter_chat": {
+      "en": "Enter Chat",
+      "zh-CN": "进入对话",
+      "zh-TW": "進入對話",
+      "ja": "チャットを開く",
+      "ko": "대화 열기",
+      "es": "Ir al chat"
+    },
+    "act.filter_device_title": {
+      "en": "Filter by Computer",
+      "zh-CN": "按电脑筛选动态",
+      "zh-TW": "依電腦篩選動態",
+      "ja": "PC で絞り込み",
+      "ko": "PC별 필터",
+      "es": "Filtrar por equipo"
+    },
     "act.immersive": {
       "en": "Desk Mode",
       "zh-CN": "沉浸全屏",

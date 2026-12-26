@@ -6558,28 +6558,44 @@ body.desk-mode-active .app-shell {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
   padding: 2px 0 4px;
 }
 .act-inline-kpis {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .act-kpi-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: transparent;
+  font-family: inherit;
   font-size: 0.74rem;
+  font-weight: 500;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 .act-kpi-pill b {
   font-size: 0.8rem;
   font-weight: 800;
   color: var(--ink);
 }
+.act-kpi-pill.active {
+  background: color-mix(in srgb, var(--accent-codex) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent-codex) 55%, transparent);
+  color: var(--ink);
+}
+.act-kpi-pill.active b { color: var(--accent-codex); }
 .act-kpi-pill[data-tone="run"] .act-kpi-dot { background: var(--ok); }
 .act-kpi-pill[data-tone="wait"] .act-kpi-dot { background: var(--warn); }
 .act-kpi-dot {
@@ -6589,41 +6605,119 @@ body.desk-mode-active .app-shell {
   display: inline-block;
   flex-shrink: 0;
 }
-.act-filter-selects {
-  display: flex;
+.act-dev-filter-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  max-width: 100%;
-}
-.act-filter-select {
-  appearance: none;
-  -webkit-appearance: none;
-  max-width: 138px;
+  justify-content: center;
+  gap: 5px;
   height: 28px;
-  padding: 0 22px 0 10px;
+  min-width: 28px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--line-strong);
-  background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a8394' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 7px center;
-  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  max-width: 120px;
+  -webkit-tap-highlight-color: transparent;
+}
+.act-dev-filter-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+.act-dev-filter-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.act-dev-filter-label:empty { display: none; }
+.act-dev-filter-btn.is-filtered {
+  border-color: var(--accent-codex);
+  background: color-mix(in srgb, var(--accent-codex) 13%, transparent);
+  color: var(--accent-codex);
+}
+.act-dev-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(16px + var(--inset-bottom));
+}
+.act-dev-sheet-backdrop[hidden] { display: none; }
+.act-dev-sheet {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  padding: 14px 14px 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+}
+.act-dev-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.act-dev-sheet-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.act-dev-sheet-close {
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  padding: 4px 8px;
   cursor: pointer;
 }
-:root[data-skin="agentpager"] .act-filter-select {
-  border-radius: 0;
-  font-family: var(--font-pixel);
-  font-size: 0.64rem;
+.act-dev-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  max-height: 50vh;
+  overflow-y: auto;
 }
-:root[data-skin="impeccable"] .act-filter-select {
-  background-color: transparent;
+.act-dev-sheet-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.act-dev-sheet-row.active {
+  border-color: var(--accent-codex);
+  background: color-mix(in srgb, var(--accent-codex) 12%, transparent);
+}
+.act-dev-sheet-meta {
+  font-size: 0.74rem;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+:root[data-skin="agentpager"] .act-kpi-pill,
+:root[data-skin="agentpager"] .act-dev-filter-btn,
+:root[data-skin="agentpager"] .act-dev-sheet,
+:root[data-skin="agentpager"] .act-dev-sheet-row {
+  border-radius: 0;
 }
 .settings-page-title {
   margin: 0;

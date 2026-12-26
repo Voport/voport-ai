@@ -511,9 +511,11 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.top-bar[\s\S]{0,60}display:\s*none;/, "Settings tab must hide topbar");
   assert.match(stylesCss, /:root\[data-tab="activity"\]\s+\.top-bar\s*\{\s*display:\s*none;/, "Activity tab must also hide topbar");
   assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.main-content[\s\S]{0,80}--inset-top/, "Settings & Activity tabs must preserve top safe-area inset");
-  assert.match(indexHtml, /id="activityDeviceSelect"/, "Activity tab must use compact device filter dropdown");
-  assert.match(indexHtml, /id="activityAgentSelect"/, "Activity tab must use compact agent filter dropdown");
-  assert.match(appJs, /state\.inputMode === "immersive" && jSid[\s\S]{0,120}openReplyReader\(/, "Activity jump-to-input in immersive mode must open full-screen chat directly");
+  assert.match(indexHtml, /id="activityDevFilterBtn"/, "Activity tab must use lightweight funnel device filter button");
+  assert.match(indexHtml, /id="activityDevSheet"/, "Activity tab must use custom device Bottom Sheet instead of native select");
+  assert.doesNotMatch(indexHtml, /id="activityDeviceSelect"/, "Native select dropdown must be removed from Activity tab");
+  assert.match(appJs, /act\.enter_chat/, "Activity expanded card must consolidate actions into single Enter Chat button");
+  assert.match(appJs, /state\.inputMode === "immersive" && jSid[\s\S]{0,120}openReplyReader\(/, "Activity Enter Chat in immersive mode must open full-screen chat directly");
   assert.match(indexHtml, /class="settings-page-title"/, "Settings Level 1 must render clean page title");
   assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
   assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");
