@@ -6563,6 +6563,39 @@
   }
 
   let _sharedAudioCtx = null;
+  let _sharedHtmlAudio = null;
+  let _htmlAudioUnlocked = false;
+  const _wavDataUriCache = new Map();
+  // 20ms silent 16-bit mono 8kHz WAV for iOS Safari / Standalone PWA audio-session unlock
+  const SILENT_WAV_DATA_URI = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+  function ensurePlaybackAudioSession() {
+    try {
+      if (typeof navigator !== "undefined" && navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch (_) {}
+  }
+
+  function getSharedHtmlAudio() {
+    if (typeof Audio === "undefined") return null;
+    if (!_sharedHtmlAudio) {
+      try {
+        const el = new Audio();
+        el.preload = "auto";
+        el.playsInline = true;
+        if (typeof el.setAttribute === "function") {
+          el.setAttribute("playsinline", "");
+          el.setAttribute("webkit-playsinline", "");
+        }
+        _sharedHtmlAudio = el;
+      } catch (_) {
+        return null;
+      }
+    }
+    return _sharedHtmlAudio;
+  }
+
   function getSharedAudioCtx() {
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -6577,23 +6610,195 @@
   }
 
   function unlockWebAudioOnce() {
+    ensurePlaybackAudioSession();
+    const audio = getSharedHtmlAudio();
+    if (audio && !_htmlAudioUnlocked && (audio.paused || audio.ended)) {
+      try {
+        audio.muted = false;
+        audio.volume = 1.0;
+        if (!audio.src) audio.src = SILENT_WAV_DATA_URI;
+        const p = audio.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => { _htmlAudioUnlocked = true; }).catch(() => {});
+        } else {
+          _htmlAudioUnlocked = true;
+        }
+      } catch (_) {}
+    }
     const ctx = getSharedAudioCtx();
-    if (!ctx) return;
-    try {
-      if (ctx.state === "suspended") {
-        ctx.resume().catch(() => {});
-      }
-      const buf = ctx.createBuffer(1, 1, 22050);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      src.start(0);
-    } catch (_) {}
+    if (ctx) {
+      try {
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (_) {}
+    }
   }
 
   ["touchstart", "pointerdown", "click"].forEach((ev) => {
     window.addEventListener(ev, unlockWebAudioOnce, { once: true, passive: true, capture: true });
   });
+
+  function getSoundCueEvents(pack, cue) {
+    const p = String(pack || "arcade").toLowerCase();
+    const c = String(cue || "task_complete").toLowerCase();
+    const events = [];
+    const tone = (wave, f0, f1, st, dur, amp, atk, rel) => {
+      events.push({ wave, f0, f1, st, dur, amp, atk, rel });
+    };
+    const bell = (f, st, dur, amp) => {
+      tone("sine", f, f, st, dur, amp, 0.004, dur * 0.88);
+      tone("sine", f * 2.0, f * 2.0, st, dur * 0.55, amp * 0.25, 0.003, dur * 0.5);
+    };
+    if (p === "zen") {
+      if (c === "task_acknowledge") {
+        bell(587.33, 0.0, 0.24, 0.34);
+        bell(880.00, 0.08, 0.30, 0.36);
+      } else if (c === "input_required") {
+        bell(659.25, 0.0, 0.34, 0.34);
+        bell(987.77, 0.16, 0.38, 0.34);
+        bell(659.25, 0.36, 0.36, 0.28);
+        bell(1318.51, 0.44, 0.30, 0.24);
+      } else if (c === "task_interrupted") {
+        bell(392.00, 0.0, 0.26, 0.36);
+        bell(311.13, 0.15, 0.36, 0.36);
+      } else {
+        bell(523.25, 0.0, 0.65, 0.28);
+        bell(659.25, 0.09, 0.68, 0.28);
+        bell(783.99, 0.18, 0.72, 0.30);
+        bell(1174.66, 0.28, 0.80, 0.26);
+      }
+    } else if (p === "cockpit") {
+      if (c === "task_acknowledge") {
+        tone("triangle", 720, 1080, 0.0, 0.08, 0.34, 0.004, 0.025);
+        tone("triangle", 1440, 1440, 0.09, 0.09, 0.30, 0.004, 0.035);
+      } else if (c === "input_required") {
+        tone("triangle", 660, 880, 0.0, 0.11, 0.34, 0.004, 0.03);
+        tone("triangle", 1174.66, 1174.66, 0.12, 0.11, 0.32, 0.004, 0.04);
+        tone("triangle", 660, 880, 0.30, 0.11, 0.34, 0.004, 0.03);
+        tone("triangle", 1318.51, 1318.51, 0.42, 0.14, 0.32, 0.004, 0.05);
+      } else if (c === "task_interrupted") {
+        tone("triangle", 460, 165, 0.0, 0.26, 0.38, 0.005, 0.08);
+        tone("triangle", 155.56, 155.56, 0.24, 0.18, 0.32, 0.005, 0.07);
+      } else {
+        tone("triangle", 523.25, 523.25, 0.0, 0.11, 0.32, 0.005, 0.03);
+        tone("triangle", 783.99, 783.99, 0.08, 0.12, 0.32, 0.005, 0.03);
+        tone("triangle", 1046.50, 1567.98, 0.16, 0.16, 0.30, 0.005, 0.04);
+        bell(1046.50, 0.20, 0.62, 0.26);
+      }
+    } else {
+      // arcade (8-bit)
+      if (c === "task_acknowledge") {
+        tone("square", 987.76, 987.76, 0.0, 0.055, 0.24, 0.004, 0.008);
+        tone("square", 1318.51, 1318.51, 0.06, 0.12, 0.26, 0.008, 0.018);
+      } else if (c === "input_required") {
+        tone("square", 523.25, 523.25, 0.0, 0.10, 0.24, 0.005, 0.02);
+        tone("square", 698.46, 698.46, 0.10, 0.10, 0.26, 0.005, 0.02);
+        tone("square", 698.46, 698.46, 0.28, 0.10, 0.24, 0.005, 0.02);
+        tone("square", 880.00, 880.00, 0.38, 0.16, 0.25, 0.005, 0.03);
+        tone("triangle", 174.61, 174.61, 0.0, 0.50, 0.09, 0.005, 0.10);
+      } else if (c === "task_interrupted") {
+        [261.63, 220.0, 174.61].forEach((f, idx) => {
+          const st = idx * 0.13;
+          tone("square", f, f, st, 0.12, 0.24, 0.005, 0.015);
+          tone("square", f * 1.015, f * 1.015, st, 0.12, 0.14, 0.005, 0.015);
+        });
+        tone("triangle", 87.305, 87.305, 0.0, 0.40, 0.10, 0.005, 0.10);
+      } else {
+        tone("square", 659.25, 659.25, 0.0, 0.07, 0.24, 0.005, 0.02);
+        tone("square", 783.99, 783.99, 0.08, 0.07, 0.24, 0.005, 0.02);
+        tone("square", 1046.50, 1046.50, 0.16, 0.55, 0.26, 0.005, 0.25);
+        tone("triangle", 523.25, 523.25, 0.16, 0.55, 0.14, 0.005, 0.20);
+        tone("triangle", 1046.50, 1046.50, 0.50, 0.50, 0.08, 0.005, 0.20);
+      }
+    }
+    return events;
+  }
+
+  function renderSoundCueWavDataUri(pack, cue) {
+    const p = String(pack || "arcade").toLowerCase();
+    const c = String(cue || "task_complete").toLowerCase();
+    const cacheKey = `${p}:${c}`;
+    if (_wavDataUriCache.has(cacheKey)) return _wavDataUriCache.get(cacheKey);
+    const sr = 22050;
+    const events = getSoundCueEvents(p, c);
+    let maxEnd = 0.25;
+    for (const ev of events) {
+      if (ev.st + ev.dur > maxEnd) maxEnd = ev.st + ev.dur;
+    }
+    const totalSamples = Math.max(1, Math.ceil((maxEnd + 0.04) * sr));
+    const mix = new Float32Array(totalSamples);
+    const twoPi = Math.PI * 2;
+    for (const ev of events) {
+      const startIdx = Math.max(0, Math.floor(ev.st * sr));
+      const len = Math.max(1, Math.floor(ev.dur * sr));
+      const atkN = Math.max(1, Math.floor(Math.min(ev.atk || 0.005, ev.dur * 0.4) * sr));
+      const relN = Math.max(1, Math.floor(Math.min(ev.rel || ev.dur * 0.45, ev.dur * 0.85) * sr));
+      const relStart = Math.max(atkN, len - relN);
+      const f0 = Math.max(20, ev.f0);
+      const f1 = Math.max(20, ev.f1 || ev.f0);
+      const ratio = f1 / f0;
+      let phase = 0;
+      for (let i = 0; i < len; i++) {
+        const idx = startIdx + i;
+        if (idx >= totalSamples) break;
+        const frac = i / len;
+        const freq = Math.abs(f1 - f0) > 0.5 ? f0 * Math.pow(ratio, frac) : f0;
+        phase += (twoPi * freq) / sr;
+        let s;
+        if (ev.wave === "square") {
+          s = Math.sin(phase) >= 0 ? 1.0 : -1.0;
+        } else if (ev.wave === "triangle") {
+          s = (2.0 / Math.PI) * Math.asin(Math.sin(phase));
+        } else {
+          s = Math.sin(phase);
+        }
+        let env = 1.0;
+        if (i < atkN) {
+          env = i / atkN;
+        } else if (i > relStart) {
+          const r = (i - relStart) / Math.max(1, len - relStart);
+          env = Math.pow(Math.max(0, 1.0 - r), 2.2);
+        }
+        mix[idx] += s * ev.amp * env;
+      }
+    }
+    const wavBytes = new Uint8Array(44 + totalSamples * 2);
+    const view = new DataView(wavBytes.buffer);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) wavBytes[off + i] = str.charCodeAt(i);
+    };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + totalSamples * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, sr, true);
+    view.setUint32(28, sr * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, totalSamples * 2, true);
+    for (let i = 0; i < totalSamples; i++) {
+      const clamped = Math.max(-0.98, Math.min(0.98, Math.tanh(mix[i] * 1.15)));
+      view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+    }
+    let bin = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < wavBytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, wavBytes.subarray(i, i + chunk));
+    }
+    const uri = "data:audio/wav;base64," + btoa(bin);
+    _wavDataUriCache.set(cacheKey, uri);
+    return uri;
+  }
 
   function scheduleWebTone(ctx, base, wave, freqStart, freqEnd, startSec, durSec, amp, atkSec, relSec) {
     const osc = ctx.createOscillator();
@@ -6621,82 +6826,47 @@
   function playWebAudioSynth(pack, cue) {
     const ctx = getSharedAudioCtx();
     if (!ctx) return;
+    ensurePlaybackAudioSession();
     const render = () => {
-      const base = ctx.currentTime + 0.02;
-      const p = String(pack || "arcade").toLowerCase();
-      const c = String(cue || "task_complete").toLowerCase();
-      const tone = (w, f0, f1, st, dur, amp, atk, rel) => scheduleWebTone(ctx, base, w, f0, f1, st, dur, amp, atk, rel);
-      const bell = (f, st, dur, amp) => {
-        tone("sine", f, f, st, dur, amp, 0.004, dur * 0.88);
-        tone("sine", f * 2.0, f * 2.0, st, dur * 0.55, amp * 0.25, 0.003, dur * 0.5);
-      };
-      if (p === "zen") {
-        if (c === "task_acknowledge") {
-          bell(587.33, 0.0, 0.24, 0.26);
-          bell(880.00, 0.08, 0.30, 0.28);
-        } else if (c === "input_required") {
-          bell(659.25, 0.0, 0.34, 0.26);
-          bell(987.77, 0.16, 0.38, 0.26);
-          bell(659.25, 0.36, 0.36, 0.22);
-          bell(1318.51, 0.44, 0.30, 0.18);
-        } else if (c === "task_interrupted") {
-          bell(392.00, 0.0, 0.26, 0.28);
-          bell(311.13, 0.15, 0.36, 0.28);
-        } else {
-          bell(523.25, 0.0, 0.65, 0.22);
-          bell(659.25, 0.09, 0.68, 0.22);
-          bell(783.99, 0.18, 0.72, 0.24);
-          bell(1174.66, 0.28, 0.80, 0.20);
-        }
-      } else if (p === "cockpit") {
-        if (c === "task_acknowledge") {
-          tone("triangle", 720, 1080, 0.0, 0.08, 0.26, 0.004, 0.025);
-          tone("triangle", 1440, 1440, 0.09, 0.09, 0.22, 0.004, 0.035);
-        } else if (c === "input_required") {
-          tone("triangle", 660, 880, 0.0, 0.11, 0.26, 0.004, 0.03);
-          tone("triangle", 1174.66, 1174.66, 0.12, 0.11, 0.24, 0.004, 0.04);
-          tone("triangle", 660, 880, 0.30, 0.11, 0.26, 0.004, 0.03);
-          tone("triangle", 1318.51, 1318.51, 0.42, 0.14, 0.24, 0.004, 0.05);
-        } else if (c === "task_interrupted") {
-          tone("triangle", 460, 165, 0.0, 0.26, 0.30, 0.005, 0.08);
-          tone("triangle", 155.56, 155.56, 0.24, 0.18, 0.24, 0.005, 0.07);
-        } else {
-          tone("triangle", 523.25, 523.25, 0.0, 0.11, 0.24, 0.005, 0.03);
-          tone("triangle", 783.99, 783.99, 0.08, 0.12, 0.24, 0.005, 0.03);
-          tone("triangle", 1046.50, 1567.98, 0.16, 0.16, 0.22, 0.005, 0.04);
-          bell(1046.50, 0.20, 0.62, 0.20);
-        }
-      } else {
-        // arcade (8-bit)
-        if (c === "task_acknowledge") {
-          tone("square", 987.76, 987.76, 0.0, 0.055, 0.18, 0.004, 0.008);
-          tone("square", 1318.51, 1318.51, 0.06, 0.12, 0.20, 0.008, 0.018);
-        } else if (c === "input_required") {
-          tone("square", 523.25, 523.25, 0.0, 0.10, 0.18, 0.005, 0.02);
-          tone("square", 698.46, 698.46, 0.10, 0.10, 0.20, 0.005, 0.02);
-          tone("square", 698.46, 698.46, 0.28, 0.10, 0.18, 0.005, 0.02);
-          tone("square", 880.00, 880.00, 0.38, 0.16, 0.19, 0.005, 0.03);
-          tone("triangle", 174.61, 174.61, 0.0, 0.50, 0.06, 0.005, 0.10);
-        } else if (c === "task_interrupted") {
-          [261.63, 220.0, 174.61].forEach((f, idx) => {
-            const st = idx * 0.13;
-            tone("square", f, f, st, 0.12, 0.18, 0.005, 0.015);
-            tone("square", f * 1.015, f * 1.015, st, 0.12, 0.10, 0.005, 0.015);
-          });
-          tone("triangle", 87.305, 87.305, 0.0, 0.40, 0.07, 0.005, 0.10);
-        } else {
-          tone("square", 659.25, 659.25, 0.0, 0.07, 0.18, 0.005, 0.02);
-          tone("square", 783.99, 783.99, 0.08, 0.07, 0.18, 0.005, 0.02);
-          tone("square", 1046.50, 1046.50, 0.16, 0.55, 0.20, 0.005, 0.25);
-          tone("triangle", 523.25, 523.25, 0.16, 0.55, 0.10, 0.005, 0.20);
-          tone("triangle", 1046.50, 1046.50, 0.50, 0.50, 0.05, 0.005, 0.20);
-        }
+      const base = ctx.currentTime + 0.015;
+      const events = getSoundCueEvents(pack, cue);
+      for (const ev of events) {
+        scheduleWebTone(ctx, base, ev.wave, ev.f0, ev.f1, ev.st, ev.dur, ev.amp, ev.atk, ev.rel);
       }
     };
     if (ctx.state === "suspended") {
-      ctx.resume().then(render).catch(() => {});
+      try { ctx.resume().catch(() => {}); } catch (_) {}
+      render();
     } else {
       render();
+    }
+  }
+
+  function playHtmlAudioWav(pack, cue) {
+    ensurePlaybackAudioSession();
+    const audio = getSharedHtmlAudio();
+    if (!audio) return false;
+    try {
+      const uri = renderSoundCueWavDataUri(pack, cue);
+      audio.pause();
+      audio.muted = false;
+      audio.volume = 1.0;
+      if (audio.src !== uri) {
+        audio.src = uri;
+      } else {
+        try { audio.currentTime = 0; } catch (_) {}
+      }
+      const promise = audio.play();
+      if (promise && typeof promise.then === "function") {
+        promise.then(() => {
+          _htmlAudioUnlocked = true;
+        }).catch(() => {
+          try { playWebAudioSynth(pack, cue); } catch (_) {}
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -6705,9 +6875,9 @@
     if (native && typeof native.playSoundCue === "function") {
       try { native.playSoundCue(pack, cue); return; } catch (_) {}
     }
-    try {
-      playWebAudioSynth(pack, cue);
-    } catch (_) {}
+    if (!playHtmlAudioWav(pack, cue)) {
+      try { playWebAudioSynth(pack, cue); } catch (_) {}
+    }
   }
 
   function trackAndPlaySessionSounds(sessions) {
