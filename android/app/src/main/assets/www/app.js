@@ -2287,12 +2287,11 @@
     try {
       const res = await apiJson("/api/sessions/retry", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           agent: aid,
           session_id: sessionId || "",
           session_title: sessionTitle || "",
-        }),
+        },
         timeoutMs: 14000,
       });
       if (res && res.ok) {
@@ -3317,7 +3316,8 @@
     }
     const o = opts || {};
     const method = String(o.method || "GET").toUpperCase();
-    const res = await nativeRequest(method, state.activeBaseUrl + path, o.body ? JSON.stringify(o.body) : "", o.timeoutMs || 25000, state.activeToken);
+    const bodyPayload = typeof o.body === "string" ? o.body : (o.body ? JSON.stringify(o.body) : "");
+    const res = await nativeRequest(method, state.activeBaseUrl + path, bodyPayload, o.timeoutMs || 25000, state.activeToken);
     if (!res.ok) {
       if (res.status === 403 && res.body) {
         try {

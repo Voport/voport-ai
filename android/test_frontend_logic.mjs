@@ -357,6 +357,7 @@ test("Safe reading font scale and Antigravity Retry button are wired across UI a
   assert.match(stylesCss, /--read-scale:\s*1;/, "Root must define --read-scale CSS custom property");
   assert.match(stylesCss, /calc\(0\.88rem \* var\(--read-scale, 1\)\)/, "Reader body must scale via --read-scale");
   assert.match(appJs, /\/api\/sessions\/retry/, "App must call /api/sessions/retry for failed Antigravity sessions");
+  assert.doesNotMatch(appJs, /apiJson\(["']\/api\/sessions\/retry["'][\s\S]{0,160}JSON\.stringify\(/, "retryDesktopSession must not double-stringify body passed to apiJson");
   assert.match(appJs, /data-retry-sess=/, "Failed Antigravity session cards must render Retry button");
 });
 

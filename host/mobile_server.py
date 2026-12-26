@@ -6467,8 +6467,14 @@ def make_handler(state: MobileCompanionState, http_port: int):
             raw_body = self.rfile.read(length) if length > 0 else b"{}"
             try:
                 data = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                if isinstance(data, str):
+                    # Backwards-compat: older clients double-encoded JSON body strings
+                    data = json.loads(data) if data.strip() else {}
             except Exception:
                 self._send_json({"ok": False, "error": "Invalid JSON body"}, status=400)
+                return
+            if not isinstance(data, dict):
+                self._send_json({"ok": False, "error": "JSON body must be an object"}, status=400)
                 return
 
             agent_key = str(data.get("agent") or "codex").lower()
