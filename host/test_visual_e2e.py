@@ -1,0 +1,534 @@
+"""Real headless-browser (Playwright + Chromium) visual & behavioral E2E tests.
+
+Unlike static regex checks, this suite launches a real local VoPort HTTP server
+with deterministic mock data, opens `/m/` at iPhone viewport (390x844) and
+`/pair` at desktop viewport (920x660) in real Chromium, and verifies:
+  1. Visual bounding-box geometry (unread blue dot gap, QR size, zero overflow)
+  2. Real click flows (history backfill into immersive input, cross-agent banner
+     switch + send-target lock, live thinking bubble + new-reply pill, targeted stop)
+  3. All 4 skins x light/dark mode layout integrity
+
+Runs automatically whenever `playwright` is installed in the active Python
+environment; skips cleanly otherwise so standard `unittest discover` never breaks
+on machines without browser binaries.
+"""
+
+from __future__ import annotations
+
+from http.server import ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+HOST_DIR = Path(__file__).resolve().parent
+if str(HOST_DIR) not in sys.path:
+    sys.path.insert(0, str(HOST_DIR))
+
+try:
+    from playwright.sync_api import sync_playwright
+    HAS_PLAYWRIGHT = True
+except Exception:
+    sync_playwright = None
+    HAS_PLAYWRIGHT = False
+
+import mobile_server as ms
+
+
+def _make_mock_sessions(running_ag2: bool = True, ag2_updated: float = 1798276000.0) -> list[dict]:
+    return [
+        {
+            "id": "codex-t3-01",
+            "agent": "codex",
+            "agent_name": "Codex",
+            "title": "确认 T3 客户端更新来源",
+            "project": "设备维护",
+            "lifecycle": "succeeded",
+            "activity": "idle",
+            "latest_step": "已完成版本核验与更新",
+            "reply_preview": "Banyan Mac 上的 VoPort 服务端已从 1.3.47 升级到 1.4.5。",
+            "updated_at_epoch": 1798275000.0,
+            "updated_at_label": "2分钟前",
+            "model": "GPT-5.2",
+        },
+        {
+            "id": "ag-install-01",
+            "agent": "antigravity",
+            "agent_name": "Antigravity",
+            "title": "主开发流程-Install",
+            "project": "VoPort&AI-Passport",
+            "lifecycle": "succeeded",
+            "activity": "idle",
+            "latest_step": "已完成提示音与一码通修复",
+            "reply_preview": "好的，这条回复发送完毕后，当前会话状态会切换为已完成。",
+            "updated_at_epoch": 1798275500.0,
+            "updated_at_label": "1分钟前",
+            "model": "Gemini 2.5 Pro",
+        },
+        {
+            "id": "ag-running-02",
+            "agent": "antigravity",
+            "agent_name": "Antigravity",
+            "title": "后台构建任务",
+            "project": "VoPort&AI-Passport",
+            "lifecycle": "running" if running_ag2 else "succeeded",
+            "activity": "executing" if running_ag2 else "idle",
+            "latest_step": "正在编译 macos_injector.swift..." if running_ag2 else "构建与签名全部完成",
+            "reply_preview": "正在编译..." if running_ag2 else "Build 274 签名打包与单测全部通过！",
+            "updated_at_epoch": ag2_updated,
+            "updated_at_label": "刚刚",
+            "model": "Gemini 2.5 Pro",
+        },
+    ]
+
+
+@unittest.skipUnless(HAS_PLAYWRIGHT, "playwright not installed; skip browser visual E2E")
+class TestVisualAndBehavioralE2E(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls._env_patch = mock.patch.dict(
+            os.environ,
+            {
+                "VOPORT_CONFIG_DIR": cls._tmp.name,
+                "VOPORT_HOSTED_QUEUE_PATH": "off",
+            },
+        )
+        cls._env_patch.start()
+        cls._orig_history = ms.HISTORY_FILE
+        ms.HISTORY_FILE = Path(cls._tmp.name) / "mobile_history.json"
+
+        cls.state = ms.MobileCompanionState(auth_token="", no_asr=True)
+        cls.state.injector = None
+
+        cls.recorded_injects: list[dict] = []
+        cls.recorded_stops: list[dict] = []
+        cls.ag2_running = True
+        cls.ag2_updated = 1798276000.0
+        cls.ag2_extra_turn = False
+
+        # Deterministic mock data hooks on MobileCompanionState
+        def _mock_get_sessions(agent: str = "", force: bool = False, desktop_only: bool = False):
+            del desktop_only, force
+            sess = _make_mock_sessions(cls.ag2_running, cls.ag2_updated)
+            if agent:
+                sess = [s for s in sess if s["agent"] == agent]
+            by_agent: dict[str, list[dict]] = {}
+            for s in sess:
+                by_agent.setdefault(s["agent"], []).append(s)
+            return {
+                "ok": True,
+                "sessions": sess,
+                "by_agent": by_agent,
+                "fetched_at_epoch": time.time(),
+                "updated_at_epoch": cls.ag2_updated,
+                "updated_at_label": "刚刚",
+                "etag": f"mock-{int(cls.ag2_running)}-{cls.ag2_updated}-{int(cls.ag2_extra_turn)}",
+            }
+
+        def _mock_get_quotas(force: bool = False):
+            return {
+                "ok": True,
+                "codex": {
+                    "ok": True,
+                    "five_hour": 82.0,
+                    "five_hour_reset": "19:15",
+                    "weekly": 94.0,
+                    "weekly_reset": "12/28 10:00",
+                    "credits": 0,
+                },
+                "antigravity": {
+                    "ok": True,
+                    "gemini": {"weekly": 64.0, "weekly_reset": "12/27 15:08", "five_hour": 85.0, "five_hour_reset": "19:15"},
+                    "claude_gpt": {"weekly": 100.0, "weekly_reset": "--", "five_hour": 100.0, "five_hour_reset": "--"},
+                },
+                "workbuddy": {"ok": True, "credits": 343.16},
+                "deepseek": {"ok": True, "balance": 28.5, "currency": "CNY"},
+                "custom_quotas": [],
+                "fetched_at_epoch": time.time(),
+            }
+
+        def _mock_get_session_reply(session_id: str, max_turns: int = 3):
+            if session_id == "ag-running-02":
+                base_turns = [
+                    {"role": "user", "text": "帮我跑一下全量回归测试并打包", "ts": "17:15"},
+                    {
+                        "role": "assistant",
+                        "text": "收到，正在检查环境并开始编译 `macos_injector.swift`。\n\n" + ("日志行示例：验证滚动高度充足\n\n" * 28),
+                        "ts": "17:16",
+                    },
+                ]
+                if cls.ag2_extra_turn:
+                    base_turns.append(
+                        {
+                            "role": "assistant",
+                            "text": "Build 274 签名打包与 192 项前后端单测全部通过！",
+                            "ts": "17:18",
+                        }
+                    )
+                return {
+                    "ok": True,
+                    "session_id": session_id,
+                    "turns": base_turns[-max_turns:],
+                    "has_more": False,
+                    "full_reply": base_turns[-1]["text"],
+                }
+            if session_id == "codex-t3-01":
+                t_list = [
+                    {"role": "user", "text": "检查 Banyan Mac 服务端版本", "ts": "16:23"},
+                    {"role": "assistant", "text": "已升级至 v1.4.5 并校验通过。", "ts": "16:26"},
+                ]
+                return {"ok": True, "session_id": session_id, "turns": t_list, "has_more": False, "full_reply": t_list[-1]["text"]}
+            t_list = [
+                {"role": "user", "text": "检查全屏对话的历史回填和提示音", "ts": "16:10"},
+                {
+                    "role": "assistant",
+                    "text": "| 检查项 | 状态 |\n|---|---|\n| 历史回填 | 已修复 |\n| 提示音 | 正常 |",
+                    "ts": "16:12",
+                },
+            ]
+            return {"ok": True, "session_id": session_id, "turns": t_list, "has_more": False, "full_reply": t_list[-1]["text"]}
+
+        def _mock_inject_text(agent_key: str, text: str, **kwargs):
+            rec = {"agent": agent_key, "text": text, **kwargs}
+            cls.recorded_injects.append(rec)
+            return {
+                "ok": True,
+                "agent": agent_key,
+                "app_name": agent_key,
+                "routed_label": kwargs.get("session_title") or agent_key,
+                "queued": False,
+                "history": cls.state.history_snapshot(),
+            }
+
+        def _mock_stop(agent_key: str, session_id: str | None = None, session_title: str | None = None):
+            rec = {"agent": agent_key, "session_id": session_id or "", "session_title": session_title or ""}
+            cls.recorded_stops.append(rec)
+            return {"ok": True, "agent": agent_key, "message": "已停止当前桌面任务", "strategy": "ax_stop_button"}
+
+        cls.state.get_sessions = _mock_get_sessions
+        cls.state.get_quotas = _mock_get_quotas
+        cls.state.get_session_reply = _mock_get_session_reply
+        cls.state.inject_text = _mock_inject_text
+        cls.state.stop_composer_generation = _mock_stop
+        cls.state._record_sent_history("antigravity", "请帮我检查今天的回归测试", True, source="text")
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), ms.make_handler(cls.state, 0))
+        cls.port = cls.server.server_address[1]
+        cls.server.RequestHandlerClass = ms.make_handler(cls.state, cls.port)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+        cls.base_url = f"http://127.0.0.1:{cls.port}"
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(headless=True)
+        cls.screenshot_dir = os.environ.get("VOPORT_E2E_SCREENSHOT_DIR", "").strip()
+        if cls.screenshot_dir:
+            Path(cls.screenshot_dir).mkdir(parents=True, exist_ok=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+        except Exception:
+            pass
+        try:
+            cls.pw.stop()
+        except Exception:
+            pass
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.state.close()
+        ms.HISTORY_FILE = cls._orig_history
+        cls._env_patch.stop()
+        cls._tmp.cleanup()
+
+    def _new_mobile_page(self):
+        ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="zh-CN")
+        page = ctx.new_page()
+        page.set_default_timeout(8000)
+        page.goto(f"{self.base_url}/m/", wait_until="domcontentloaded")
+        page.wait_for_selector("#quotaCanvas", timeout=8000)
+        page.wait_for_function(
+            "() => !document.body.classList.contains('vp-boot-active')",
+            timeout=8000,
+        )
+        page.wait_for_timeout(350)
+        return ctx, page
+
+    def _maybe_snap(self, page, name: str):
+        if self.screenshot_dir:
+            page.screenshot(path=str(Path(self.screenshot_dir) / f"{name}.png"))
+
+    def test_01_unread_blue_dot_visual_geometry(self):
+        """Unread blue dot must sit tightly next to session title (<= 14px gap), never pushed to center."""
+        ctx, page = self._new_mobile_page()
+        try:
+            page.click("#navVoice")
+            page.wait_for_selector('.rail-agent-btn[data-agent="antigravity"]', timeout=5000)
+            page.click('.rail-agent-btn[data-agent="antigravity"]')
+            page.wait_for_selector('[data-select-sess="ag-install-01"]', timeout=5000)
+            # Mark session unread through real UI (⋯ -> Mark as Unread) to test both flow & visual alignment
+            page.click('[data-select-sess="ag-install-01"]')
+            page.wait_for_selector("#replyReaderDrawer:not([hidden])", timeout=5000)
+            page.click("#readerMoreBtn")
+            page.click("#readerMarkUnreadBtn")
+            page.wait_for_selector(".mini-sess-row.is-unread .sess-unread-dot", timeout=5000)
+
+            geom = page.evaluate("""() => {
+                const row = document.querySelector('.mini-sess-row.is-unread');
+                const dot = row.querySelector('.sess-unread-dot');
+                const title = row.querySelector('.mini-sess-title');
+                const rr = row.getBoundingClientRect();
+                const dr = dot.getBoundingClientRect();
+                const tr = title.getBoundingClientRect();
+                return {
+                    dotW: dr.width, dotH: dr.height,
+                    gap: tr.left - dr.right,
+                    titleRight: tr.right, rowRight: rr.right,
+                    overflow: document.documentElement.scrollWidth - window.innerWidth
+                };
+            }""")
+            self._maybe_snap(page, "01_unread_dot_alignment")
+            self.assertGreater(geom["dotW"], 3.0)
+            self.assertGreaterEqual(geom["gap"], 0.0)
+            self.assertLessEqual(geom["gap"], 14.0, f"Unread dot pushed title away! gap={geom['gap']}px")
+            self.assertLessEqual(geom["titleRight"], geom["rowRight"] + 1.0)
+            self.assertLessEqual(geom["overflow"], 1.0)
+        finally:
+            ctx.close()
+
+    def test_02_fullscreen_history_backfill_visible_and_sendable(self):
+        """Selecting a history item in Full-Screen Chat must visibly fill #immersiveDraftInput & show Send."""
+        ctx, page = self._new_mobile_page()
+        try:
+            page.click("#navVoice")
+            page.click('.rail-agent-btn[data-agent="antigravity"]')
+            page.wait_for_selector('[data-select-sess="ag-install-01"]', timeout=5000)
+            page.click('[data-select-sess="ag-install-01"]')
+            page.wait_for_selector("#replyReaderDrawer:not([hidden])", timeout=5000)
+            page.click("#immersiveHistoryBtn")
+            page.wait_for_selector("#historyDrawer:not([hidden]) .draft-item", timeout=5000)
+            page.click("#historyDrawer .draft-item")
+            page.wait_for_timeout(200)
+
+            info = page.evaluate("""() => {
+                const ta = document.getElementById('immersiveDraftInput');
+                const send = document.getElementById('immersiveSendBtn');
+                const snack = document.getElementById('snackbar');
+                const taRect = ta.getBoundingClientRect();
+                const sendRect = send.getBoundingClientRect();
+                return {
+                    val: ta.value,
+                    taH: taRect.height,
+                    taBottom: taRect.bottom,
+                    sendHidden: send.hidden,
+                    sendW: sendRect.width,
+                    snackText: snack ? snack.textContent.trim() : '',
+                    snackZ: snack ? Number(getComputedStyle(snack).zIndex || 0) : 0,
+                };
+            }""")
+            self._maybe_snap(page, "02_fullscreen_history_backfill")
+            self.assertEqual(info["val"], "请帮我检查今天的回归测试")
+            self.assertGreaterEqual(info["taH"], 24.0)
+            self.assertLessEqual(info["taBottom"], 844.0)
+            self.assertFalse(info["sendHidden"])
+            self.assertGreater(info["sendW"], 20.0)
+            self.assertIn("已填入", info["snackText"])
+            self.assertGreaterEqual(info["snackZ"], 90)
+        finally:
+            ctx.close()
+
+    def test_03_cross_agent_bg_banner_switch_and_send_target_lock(self):
+        """Clicking background completion banner from Codex must switch & lock send target to Antigravity."""
+        self.__class__.ag2_running = True
+        self.__class__.ag2_updated = 1798276100.0
+        self.__class__.recorded_injects.clear()
+        ctx, page = self._new_mobile_page()
+        try:
+            page.click("#navVoice")
+            page.click('.rail-agent-btn[data-agent="codex"]')
+            page.wait_for_selector('[data-select-sess="codex-t3-01"]', timeout=5000)
+            page.click('[data-select-sess="codex-t3-01"]')
+            page.wait_for_selector("#replyReaderDrawer:not([hidden])", timeout=5000)
+
+            # Transition Antigravity session from running -> succeeded while staying in Codex full-screen
+            self.__class__.ag2_running = False
+            self.__class__.ag2_updated = 1798276200.0
+            self.__class__.ag2_extra_turn = True
+            page.evaluate("() => { document.getElementById('refreshBtn')?.click(); }")
+            page.wait_for_selector("#readerBgBanner:not([hidden])", timeout=6000)
+
+            banner_geom = page.evaluate("""() => {
+                const b = document.getElementById('readerBgBanner').getBoundingClientRect();
+                const back = document.getElementById('readerBackBtn').getBoundingClientRect();
+                return {
+                    bannerTop: b.top,
+                    bannerH: b.height,
+                    backBottom: back.bottom,
+                    title: document.getElementById('readerBgBannerTitle').textContent.trim(),
+                };
+            }""")
+            self._maybe_snap(page, "03_bg_completion_banner")
+            self.assertEqual(banner_geom["title"], "后台构建任务")
+            self.assertGreater(banner_geom["bannerH"], 30.0)
+            self.assertGreaterEqual(banner_geom["bannerTop"], banner_geom["backBottom"] - 2.0)
+
+            # Click banner -> switch into Antigravity session -> type and send
+            page.click("#readerBgBannerMain")
+            page.wait_for_timeout(300)
+            heading = page.text_content("#replyReaderHeading").strip()
+            self.assertEqual(heading, "后台构建任务")
+
+            page.fill("#immersiveDraftInput", "确认切到新会话发送")
+            page.click("#immersiveSendBtn")
+            page.wait_for_timeout(400)
+
+            self.assertTrue(self.__class__.recorded_injects, "Expected /api/chat/inject call")
+            last = self.__class__.recorded_injects[-1]
+            self.assertEqual(last["agent"], "antigravity", f"Mis-routed to wrong agent: {last}")
+            self.assertEqual(last["target_session_id"], "ag-running-02")
+            self.assertEqual(last["text"], "确认切到新会话发送")
+        finally:
+            self.__class__.ag2_running = True
+            self.__class__.ag2_extra_turn = False
+            ctx.close()
+
+    def test_04_fullscreen_live_thinking_and_new_reply_pill(self):
+        """Running full-screen chat shows live thinking bubble; scrolled-up user gets '有新回复' pill on completion."""
+        self.__class__.ag2_running = True
+        self.__class__.ag2_extra_turn = False
+        self.__class__.ag2_updated = 1798276300.0
+        ctx, page = self._new_mobile_page()
+        try:
+            page.click("#navVoice")
+            page.click('.rail-agent-btn[data-agent="antigravity"]')
+            page.wait_for_selector('[data-select-sess="ag-running-02"]', timeout=5000)
+            page.click('[data-select-sess="ag-running-02"]')
+            page.wait_for_selector("#readerLiveStatus", timeout=5000)
+            live_txt = page.text_content("#readerLiveStatus")
+            self.assertIn("macos_injector.swift", live_txt)
+
+            # Scroll up to read earlier messages, then finish the task with a new reply
+            page.evaluate("() => { const b = document.getElementById('replyReaderBody'); b.scrollTop = 0; b.dispatchEvent(new Event('scroll')); }")
+            page.wait_for_timeout(150)
+
+            self.__class__.ag2_running = False
+            self.__class__.ag2_extra_turn = True
+            self.__class__.ag2_updated = 1798276400.0
+            page.evaluate("() => { document.getElementById('refreshBtn')?.click(); }")
+            page.wait_for_selector("#readerScrollBottomBtn.has-new-reply:not([hidden])", timeout=6000)
+
+            self._maybe_snap(page, "04_new_reply_pill")
+            lbl_vis = page.is_visible("#readerNewReplyLabel")
+            self.assertTrue(lbl_vis)
+            self.assertEqual(page.locator("#readerLiveStatus").count(), 0)
+
+            page.click("#readerScrollBottomBtn")
+            page.wait_for_timeout(300)
+            has_cls = page.evaluate("() => document.getElementById('readerScrollBottomBtn').classList.contains('has-new-reply')")
+            self.assertFalse(has_cls)
+        finally:
+            self.__class__.ag2_running = True
+            self.__class__.ag2_extra_turn = False
+            ctx.close()
+
+    def test_05_stop_generation_sends_session_id_and_title(self):
+        """Tapping red Stop in Full-Screen Chat opens confirm modal above drawer & forwards session_id + session_title."""
+        self.__class__.ag2_running = True
+        self.__class__.ag2_updated = 1798276500.0
+        self.__class__.recorded_stops.clear()
+        ctx, page = self._new_mobile_page()
+        try:
+            page.click("#navVoice")
+            page.click('.rail-agent-btn[data-agent="antigravity"]')
+            page.wait_for_selector('[data-select-sess="ag-running-02"]', timeout=5000)
+            page.click('[data-select-sess="ag-running-02"]')
+            page.wait_for_selector("#immersiveStopBtn:not([hidden])", timeout=5000)
+            page.click("#immersiveStopBtn")
+            page.wait_for_selector("#stopConfirmModal:not([hidden])", timeout=3000)
+            page.click("#stopConfirmBtn")
+            page.wait_for_timeout(350)
+
+            self.assertTrue(self.__class__.recorded_stops, "Expected /api/composer/stop call")
+            last = self.__class__.recorded_stops[-1]
+            self.assertEqual(last["agent"], "antigravity")
+            self.assertEqual(last["session_id"], "ag-running-02")
+            self.assertEqual(last["session_title"], "后台构建任务")
+        finally:
+            ctx.close()
+
+    def test_06_four_skins_light_dark_zero_horizontal_overflow(self):
+        """All 4 skins x light/dark mode must render with zero horizontal overflow at iPhone 390x844."""
+        ctx, page = self._new_mobile_page()
+        try:
+            for skin in ("taste", "agentpager", "impeccable", "classic"):
+                for theme in ("light", "dark"):
+                    page.evaluate(
+                        """([s, th]) => {
+                            document.documentElement.dataset.skin = s;
+                            document.documentElement.dataset.theme = th;
+                        }""",
+                        [skin, theme],
+                    )
+                    page.wait_for_timeout(120)
+                    metrics = page.evaluate("""() => {
+                        const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+                        const top = document.querySelector('.top-bar').getBoundingClientRect();
+                        const canvas = document.getElementById('quotaCanvas').getBoundingClientRect();
+                        return {
+                            overflow: document.documentElement.scrollWidth - window.innerWidth,
+                            navH: nav.height,
+                            topH: top.height,
+                            canvasH: canvas.height,
+                        };
+                    }""")
+                    self.assertLessEqual(
+                        metrics["overflow"],
+                        1.0,
+                        f"Horizontal overflow on skin={skin} theme={theme}: +{metrics['overflow']}px",
+                    )
+                    self.assertGreater(metrics["navH"], 40.0, f"Bottom nav collapsed on {skin}/{theme}")
+                    self.assertGreater(metrics["topH"], 36.0, f"Top bar collapsed on {skin}/{theme}")
+                    self.assertGreater(metrics["canvasH"], 80.0, f"Quota canvas empty on {skin}/{theme}")
+            self._maybe_snap(page, "06_skins_verified")
+        finally:
+            ctx.close()
+
+    def test_07_desktop_pair_page_single_universal_qr_visual(self):
+        """Desktop /pair must show exactly 1 main universal QR (>=180px), no 2-tab switcher, zero overflow."""
+        ctx = self.browser.new_context(viewport={"width": 920, "height": 660})
+        page = ctx.new_page()
+        try:
+            page.set_default_timeout(8000)
+            page.goto(f"{self.base_url}/pair", wait_until="domcontentloaded")
+            page.wait_for_selector("#qr-box svg", timeout=5000)
+            geom = page.evaluate("""() => {
+                const svg = document.querySelector('#qr-box svg').getBoundingClientRect();
+                const uri = document.getElementById('pair-uri').value;
+                return {
+                    svgW: svg.width,
+                    svgH: svg.height,
+                    oldTabs: document.querySelectorAll('#qr-tab-web, #qr-tab-app').length,
+                    uri,
+                    overflow: document.documentElement.scrollWidth - window.innerWidth,
+                };
+            }""")
+            self._maybe_snap(page, "07_desktop_pair_universal_qr")
+            self.assertEqual(geom["oldTabs"], 0)
+            self.assertGreaterEqual(geom["svgW"], 180.0)
+            self.assertGreaterEqual(geom["svgH"], 180.0)
+            self.assertIn("/m/#", geom["uri"])
+            self.assertIn("hosts=", geom["uri"])
+            self.assertLessEqual(geom["overflow"], 1.0)
+        finally:
+            ctx.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
