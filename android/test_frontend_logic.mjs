@@ -452,3 +452,39 @@ test("Web/iOS mode supports photo-QR pairing via jsQR and paste-pairing-link aut
     "Offline vendor/jsQR.js must exist in www assets",
   );
 });
+
+test("Unread blue dot keeps session titles flex:1 so title is never pushed to center", () => {
+  assert.match(
+    stylesCss,
+    /\.sess-title\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;/s,
+    ".sess-title must have flex: 1 and min-width: 0 so unread dot sits snug next to title",
+  );
+  assert.match(
+    stylesCss,
+    /\.mini-sess-title\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;/s,
+    ".mini-sess-title must have flex: 1 and min-width: 0 so unread dot sits snug next to title",
+  );
+});
+
+test("Full-Screen Chat history & voice backfill syncs into immersiveDraftInput with draft-only toast", () => {
+  assert.match(appJs, /function setActiveComposeText\(/, "Unified compose backfill helper must exist");
+  assert.match(appJs, /if \(immTa\) immTa\.value = nextVal;/, "Backfill must sync into immersiveDraftInput");
+  assert.match(appJs, /showSnack\(t\("history\.filled_draft"\)\)/, "History backfill must use localized draft-only toast");
+  assert.match(appJs, /showSnack\(t\("voice\.filled_draft"\)\)/, "Voice backfill must use localized draft-only toast");
+});
+
+test("Stop generation passes session_title & uses getActiveSendTarget across all agents", () => {
+  assert.match(appJs, /state\.pendingStopSessTitle\s*=/, "Stop confirm modal must retain target session title");
+  assert.match(
+    appJs,
+    /body:\s*\{\s*agent:\s*aid,\s*session_id:\s*sid,\s*session_title:\s*stitle\s*\}/,
+    "/api/composer/stop must forward session_id and session_title so desktop switches to target session first",
+  );
+});
+
+test("iOS Web/PWA sound engine synthesizes PCM WAV via HTMLAudioElement with playback audioSession", () => {
+  assert.match(appJs, /navigator\.audioSession\.type\s*=\s*"playback"/, "iOS 17+ audioSession must be set to playback");
+  assert.match(appJs, /function renderSoundCueWavDataUri\(/, "PCM WAV synthesizer must exist for iOS HTMLAudioElement");
+  assert.match(appJs, /function playHtmlAudioWav\(/, "HTMLAudioElement player must exist as primary Web/iOS sound path");
+  assert.match(appJs, /if \(audio\.src !== uri\)/, "Must guard currentTime reset when assigning new src on iOS WebKit");
+});

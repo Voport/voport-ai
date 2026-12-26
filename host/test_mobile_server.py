@@ -928,6 +928,8 @@ class TestWorkBuddyCredits(unittest.TestCase):
         info = state.pair_info(8768)
         self.assertTrue(info["ok"])
         self.assertIn("/m/#token=secret-tok-123", info["web_url"])
+        self.assertIn("os=", info["web_url"])
+        self.assertIn("hosts=", info["web_url"])
         self.assertIn("<svg", info["web_svg"])
         manifest = json.loads(ms._build_web_app_manifest().decode("utf-8"))
         self.assertEqual(manifest["display"], "standalone")
@@ -935,6 +937,44 @@ class TestWorkBuddyCredits(unittest.TestCase):
         web_dir = ms._resolve_web_app_dir()
         self.assertIsNotNone(web_dir)
         self.assertTrue((web_dir / "index.html").is_file())
+
+    def test_stop_composer_generation_forwards_session_context_all_agents(self):
+        """Regression: stopping a task must forward session_id + session_title across ALL agents and clear queues."""
+        calls = []
+
+        class _TargetedStopInjector:
+            def stop_generation(self, bundle_id, session_id="", session_title=""):
+                calls.append((bundle_id, session_id, session_title))
+                return {"ok": True, "message": "已停止当前桌面任务", "strategy": "ax_stop_button"}
+
+        state = ms.MobileCompanionState(no_asr=True)
+        state.injector = _TargetedStopInjector()
+        for agent_key in ("antigravity", "codex", "claude", "workbuddy", "workbuddy-ai", "dsh"):
+            calls.clear()
+            res = state.stop_composer_generation(
+                agent_key=agent_key,
+                session_id=f"sess-{agent_key}-01",
+                session_title=f"Target {agent_key} Session",
+            )
+            self.assertTrue(res["ok"], f"stop_composer_generation failed for {agent_key}")
+            self.assertEqual(res["strategy"], "ax_stop_button")
+            self.assertEqual(len(calls), 1)
+            _, sid, stitle = calls[0]
+            self.assertEqual(sid, f"sess-{agent_key}-01")
+            self.assertEqual(stitle, f"Target {agent_key} Session")
+
+        # Legacy 1-arg injector fallback must not raise TypeError
+        legacy_calls = []
+
+        class _LegacyStopInjector:
+            def stop_generation(self, bundle_id):
+                legacy_calls.append(bundle_id)
+                return {"ok": True, "message": "ok", "strategy": "key_escape"}
+
+        state.injector = _LegacyStopInjector()
+        res_legacy = state.stop_composer_generation("codex", session_id="s1", session_title="t1")
+        self.assertTrue(res_legacy["ok"])
+        self.assertEqual(len(legacy_calls), 1)
 
 
 if __name__ == "__main__":

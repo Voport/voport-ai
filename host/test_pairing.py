@@ -645,6 +645,16 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(hdrs_l.get("x-content-type-options"), "nosniff")
 
+    def test_pair_page_renders_single_universal_qr_without_two_tab_switcher(self):
+        status, _, raw = self._req("GET", "/pair")
+        self.assertEqual(status, 200)
+        html_text = raw.decode("utf-8")
+        self.assertNotIn("qr-tab-web", html_text)
+        self.assertNotIn("qr-tab-app", html_text)
+        self.assertIn('id="pair-uri"', html_text)
+        self.assertIn("/m/#", html_text)
+        self.assertIn("hosts=", html_text)
+
 
 if __name__ == "__main__":
     unittest.main()
