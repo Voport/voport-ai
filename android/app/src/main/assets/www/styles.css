@@ -6824,6 +6824,70 @@ body.desk-mode-active .app-shell {
   border-radius: 0;
 }
 
+/* Full-Screen Chat: Inline Retry Bar & Stop Generation Button */
+.dc-retry-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, #ef4444 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, #ef4444 35%, transparent);
+}
+.dc-retry-bar[hidden] { display: none !important; }
+.dc-retry-hint {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ef4444;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.dc-retry-btn:disabled { opacity: 0.55; }
+.dc-stop-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: #ef4444;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+}
+.dc-stop-btn[hidden] { display: none !important; }
+.dc-stop-btn:active { transform: scale(0.94); }
+
+:root[data-skin="agentpager"] .dc-retry-bar,
+:root[data-skin="agentpager"] .dc-retry-btn,
+:root[data-skin="agentpager"] .dc-stop-btn {
+  border-radius: 0;
+}
+
+
 
 
 

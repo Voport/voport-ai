@@ -2356,10 +2356,19 @@
     }
   }
 
+  function getActiveImmersiveSession() {
+    if (!state.readerImmersive || !state.readerSessionMeta || !state.readerSessionMeta.id) return null;
+    const meta = state.readerSessionMeta;
+    const allSess = (state.sessionsData && Array.isArray(state.sessionsData.sessions)) ? state.sessionsData.sessions : [];
+    return allSess.find((s) => s && s.id === meta.id) || meta;
+  }
+
   function syncImmersiveComposerUi() {
     const ta = $("immersiveDraftInput");
     const idleActs = $("immersiveIdleActions");
     const sendBtn = $("immersiveSendBtn");
+    const stopBtn = $("immersiveStopBtn");
+    const retryBar = $("immersiveRetryBar");
     const modelBtn = $("readerModelBtn");
     const modelLbl = $("readerModelLabel");
     const micBtn = $("immersiveMicBtn");
@@ -2380,11 +2389,23 @@
       || state.selectedModes.length
       || state.selectedMcps.length
     );
+    const curSess = getActiveImmersiveSession();
+    const lc = curSess ? String(curSess.lifecycle || "") : "";
+    const agId = curSess ? String(curSess.agent || state.agent || "") : "";
+    const isRunning = lc === "running";
+    const isAgFailed = agId === "antigravity" && lc === "failed";
+
     if (idleActs) idleActs.hidden = hasPayload;
     if (sendBtn) {
       sendBtn.hidden = !hasPayload;
       const uploading = state.selectedAttachments.some((a) => a && a.uploading);
       sendBtn.disabled = state.busy || uploading;
+    }
+    if (stopBtn) {
+      stopBtn.hidden = !isRunning;
+    }
+    if (retryBar) {
+      retryBar.hidden = !isAgFailed;
     }
     if (micBtn) {
       micBtn.classList.toggle("is-recording", !!state.recording);
@@ -2400,6 +2421,7 @@
   }
 
   function renderImmersiveQueueBar() {
+    syncImmersiveComposerUi();
     const bar = $("immersiveQueueBar");
     if (!bar) return;
     if (!state.readerImmersive || !state.readerSessionMeta || !state.readerSessionMeta.id) {
@@ -3077,10 +3099,10 @@
     const modal = $("stopConfirmModal");
     const sessEl = $("stopConfirmSession");
     const sub = $("stopConfirmSubtitle");
-    const t = String(sessionTitle || "").trim();
+    const titleText = String(sessionTitle || "").trim();
     if (sessEl) {
-      sessEl.textContent = t;
-      sessEl.hidden = !t;
+      sessEl.textContent = titleText;
+      sessEl.hidden = !titleText;
     }
     if (sub) {
       sub.textContent = t("stop.sub");
@@ -9017,6 +9039,23 @@
         if (!meta) return;
         const ok = await retryDesktopSession(meta.agent || "antigravity", meta.id || "", meta.title || "", $("replyReaderRetryBtn"));
         if (ok) closeReplyReader();
+      });
+    }
+    if ($("immersiveRetryBtn")) {
+      $("immersiveRetryBtn").addEventListener("click", async () => {
+        haptic("click");
+        const sess = getActiveImmersiveSession() || state.readerSessionMeta || {};
+        const ok = await retryDesktopSession(sess.agent || "antigravity", sess.id || "", sess.title || "", $("immersiveRetryBtn"));
+        if (ok) {
+          setTimeout(() => { fetchSessions(true).catch(() => {}); }, 1000);
+        }
+      });
+    }
+    if ($("immersiveStopBtn")) {
+      $("immersiveStopBtn").addEventListener("click", () => {
+        haptic("click");
+        const sess = getActiveImmersiveSession() || state.readerSessionMeta || {};
+        openStopConfirmModal(sess.id || "", sess.title || "", sess.agent || state.agent || "");
       });
     }
     if ($("replyReaderContinueBtn")) {

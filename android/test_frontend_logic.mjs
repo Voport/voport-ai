@@ -354,6 +354,8 @@ test("Safe reading font scale and Antigravity Retry button are wired across UI a
   assert.match(indexHtml, /id="readerFontDecBtn"/, "Full Reply Reader header must expose A- button");
   assert.match(indexHtml, /id="readerFontIncBtn"/, "Full Reply Reader header must expose A+ button");
   assert.match(indexHtml, /id="replyReaderRetryBtn"/, "Full Reply Reader footer must expose Antigravity Retry button");
+  assert.match(indexHtml, /id="immersiveRetryBtn"/, "Full-Screen Chat must expose inline Retry bar button");
+  assert.match(indexHtml, /id="immersiveStopBtn"/, "Full-Screen Chat must expose Stop generation button");
   assert.match(stylesCss, /--read-scale:\s*1;/, "Root must define --read-scale CSS custom property");
   assert.match(stylesCss, /calc\(0\.88rem \* var\(--read-scale, 1\)\)/, "Reader body must scale via --read-scale");
   assert.match(appJs, /\/api\/sessions\/retry/, "App must call /api/sessions/retry for failed Antigravity sessions");
