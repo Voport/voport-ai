@@ -44,12 +44,12 @@ VoPort 将你的手机变成电脑上 AI 编程 Agent 的随身控制台与离�
 
 ## 核心特性
 
-### 1. 实时额度遥测与多 Agent 会话监控
-- **实时额度追踪**：
-  - **Codex**：套餐等级、周额度与 5 小时窗口剩余量、重置倒计时与 Credit 余额。
-  - **Antigravity**：**Gemini** 与 **Claude/GPT** 双模型组实时遥测（周额度与 5 小时窗口）。
-  - **WorkBuddy**：本地 IPC 额度遥测。
-- **统一任务流与全文阅读器**：跨多台电脑实时查看运行中、等待中与已完成的任务，精准记录每轮耗时，支持多轮完整回复阅读、点击外链及内联生成图片全屏预览。
+### 1. 实时额度遥测、统一余额账本与多 Agent 会话监控
+- **实时额度与余额追踪**：
+  - **Codex**：套餐等级、周额度与 5 小时双环窗口、重置倒计时、限额徽章与 Credit 余额。
+  - **Antigravity**：**Gemini** 与 **Claude/GPT** 双模型组实时遥测（周额度与 5 小时窗口），并在模型报错时支持手机端一键 **↻ 重试**。
+  - **统一 4 皮肤余额账本 & 本地 SQLite 中转中心**：实时展示 **DeepSeek**、**WorkBuddy / WorkBuddy AI**、**OpenRouter**、**硅基流动** 及任意 **One API / New API** 中转站余额（密钥仅存本机 `~/.voport/voport.db`），在 4 套皮肤下以紧凑账本自然呈现。
+- **统一任务流与防挤坏阅读字号**：跨多台电脑实时查看运行中、等待中与已完成的任务，精准记录每轮耗时，支持丰富 GFM Markdown（表格、代码复制、Diff 高亮、引用条）、内联图片全屏预览，以及 4 档**防挤坏阅读字号**调节（设置页 + 展开全文右上角 `A- / A+` 实时微调，不挤压导航与仪表盘）。
 - **远程交互选择与审批卡片**：直接在手机上阅读并回复多选交互问答（如 Antigravity `ask_question` 弹窗）及桌面端确认提示。
 
 ### 2. 零配置扫码配对与多链路自动切换
@@ -57,9 +57,9 @@ VoPort 将你的手机变成电脑上 AI 编程 Agent 的随身控制台与离�
 - **多传输通道自动故障切换**：按优先级无缝切换 **USB 直连（`adb reverse`）** → **Wi-Fi 局域网** → **Tailscale / 自定义地址**，提供实时链路指示与亮屏静默重连。
 - **令牌管理**：默认自动生成持久化访问令牌（`--auto-token`），支持在本地配对页一键轮换或关闭。
 
-### 3. 内置 18 款 AI Agent 快捷适配与协议隔离
-- 原生内置 18 款主流编程 Agent 及官方图标：**Codex**、**Antigravity**、**Claude Code**、**Claude Desktop**、**Gemini CLI**、**Grok Build**、**OpenCode**、**OpenClaw**、**Hermes**、**Pi**、**MiniMax Code**、**Kimi Code**、**DeepSeek Harness**、**Oh My Pi**、**Copilot CLI**、**WorkBuddy**、**CodeBuddy** 与 **ZCode**。
-- **按 Agent 动态能力矩阵**：自动展示各 Agent 原生斜杠命令、Skills（`$` / `/`）、MCP 服务、模型切换、停止生成、消息排队、幽灵提示词及按项目新建会话。
+### 3. 内置 20 款 AI Agent 快捷适配、双输入模式与重启不丢队列
+- 原生内置 20 款主流编程 Agent 及官方/像素双套图标：**Codex**、**Antigravity**、**Claude Code**、**Claude Desktop**、**Gemini CLI**、**Grok Bot**、**Muse**、**OpenCode**、**OpenClaw**、**Hermes**、**Pi**、**MiniMax Code**、**Kimi Code**、**DeepSeek Harness**、**Oh My Pi**、**Copilot CLI**、**WorkBuddy**、**WorkBuddy AI**、**CodeBuddy** 与 **ZCode**，App 与网页版均支持左侧图标长按拖拽排序。
+- **双输入模式与断点续传队列**：支持 **全屏对话**（默认）与 **列表直输** 双模式、按会话独立隔离草稿、附件 SHA-256 秒传去重、服务端托管待发队列本地落盘持久化（重启不丢消息），以及模型切换、停止/插队控制、幽灵提示词与按项目新建会话。
 - **跨平台桌面注入**：
   - **macOS**：原生辅助功能助手（`host/macos_injector.swift`），支持多窗口精准定位与剪贴板保护。
   - **Windows**：原生 Win32 + UIA 注入器（`host/win_injector.py`），自动区分终端（`Ctrl+Shift+V`）与 GUI（`Ctrl+V`）目标窗口。

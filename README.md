@@ -47,12 +47,12 @@ Switch your console's entire personality in one tap — **Taste** (watch dials),
 
 ## Key Features
 
-### 1. Live Quota Telemetry & Multi-Agent Monitoring
-- **Real-time Quota Tracking**:
-  - **Codex**: Plan tier, Weekly & 5-hour remaining windows, reset countdowns, and Credit balance.
-  - **Antigravity**: Dual-group live telemetry for **Gemini** and **Claude/GPT** model groups (Weekly & 5-hour windows).
-  - **WorkBuddy**: Local IPC quota telemetry.
-- **Unified Activity Feed & Full Reader**: Monitor running, waiting, and completed tasks across multiple computers with accurate per-turn durations and a full multi-turn response reader.
+### 1. Live Quota Telemetry, Balance Ledger & Multi-Agent Monitoring
+- **Real-time Quota & Balance Tracking**:
+  - **Codex**: Plan tier, Weekly & 5-hour dual-window dials, reset countdowns, rate-limit badges, and Credit balance.
+  - **Antigravity**: Dual-group live telemetry for **Gemini** and **Claude/GPT** model groups (Weekly & 5-hour windows), plus one-tap **↻ Retry** on failed turns.
+  - **Unified 4-Skin Balance Ledger & Built-in SQLite Relay Center**: Live balances for **DeepSeek**, **WorkBuddy / WorkBuddy AI**, **OpenRouter**, **SiliconFlow**, and custom **One API / New API** relays stored locally in `~/.voport/voport.db` (keys never leave your PC) and displayed in a compact, skin-native ledger beneath quota cards.
+- **Unified Activity Feed & Rich GFM Full Reader**: Monitor running, waiting, and completed tasks across multiple computers with accurate per-turn durations, rich GFM Markdown (tables, code copy, diff highlighting, callouts), and **Safe Reading Font Scale** (`Compact` / `Standard` / `Large` / `XL` + instant `A-`/`A+` in the reader without breaking UI layout).
 - **Remote Interactive Choice & Approval Cards**: Read and answer multi-question prompts (such as Antigravity `ask_question` dialogs) and desktop approval prompts directly from your phone.
 
 ### 2. Zero-Config QR Pairing & Multi-Host Failover
@@ -60,9 +60,9 @@ Switch your console's entire personality in one tap — **Taste** (watch dials),
 - **Automatic Multi-Transport Failover**: Seamlessly prefers **USB Direct (`adb reverse`)** → **Wi-Fi LAN** → **Tailscale / Custom Host**, with instant link indicators and silent screen-wake reconnection.
 - **Token Management**: Auto-generates persistent auth tokens (`--auto-token`) with one-click rotation or disablement on the local pairing page.
 
-### 3. 18 AI Agent Shortcuts & Per-Agent Isolation
-- Built-in support for 18 coding agents with official icons: **Codex**, **Antigravity**, **Claude Code**, **Claude Desktop**, **Gemini CLI**, **Grok Build**, **OpenCode**, **OpenClaw**, **Hermes**, **Pi**, **MiniMax Code**, **Kimi Code**, **DeepSeek Harness**, **Oh My Pi**, **Copilot CLI**, **WorkBuddy**, **CodeBuddy**, and **ZCode**.
-- **Per-Agent Capabilities**: Dynamically exposes each agent's native slash modes, skills (`$` / `/`), MCP servers, model switcher, stop-generation control, message queue, ghost prompts, and project-scoped new sessions.
+### 3. 20 AI Agent Shortcuts, Dual Input Modes & Restart-Safe Queues
+- Built-in support for 20 coding agents with official icons (plus pixel-art variants for AgentPager): **Codex**, **Antigravity**, **Claude Code**, **Claude Desktop**, **Gemini CLI**, **Grok Bot**, **Muse**, **OpenCode**, **OpenClaw**, **Hermes**, **Pi**, **MiniMax Code**, **Kimi Code**, **DeepSeek Harness**, **Oh My Pi**, **Copilot CLI**, **WorkBuddy**, **WorkBuddy AI**, **CodeBuddy**, and **ZCode** — with long-press drag-to-reorder on both mobile apps and web browsers.
+- **Dual Input Modes & Per-Session Isolation**: Switch between **Immersive Chat** (default full-screen conversation) and **Inline List** modes, with per-session draft isolation, SHA-256 attachment deduplication, host-managed queues persisted across server restarts (`~/.voport/hosted_queues.json`), model switcher, stop/steer controls, ghost prompts, and project-scoped new sessions.
 - **Cross-Platform Desktop Injection**:
   - **macOS**: Native Accessibility helper (`host/macos_injector.swift`) with multi-window targeting and clipboard preservation.
   - **Windows**: Native Win32 + UIA injector (`host/win_injector.py`) distinguishing terminal (`Ctrl+Shift+V`) vs GUI (`Ctrl+V`) targets.

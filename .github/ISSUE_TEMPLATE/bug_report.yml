@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: VoPort Version
-      placeholder: "e.g. v1.4.1 (Build 224)"
+      placeholder: "e.g. v1.4.4 (Build 257)"
     validations:
       required: true
   - type: textarea
