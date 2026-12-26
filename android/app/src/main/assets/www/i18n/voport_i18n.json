@@ -3977,6 +3977,182 @@
       "ja": "再スキャン失敗：先にPCへ接続してください",
       "ko": "스캔 실패: 먼저 컴퓨터에 연결하세요",
       "es": "Error al reescanear: conecta primero una PC"
+    },
+    "quota.wallet_topup": {
+      "en": "Top-up {val}",
+      "zh-CN": "充值 {val}",
+      "zh-TW": "儲值 {val}",
+      "ja": "チャージ {val}",
+      "ko": "충전 {val}",
+      "es": "Recarga {val}"
+    },
+    "quota.wallet_bonus": {
+      "en": "Bonus {val}",
+      "zh-CN": "赠送 {val}",
+      "zh-TW": "贈送 {val}",
+      "ja": "ボーナス {val}",
+      "ko": "보너스 {val}",
+      "es": "Bono {val}"
+    },
+    "quota.wallet_balance": {
+      "en": "{cur} Balance",
+      "zh-CN": "{cur} 余额",
+      "zh-TW": "{cur} 餘額",
+      "ja": "{cur} 残高",
+      "ko": "{cur} 잔액",
+      "es": "Saldo {cur}"
+    },
+    "quota.wallet_total": {
+      "en": "Total {val}",
+      "zh-CN": "总额 {val}",
+      "zh-TW": "總額 {val}",
+      "ja": "合計 {val}",
+      "ko": "총액 {val}",
+      "es": "Total {val}"
+    },
+    "quota.wallet_ready": {
+      "en": "ACTIVE",
+      "zh-CN": "充裕",
+      "zh-TW": "充裕",
+      "ja": "利用可",
+      "ko": "정상",
+      "es": "ACTIVO"
+    },
+    "quota.wallet_low": {
+      "en": "LOW",
+      "zh-CN": "偏低",
+      "zh-TW": "偏低",
+      "ja": "残少",
+      "ko": "부족",
+      "es": "BAJO"
+    },
+    "quota.wallet_empty": {
+      "en": "EMPTY",
+      "zh-CN": "余额不足",
+      "zh-TW": "餘額不足",
+      "ja": "残高なし",
+      "ko": "소진",
+      "es": "AGOTADO"
+    },
+    "quota.ledger_title": {
+      "en": "Balances & Credits",
+      "zh-CN": "账户余额与积分",
+      "zh-TW": "帳戶餘額與積分",
+      "ja": "残高・クレジット",
+      "ko": "잔액 및 크레딧",
+      "es": "Saldos y créditos"
+    },
+    "quota.ledger_ap_title": {
+      "en": "CREDITS // LEDGER",
+      "zh-CN": "余额 // LEDGER",
+      "zh-TW": "餘額 // LEDGER",
+      "ja": "残高 // LEDGER",
+      "ko": "잔액 // LEDGER",
+      "es": "SALDOS // LEDGER"
+    },
+    "quota.ledger_cls_title": {
+      "en": "RESERVE LEDGER",
+      "zh-CN": "余额储备 · RESERVE",
+      "zh-TW": "餘額儲備 · RESERVE",
+      "ja": "残高リザーブ · RESERVE",
+      "ko": "잔액 보유 · RESERVE",
+      "es": "RESERVA · LEDGER"
+    },
+    "quota.ledger_tap_hint": {
+      "en": "Tap row to chat",
+      "zh-CN": "点击直达对话",
+      "zh-TW": "點擊直達對話",
+      "ja": "タップで会話",
+      "ko": "눌러서 대화",
+      "es": "Toca para chatear"
+    },
+    "set.read_scale_label": {
+      "en": "Reading Font Size",
+      "zh-CN": "阅读字号",
+      "zh-TW": "閱讀字號",
+      "ja": "本文の文字サイズ",
+      "ko": "읽기 글꼴 크기",
+      "es": "Tamaño de lectura"
+    },
+    "set.read_scale_sub": {
+      "en": "Scales Full Reply Reader, message previews & draft text only — keeps dials and layout intact",
+      "zh-CN": "仅缩放「展开全文」、消息预览与草稿文字，不挤压导航栏与额度卡片",
+      "zh-TW": "僅縮放「展開全文」、訊息預覽與草稿文字，不擠壓導覽列與額度卡片",
+      "ja": "全文表示・メッセージ要約・入力欄のみ拡大し、UI崩れを防ぎます",
+      "ko": "전체 답장·메시지 미리보기·입력창만 조절하여 레이아웃 깨짐을 방지합니다",
+      "es": "Escala solo el lector completo, vistas previas y borrador sin romper el diseño"
+    },
+    "set.scale_sm": {
+      "en": "Compact",
+      "zh-CN": "紧凑",
+      "zh-TW": "緊湊",
+      "ja": "小",
+      "ko": "작게",
+      "es": "Pequeño"
+    },
+    "set.scale_md": {
+      "en": "Standard",
+      "zh-CN": "标准",
+      "zh-TW": "標準",
+      "ja": "標準",
+      "ko": "보통",
+      "es": "Normal"
+    },
+    "set.scale_lg": {
+      "en": "Large",
+      "zh-CN": "舒适大字",
+      "zh-TW": "舒適大字",
+      "ja": "大",
+      "ko": "크게",
+      "es": "Grande"
+    },
+    "set.scale_xl": {
+      "en": "XL",
+      "zh-CN": "特大",
+      "zh-TW": "特大",
+      "ja": "特大",
+      "ko": "아주 크게",
+      "es": "Muy grande"
+    },
+    "set.read_scale_preview": {
+      "en": "Preview: Full reply text & Markdown will display at this size.",
+      "zh-CN": "预览：展开全文的 AI 回复正文与代码将按此字号显示。",
+      "zh-TW": "預覽：展開全文的 AI 回覆正文與程式碼將按此字號顯示。",
+      "ja": "プレビュー：全文表示の本文はこのサイズで表示されます。",
+      "ko": "미리보기: 전체 답장 본문이 이 크기로 표시됩니다.",
+      "es": "Vista previa: el texto completo se mostrará con este tamaño."
+    },
+    "sessions.retry_btn": {
+      "en": "Retry",
+      "zh-CN": "重试",
+      "zh-TW": "重試",
+      "ja": "再試行",
+      "ko": "다시 시도",
+      "es": "Reintentar"
+    },
+    "sessions.retry_hint": {
+      "en": "Model call failed — tap to retry on desktop",
+      "zh-CN": "模型调用报错，可一键点击桌面端重试",
+      "zh-TW": "模型呼叫報錯，可一鍵點擊桌面端重試",
+      "ja": "モデルエラー・デスクトップで再試行できます",
+      "ko": "모델 오류 — 데스크톱에서 바로 다시 시도",
+      "es": "Error del modelo — reintenta en el escritorio"
+    },
+    "sessions.retry_ok": {
+      "en": "Triggered Retry on desktop",
+      "zh-CN": "已触发桌面端重试",
+      "zh-TW": "已觸發桌面端重試",
+      "ja": "デスクトップで再試行しました",
+      "ko": "데스크톱에서 다시 시도를 실행했습니다",
+      "es": "Reintento enviado al escritorio"
+    },
+    "sessions.retry_fail": {
+      "en": "Retry failed: {err}",
+      "zh-CN": "重试失败：{err}",
+      "zh-TW": "重試失敗：{err}",
+      "ja": "再試行失敗：{err}",
+      "ko": "다시 시도 실패: {err}",
+      "es": "Error al reintentar: {err}"
     }
   }
 }

@@ -699,8 +699,8 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
   color: var(--ink);
-  font-size: 0.86rem;
-  line-height: 1.5;
+  font-size: calc(0.86rem * var(--read-scale, 1));
+  line-height: 1.54;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -711,10 +711,140 @@
   background: var(--surface);
   border: 1px solid var(--line-strong);
   color: var(--ink);
-  font-size: 0.88rem;
-  line-height: 1.62;
+  font-size: calc(0.88rem * var(--read-scale, 1));
+  line-height: 1.64;
   word-break: break-word;
 }
+
+.reply-reader-body .md-pre code {
+  font-size: calc(0.78rem * var(--read-scale, 1));
+}
+.reply-reader-body .md-table {
+  font-size: calc(0.8rem * var(--read-scale, 1));
+}
+.mini-sess-qtext,
+.sess-reply,
+.sess-prompt {
+  font-size: calc(0.82rem * var(--read-scale, 1));
+}
+.compose-input {
+  font-size: calc(0.92rem * (1 + (var(--read-scale, 1) - 1) * 0.65));
+}
+
+.read-scale-preview {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: calc(0.88rem * var(--read-scale, 1));
+  line-height: 1.55;
+}
+:root[data-skin="agentpager"] .read-scale-preview { border-radius: 0; }
+
+.reader-font-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  margin-right: 4px;
+}
+.reader-font-btn {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.reader-font-btn:active { background: var(--surface-3); color: var(--ink); }
+.reader-font-btn:disabled { opacity: 0.38; cursor: default; }
+:root[data-skin="agentpager"] .reader-font-stepper,
+:root[data-skin="agentpager"] .reader-font-btn { border-radius: 0; }
+:root[data-skin="impeccable"] .reader-font-stepper,
+:root[data-skin="impeccable"] .reader-font-btn { border-radius: 3px; }
+:root[data-skin="classic"] .reader-font-stepper,
+:root[data-skin="classic"] .reader-font-btn { border-radius: 4px; }
+
+.reply-reader-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reply-reader-foot .btn-filled { flex: 1; }
+.btn-retry-foot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--crit);
+  background: var(--crit-soft);
+  color: var(--crit);
+  font-size: 0.84rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-retry-foot[hidden] { display: none !important; }
+.btn-retry-foot:active { opacity: 0.8; transform: scale(0.97); }
+:root[data-skin="agentpager"] .btn-retry-foot { border-radius: 0; }
+:root[data-skin="impeccable"] .btn-retry-foot { border-radius: 3px; }
+:root[data-skin="classic"] .btn-retry-foot { border-radius: 4px; }
+
+.sess-retry-row {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--crit-soft);
+  border: 1px solid var(--crit);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sess-retry-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--crit);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sess-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--crit);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.sess-retry-btn:active { opacity: 0.85; transform: scale(0.96); }
+.sess-retry-btn:disabled { opacity: 0.55; cursor: default; }
+:root[data-skin="agentpager"] .sess-retry-row,
+:root[data-skin="agentpager"] .sess-retry-btn { border-radius: 0; }
+:root[data-skin="impeccable"] .sess-retry-row,
+:root[data-skin="impeccable"] .sess-retry-btn { border-radius: 3px; }
+:root[data-skin="classic"] .sess-retry-row,
+:root[data-skin="classic"] .sess-retry-btn { border-radius: 4px; }
 
 :root[data-skin="agentpager"] .reply-turn .reply-turn-bubble,
 :root[data-skin="agentpager"] .md-pre {

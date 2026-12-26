@@ -38,9 +38,14 @@ for _p in (str(HOST_DIR), str(APP_ROOT)):
 
 DEFAULT_HTTP_PORT = 8768
 DEFAULT_DISCOVER_PORT = 8769
+DEFAULT_UI_WIDTH = 920
+DEFAULT_UI_HEIGHT = 660
+MIN_UI_WIDTH = 680
+MIN_UI_HEIGHT = 520
 INTERNAL_SERVER_FLAG = "--_internal-mobile-server"
 INTERNAL_UI_WINDOW_FLAG = "--_internal-ui-window"
 TRAY_PID_FILE = Path.home() / ".voport" / "tray.pid"
+UI_WINDOW_STATE_FILE = Path.home() / ".voport" / "ui_window_state.json"
 SENSE_VOICE_DIR_NAME = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
 SILERO_VAD_FILENAME = "silero_vad.onnx"
 MACOS_ACCESSIBILITY_URL = (
@@ -174,6 +179,51 @@ def _find_chromium_app_browser() -> str | None:
     return None
 
 
+def load_ui_window_size(state_file: Path | None = None) -> tuple[int, int]:
+    """Load last saved desktop console window dimensions, clamped to safe bounds."""
+    path = state_file or UI_WINDOW_STATE_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        w = int(data.get("width", DEFAULT_UI_WIDTH))
+        h = int(data.get("height", DEFAULT_UI_HEIGHT))
+        w = max(MIN_UI_WIDTH, min(2400, w))
+        h = max(MIN_UI_HEIGHT, min(1600, h))
+        return w, h
+    except Exception:
+        return DEFAULT_UI_WIDTH, DEFAULT_UI_HEIGHT
+
+
+def save_ui_window_size(width: int, height: int, state_file: Path | None = None) -> None:
+    """Persist desktop console window dimensions atomically."""
+    path = state_file or UI_WINDOW_STATE_FILE
+    try:
+        w = max(MIN_UI_WIDTH, min(2400, int(width)))
+        h = max(MIN_UI_HEIGHT, min(1600, int(height)))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"width": w, "height": h}), encoding="utf-8")
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def open_logs_folder() -> bool:
+    """Open ~/.voport directory containing bridge logs and runtime state."""
+    target = Path.home() / ".voport"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(target)], stdin=subprocess.DEVNULL)
+            return True
+        if sys.platform == "win32":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+            return True
+        subprocess.Popen(["xdg-open", str(target)], stdin=subprocess.DEVNULL)
+        return True
+    except Exception:
+        return False
+
+
 def open_standalone_app_window(url: str) -> bool:
     """Fallback: open URL in a standalone chromeless app window (Edge/Chrome --app), never a messy tab."""
     browser = _find_chromium_app_browser()
@@ -185,11 +235,12 @@ def open_standalone_app_window(url: str) -> bool:
             else:
                 profile_dir = Path.home() / ".config" / "voport" / "app-window-profile"
             profile_dir.mkdir(parents=True, exist_ok=True)
+            win_w, win_h = load_ui_window_size()
             subprocess.Popen(
                 [
                     browser,
                     f"--app={url}",
-                    "--window-size=800,660",
+                    f"--window-size={win_w},{win_h}",
                     f"--user-data-dir={profile_dir}",
                     "--no-first-run",
                     "--no-default-browser-check",
@@ -864,6 +915,32 @@ def run_tray(
 
         threading.Thread(target=_run, name="tray-update-check", daemon=True).start()
 
+    def _on_restart_bridge(icon: Any, _item: Any) -> None:
+        def _run() -> None:
+            try:
+                controller.restart()
+                alive = controller.refresh_status()
+                if sys.platform == "darwin":
+                    _apply_macos_template_icon(icon, online=alive)
+                else:
+                    icon.icon = build_tray_icon_image(
+                        online=alive, lightweight=controller.active_lightweight
+                    )
+                icon.update_menu()
+                _safe_notify(
+                    icon,
+                    "VoPort AI",
+                    "桥接服务已重启。" if alive else "桥接服务重启完成，正在等待就绪。",
+                )
+            except Exception as exc:
+                _safe_notify(icon, "VoPort AI", f"重启桥接服务失败：{exc}")
+
+        threading.Thread(target=_run, name="tray-restart-bridge", daemon=True).start()
+
+    def _on_open_logs(_icon: Any, _item: Any) -> None:
+        if not open_logs_folder():
+            _safe_notify(icon, "VoPort AI", "无法打开日志目录 (~/.voport)。")
+
     from i18n import t as _t
     from version import APP_VERSION as _APP_VERSION
 
@@ -871,6 +948,8 @@ def run_tray(
         pystray.MenuItem(lambda _item: controller.status_line(), None, enabled=False),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(_t("host.tray.open_pair"), _on_open_pair, default=True),
+        pystray.MenuItem("重启桥接服务", _on_restart_bridge),
+        pystray.MenuItem("打开日志目录", _on_open_logs),
         pystray.MenuItem(f"检查更新 (v{_APP_VERSION})", _on_check_updates),
         pystray.MenuItem("检查/下载离线语音模型", _on_download_models),
     ]
@@ -948,15 +1027,25 @@ def run_tray(
 
             icon.run_detached(setup=_tray_setup)
 
+            win_w, win_h = load_ui_window_size()
             win = webview_mod.create_window(
                 "VoPort AI",
                 url=controller.pair_url,
-                width=860,
-                height=580,
-                resizable=False,
+                width=win_w,
+                height=win_h,
+                min_size=(MIN_UI_WIDTH, MIN_UI_HEIGHT),
+                resizable=True,
                 hidden=not show_window_on_start,
             )
             window_ref[0] = win
+
+            def _on_window_resized(w: int, h: int) -> None:
+                save_ui_window_size(w, h)
+
+            try:
+                win.events.resized += _on_window_resized
+            except Exception:
+                pass
 
             def _on_window_closing() -> bool:
                 if exiting[0]:
@@ -1207,13 +1296,24 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
             except Exception:
                 pass
 
-        webview.create_window(
+        win_w, win_h = load_ui_window_size()
+        win = webview.create_window(
             "VoPort AI",
             url=url,
-            width=860,
-            height=580,
-            resizable=False,
+            width=win_w,
+            height=win_h,
+            min_size=(MIN_UI_WIDTH, MIN_UI_HEIGHT),
+            resizable=True,
         )
+
+        def _on_resized(w: int, h: int) -> None:
+            save_ui_window_size(w, h)
+
+        try:
+            win.events.resized += _on_resized
+        except Exception:
+            pass
+
         webview.start(gui="cocoa" if sys.platform == "darwin" else None)
         return 0
     except Exception:

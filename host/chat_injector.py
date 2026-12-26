@@ -340,6 +340,14 @@ class MacChatInjector:
     def steer_queued(self, bundle_id):
         return self._run_helper(['--steer-queued', '--bundle-id', bundle_id], timeout=10)
 
+    def click_retry(self, bundle_id, session_id='', session_title=''):
+        args = ['--click-retry', '--bundle-id', bundle_id]
+        if session_id:
+            args.extend(['--session-id', str(session_id)])
+        if session_title:
+            args.extend(['--session-title', str(session_title)])
+        return self._run_helper(args, timeout=12)
+
     def submit(self, agent, prompt_permission=False):
         if agent not in AGENT_TARGETS:
             raise ChatInjectionError(f'未知 Agent: {agent}', code='unknown_agent')

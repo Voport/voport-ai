@@ -1777,22 +1777,41 @@ func inspectInteractivePrompt(win: AXUIElement) -> LivePromptMatch? {
     }
 
     // 1. Check for interactive radio/checkbox choice cards (2..8 options),
-    //    strictly filtering out repeated message-action toggles (e.g. "朗读", "Copy", "Good response")
+    //    strictly filtering out repeated message-action toggles (e.g. "朗读", "Copy", "Good response", "答得好")
+    //    and IDE view/diff mode toggles (e.g. "Display the source diff" / "Display the rich diff").
     let ignoredLabels: Set<String> = [
         "good response", "bad response", "thumbs up", "thumbs down",
         "like", "dislike", "helpful", "not helpful",
+        "答得好", "答得不好", "好评", "差评", "点赞", "点踩", "有帮助", "没有帮助",
         "read aloud", "stop reading", "listen", "speak",
-        "朗读", "停止朗读", "复制", "copy", "share", "分享", "收藏", "bookmark", "pin", "置顶"
+        "朗读", "停止朗读", "复制", "copy", "share", "分享", "收藏", "bookmark", "pin", "置顶",
+        "display the source diff", "display the rich diff", "source diff", "rich diff",
+        "inline diff", "side by side", "split view", "unified view", "preview", "code", "raw", "rendered"
     ]
+    func isIgnoredToggleLabel(_ raw: String) -> Bool {
+        let norm = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if ignoredLabels.contains(norm) { return true }
+        if norm.contains("source diff") || norm.contains("rich diff") || norm.contains("答得好") || norm.contains("答得不好") {
+            return true
+        }
+        return false
+    }
     func filterChoiceGroup(_ grp: [(AXUIElement, String, Bool, CGRect)]) -> [(AXUIElement, String, Bool, CGRect)]? {
-        let cleaned = grp.filter { !ignoredLabels.contains($0.1.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let cleaned = grp.filter { !isIgnoredToggleLabel($0.1) }
         guard cleaned.count >= 2 && cleaned.count <= 8 else { return nil }
         // Real choice options must have distinct labels (never 4x identical "朗读" buttons)
         let uniqueLabels = Set(cleaned.map { $0.1.lowercased().trimmingCharacters(in: .whitespacesAndNewlines) })
         guard uniqueLabels.count >= 2 && uniqueLabels.count == cleaned.count else { return nil }
-        // Options in a real choice card are vertically grouped closely together
+        // Options in a real choice card are vertically stacked (not horizontal icon pairs on the same row)
         let ys = cleaned.map { $0.3.minY }
-        if let minY = ys.min(), let maxY = ys.max(), (maxY - minY) > 460 {
+        let xs = cleaned.map { $0.3.minX }
+        guard let minY = ys.min(), let maxY = ys.max(), let minX = xs.min(), let maxX = xs.max() else {
+            return nil
+        }
+        if (maxY - minY) < 16 || (maxY - minY) > 460 {
+            return nil
+        }
+        if (maxX - minX) > 48 {
             return nil
         }
         return cleaned
@@ -1804,10 +1823,13 @@ func inspectInteractivePrompt(win: AXUIElement) -> LivePromptMatch? {
     if let chosenGroup = bestRadio ?? bestCheck {
         let isMulti = (bestRadio == nil)
         let topY = chosenGroup.map { $0.3.minY }.min() ?? 0
+        let bottomY = chosenGroup.map { $0.3.maxY }.max() ?? topY
         let leftX = chosenGroup.map { $0.3.minX }.min() ?? 0
         var liveActions: [(AXUIElement, PromptActionInfo)] = []
         for (btnEl, btnLbl, btnFrame) in buttons {
-            if abs(btnFrame.minY - topY) < 460 {
+            // Action buttons (Submit / Confirm / Skip) live directly below the choice list within 240px
+            let dy = btnFrame.minY - bottomY
+            if dy >= -20 && dy <= 240 && abs(btnFrame.minX - leftX) < 420 {
                 if isSubmitLabel(btnLbl) {
                     liveActions.append((btnEl, PromptActionInfo(id: "submit", label: btnLbl)))
                 } else if isDenyLabel(btnLbl) {
@@ -2595,6 +2617,82 @@ if args["--steer-queued"] != nil {
         }
     }
     emitJSON(ComposerActionOutput(ok: false, code: "no_steer_control", message: "未检测到桌面端排队控制按钮", strategy: nil), exitCode: 6)
+}
+
+if args["--click-retry"] != nil {
+    guard AXIsProcessTrusted() else {
+        emitJSON(ComposerActionOutput(ok: false, code: "permission_required", message: "Accessibility permission required", strategy: nil), exitCode: 3)
+    }
+    guard let app = findRunningApp(bundleId: bundleId) else {
+        emitJSON(ComposerActionOutput(ok: false, code: "app_not_running", message: "Target application is not running", strategy: nil), exitCode: 4)
+    }
+    _ = activateApp(app)
+    let appEl = AXUIElementCreateApplication(app.processIdentifier)
+    enableAppAccessibility(appEl)
+    usleep(120_000)
+
+    let targetTitleHint = (args["--session-title"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let targetSid = (args["--session-id"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    var candidateWin: AXUIElement? = nil
+    if !targetTitleHint.isEmpty || !targetSid.isEmpty {
+        let sw = switchSidebarSession(
+            app: app,
+            appEl: appEl,
+            sessionId: targetSid,
+            titleHint: targetTitleHint
+        )
+        candidateWin = sw.window
+    }
+    if candidateWin == nil {
+        candidateWin = primaryWindow(appEl)
+    }
+    guard let win = candidateWin else {
+        emitJSON(ComposerActionOutput(ok: false, code: "window_not_found", message: "未找到桌面端窗口", strategy: nil), exitCode: 5)
+    }
+
+    let retryKeywords: Set<String> = [
+        "retry", "try again", "regenerate", "retry request",
+        "重试", "重新尝试", "再试一次", "重新生成"
+    ]
+    let wf = axFrame(win)
+    var queue: [(AXUIElement, Int)] = [(win, 0)]
+    var visited = 0
+    var bestRetry: (el: AXUIElement, frame: CGRect, label: String)? = nil
+
+    while !queue.isEmpty && visited < 9500 {
+        let (el, depth) = queue.removeFirst()
+        visited += 1
+        if depth > 40 { continue }
+
+        let role = axString(el, kAXRoleAttribute)
+        if role == kAXButtonRole as String {
+            let lbl = elementLabel(el)
+            let norm = lbl.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let frame = axFrame(el) ?? .zero
+            if !norm.isEmpty && norm.count <= 28 && frame.width >= 24 && frame.height >= 16 {
+                let inMainArea = wf.map { $0.width <= 0 || (frame.midX - $0.minX) / $0.width >= 0.18 } ?? true
+                let isRetry = retryKeywords.contains(norm) || norm.hasPrefix("retry ") || norm.hasPrefix("重试")
+                if inMainArea && isRetry {
+                    if bestRetry == nil || frame.midY > bestRetry!.frame.midY {
+                        bestRetry = (el, frame, lbl)
+                    }
+                }
+            }
+        }
+        for c in axChildren(el) {
+            queue.append((c, depth + 1))
+        }
+    }
+
+    if let hit = bestRetry {
+        let pressed = AXUIElementPerformAction(hit.el, kAXPressAction as CFString) == .success
+        if !pressed {
+            syntheticClick(at: CGPoint(x: hit.frame.midX, y: hit.frame.midY))
+        }
+        usleep(140_000)
+        emitJSON(ComposerActionOutput(ok: true, code: "ok", message: "已点击桌面端「\(hit.label)」重试", strategy: "ax_retry_button"))
+    }
+    emitJSON(ComposerActionOutput(ok: false, code: "retry_button_not_found", message: "未在当前桌面会话检测到「重试 / Retry」按钮", strategy: nil), exitCode: 6)
 }
 
 // Default action: inject text, submit-only, or switch-only in target app's chat box
