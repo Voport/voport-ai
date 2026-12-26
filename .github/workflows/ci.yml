@@ -102,6 +102,8 @@ jobs:
             test_i18n \
             test_sounds \
             test_cli_discovery \
+            test_quota_store \
+            test_deepseek_quota \
             test_host.AudioStateTests \
             test_host.AntigravityTests \
             test_host.AntigravityJsonTests \

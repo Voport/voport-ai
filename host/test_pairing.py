@@ -335,13 +335,14 @@ class TestPairingServerEndpoints(unittest.TestCase):
             conn.close()
 
     def test_localhost_guard_helper(self):
-        self.assertTrue(ms.is_localhost_request("127.0.0.1", {}))
-        self.assertTrue(ms.is_localhost_request("::1", {}))
-        self.assertTrue(ms.is_localhost_request("::ffff:127.0.0.1", {}))
-        self.assertFalse(ms.is_localhost_request("192.168.8.43", {}))
-        self.assertFalse(ms.is_localhost_request("100.64.0.42", {}))
-        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"X-Forwarded-For": "1.2.3.4"}))
-        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"X-Forwarded-For": ""}))
+        self.assertTrue(ms.is_localhost_request("127.0.0.1", {"Host": "127.0.0.1:8768"}))
+        self.assertTrue(ms.is_localhost_request("::1", {"Host": "[::1]:8768"}))
+        self.assertTrue(ms.is_localhost_request("::ffff:127.0.0.1", {"Host": "localhost:8768"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {}))
+        self.assertFalse(ms.is_localhost_request("192.168.8.43", {"Host": "127.0.0.1:8768"}))
+        self.assertFalse(ms.is_localhost_request("100.64.0.42", {"Host": "localhost:8768"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": "1.2.3.4"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": ""}))
 
     def test_pair_page_and_pair_info_localhost_only(self):
         status, headers, raw = self._req("GET", "/pair")
@@ -586,6 +587,7 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertTrue(ms.is_localhost_request("::1", {"Host": "[::1]:8768"}))
         self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "evil.example:8768"}))
         self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "127.0.0.1.evil.com"}))
+        self.assertFalse(ms.is_localhost_request("127.0.0.1", {}))  # Missing Host header must be rejected
         self.assertFalse(ms.is_localhost_request("127.0.0.1", {"Host": "localhost", "X-Forwarded-For": "1.2.3.4"}))
 
         # Live HTTP check: Host: evil.example must get 403 on /api/pair-info
@@ -622,6 +624,18 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 self.assertNotIn("access-control-allow-origin", hdrs_l)
                 self.assertEqual(hdrs_l.get("x-content-type-options"), "nosniff")
                 self.assertEqual(hdrs_l.get("referrer-policy"), "no-referrer")
+
+                # 4. Files inside state._upload_dir are automatically allowed (fixed UPLOADS_DIR bug)
+                orig_up = self.state._upload_dir
+                try:
+                    self.state._upload_dir = Path(td)
+                    up_png = Path(td) / "uploaded.png"
+                    up_png.write_bytes(b"\x89PNG\r\n\x1a\nup")
+                    status, _, body = self._req("GET", f"/api/reply-media?path={up_png}&token=secret-media-tok")
+                    self.assertEqual(status, 200)
+                    self.assertEqual(body, b"\x89PNG\r\n\x1a\nup")
+                finally:
+                    self.state._upload_dir = orig_up
         finally:
             self.state.auth_token = orig_tok
 

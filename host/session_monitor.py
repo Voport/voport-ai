@@ -2923,20 +2923,26 @@ def _default_agent_roots(home: Path) -> dict[str, list[Path]]:
     if alt_codex_sessions.is_dir() and alt_codex_sessions not in codex_roots:
         codex_roots.append(alt_codex_sessions)
 
+    claude_desktop_bases: list[Path] = []
+    for cand_base in (
+        app_data,
+        home / "Library" / "Application Support",
+        home / ".config",
+        home / "AppData" / "Roaming",
+    ):
+        if cand_base not in claude_desktop_bases:
+            claude_desktop_bases.append(cand_base)
+    claude_desktop_roots: list[Path] = []
+    for base_d in claude_desktop_bases:
+        for app_dir in ("Claude", "Claude-3p"):
+            for sub in ("local-agent-mode-sessions", "claude-code-sessions", "claude_code_sessions", "sessions"):
+                claude_desktop_roots.append(base_d / app_dir / sub)
+
     return {
         "codex": codex_roots,
         "antigravity": [ag_brain],
         "claude": [cl_home / "projects"],
-        "claude-desktop": [
-            app_data / "Claude" / "local-agent-mode-sessions",
-            app_data / "Claude" / "claude-code-sessions",
-            app_data / "Claude" / "claude_code_sessions",
-            app_data / "Claude" / "sessions",
-            app_data / "Claude-3p" / "local-agent-mode-sessions",
-            app_data / "Claude-3p" / "claude-code-sessions",
-            app_data / "Claude-3p" / "claude_code_sessions",
-            app_data / "Claude-3p" / "sessions",
-        ],
+        "claude-desktop": claude_desktop_roots,
         "gemini": [home / ".gemini" / "tmp", home / ".gemini" / "sessions", home / ".gemini" / "chats"],
         "grokbuild": [home / ".grok" / "sessions", home / ".grokbuild" / "sessions"],
         "opencode": [local_share / "opencode", home / ".opencode"],

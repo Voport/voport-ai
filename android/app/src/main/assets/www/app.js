@@ -830,7 +830,12 @@
     const txt = ($("manualText") ? $("manualText").value : "") || "";
     const readyAtts = (state.selectedAttachments || [])
       .filter((a) => a && a.path && !a.uploading)
-      .map((a) => ({ id: a.id, name: a.name, path: a.path, thumb: a.thumb || "" }));
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        path: a.path,
+        thumb: (a.thumb && !String(a.thumb).startsWith("blob:")) ? a.thumb : "",
+      }));
     const hasAny = Boolean(
       txt.trim()
       || readyAtts.length

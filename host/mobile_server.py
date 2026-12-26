@@ -903,10 +903,9 @@ def is_localhost_request(client_ip: str | None, headers: Any) -> bool:
         if headers.get("X-Forwarded-For") is not None:
             return False
         raw_host = headers.get("Host")
-        if raw_host is not None:
-            host_only = _extract_host_without_port(str(raw_host))
-            if host_only not in LOCALHOST_HOSTS:
-                return False
+        host_only = _extract_host_without_port(str(raw_host or ""))
+        if host_only not in LOCALHOST_HOSTS:
+            return False
     return True
 
 
@@ -1983,16 +1982,17 @@ class MobileCompanionState:
                 allowed.pop(k, None)
 
     def is_reply_media_allowed(self, img_path: Path) -> bool:
-        """Allow serving only images inside UPLOADS_DIR or explicitly referenced by recent replies."""
+        """Allow serving only images inside self._upload_dir or explicitly referenced by recent replies."""
         try:
             resolved = img_path.resolve()
-        except Exception:
+        except OSError:
             return False
         try:
-            uploads_root = UPLOADS_DIR.resolve()
+            upload_dir = getattr(self, "_upload_dir", Path.home() / ".voport" / "uploads")
+            uploads_root = Path(upload_dir).resolve()
             if resolved == uploads_root or uploads_root in resolved.parents:
                 return True
-        except Exception:
+        except OSError:
             pass
         allowed = getattr(self, "_allowed_reply_media", None)
         return isinstance(allowed, dict) and str(resolved) in allowed
@@ -2274,7 +2274,7 @@ class MobileCompanionState:
                 "deduplicated": True,
             }
 
-        dest = upload_dir / f"{stamp}_{safe_orig}"
+        dest = upload_dir / f"{stamp}_{digest[:8]}_{safe_orig}"
         dest.write_bytes(raw)
         try:
             self.quota_store.record_upload_hash(digest, str(dest), safe_orig, len(raw), mime or "")
@@ -4419,6 +4419,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Frame-Options", "DENY")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.end_headers()
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
@@ -4517,6 +4519,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", cache_ctl)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(data)
