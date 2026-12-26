@@ -419,12 +419,20 @@ func urlLooksLikeSessionRoute(_ url: String) -> Bool {
 func activeWebAreaURL(_ win: AXUIElement) -> String {
     var stack: [(AXUIElement, Int)] = [(win, 0)]
     var visited = 0
+    var fallbackUrl = ""
     while let (node, depth) = stack.popLast(), visited < 2000 {
         visited += 1
         if axString(node, kAXRoleAttribute) == "AXWebArea" {
             let url = axString(node, kAXURLAttribute)
-            if !url.isEmpty && !url.hasPrefix("data:") {
-                return url
+            if !url.isEmpty && !url.hasPrefix("data:") && !url.hasPrefix("chrome-error:") {
+                let low = url.lowercased()
+                // Prefer internal app/session webviews over embedded external browser tabs (e.g. GitHub preview)
+                if urlLooksLikeSessionRoute(low) || low.hasPrefix("app://") || low.hasPrefix("http://127.0.0.1") || low.hasPrefix("http://localhost") {
+                    return url
+                }
+                if fallbackUrl.isEmpty {
+                    fallbackUrl = url
+                }
             }
         }
         if depth < 16 {
@@ -434,18 +442,32 @@ func activeWebAreaURL(_ win: AXUIElement) -> String {
             }
         }
     }
-    return ""
+    return fallbackUrl
 }
 
 func urlMatchesSessionId(_ url: String, sessionId: String) -> Bool {
     let u = url.lowercased()
-    let sid = sessionId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    var sid = sessionId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     if u.isEmpty || sid.isEmpty { return false }
-    let bare = sid.hasPrefix("local_") ? String(sid.dropFirst(6)) : sid
-    return u.contains("/c/\(sid)")
-        || u.contains("/\(sid)")
-        || u.contains("/local_\(bare)")
-        || u.contains("/\(bare)")
+    if let colonIdx = sid.firstIndex(of: ":") {
+        sid = String(sid[sid.index(after: colonIdx)...])
+    }
+    var bare = sid
+    for prefix in ["local_", "local-", "session-", "session_"] {
+        if bare.hasPrefix(prefix) {
+            bare = String(bare.dropFirst(prefix.count))
+            break
+        }
+    }
+    if bare.isEmpty { return false }
+    if u.contains("/c/\(sid)") || u.contains("/\(sid)") || u.contains("/local_\(bare)") || u.contains("/session-\(bare)") {
+        return true
+    }
+    // Universal match for UUID/long session IDs in path, query (?id= / ?sessionId=), or hash (#/...)
+    if bare.count >= 12 && u.contains(bare) {
+        return true
+    }
+    return false
 }
 
 func findSidebarGroup(_ win: AXUIElement) -> AXUIElement? {
@@ -644,7 +666,10 @@ func switchSidebarSession(
     // Scroll sidebar link/button into view and press it
     let preUrl = activeWebAreaURL(win)
     let preTitle = axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
-    let genericFixedTitles: Set<String> = ["workbuddy", "codebuddy", "claude", "codex", "antigravity", "chatgpt", ""]
+    let genericFixedTitles: Set<String> = [
+        "workbuddy", "workbuddy ai", "codebuddy", "claude", "codex",
+        "antigravity", "chatgpt", "deepseek", "deepseek harness", "muse", "grok", ""
+    ]
     let canVerifyByUrl = !sessionId.isEmpty && urlLooksLikeSessionRoute(preUrl)
     let canVerifyByTitle = !sessionTitleOnly.isEmpty && !genericFixedTitles.contains(preTitle.lowercased())
     let canVerifySwitch = canVerifyByUrl || canVerifyByTitle
