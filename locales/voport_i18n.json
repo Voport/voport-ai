@@ -418,6 +418,30 @@
       "ko": "고급: 주소 수동 입력",
       "es": "Avanzado: introducir dirección manualmente"
     },
+    "auth.re_pair_short": {
+      "en": "Re-pair needed",
+      "zh-CN": "需重新扫码",
+      "zh-TW": "需重新掃碼",
+      "ja": "再ペアリング必要",
+      "ko": "재페어링 필요",
+      "es": "Reemparejar"
+    },
+    "auth.token_expired_banner": {
+      "en": "This computer enabled or rotated its access token. Open Settings → Scan QR to re-pair.",
+      "zh-CN": "该电脑已启用或更新访问令牌，请前往「设置 → 扫码配对」重新扫描桌面端一码通二维码",
+      "zh-TW": "該電腦已啟用或更新存取權杖，請前往「設定 → 掃碼配對」重新掃描桌面端一碼通 QR 碼",
+      "ja": "このPCのアクセストークンが有効化または更新されました。「設定 → QR ペアリング」から再スキャンしてください。",
+      "ko": "이 PC의 액세스 토큰이 활성화되었거나 변경되었습니다. 설정 → QR 페어링에서 다시 스캔해 주세요.",
+      "es": "Este equipo activó o rotó su token de acceso. Ve a Ajustes → Escanear QR para volver a emparejar."
+    },
+    "auth.token_expired_toast": {
+      "en": "Access token updated — please scan QR to re-pair",
+      "zh-CN": "访问令牌已更新，请重新扫码配对",
+      "zh-TW": "存取權杖已更新，請重新掃碼配對",
+      "ja": "トークンが更新されました。QR を再スキャンしてください",
+      "ko": "액세스 토큰이 변경되었습니다. QR을 다시 스캔하세요",
+      "es": "Token actualizado: escanea el QR para volver a emparejar"
+    },
     "set.agents_title": {
       "en": "Agent Roster",
       "zh-CN": "Agent 入口管理",

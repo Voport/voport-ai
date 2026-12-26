@@ -3719,6 +3719,13 @@
     updateSettingsMeta();
   }
 
+  function notifyDeviceAuthExpired(dev) {
+    const label = dev ? getDeviceDisplayName(dev) : (state.activeHostLabel || t("net.this_pc"));
+    setConnVisual("offline", `${label} · ${t("auth.re_pair_short")}`);
+    showBanner(`${label} · ${t("auth.re_pair_short")}`, t("auth.token_expired_banner"), true);
+    showSnack(t("auth.token_expired_toast"), 4800);
+  }
+
   async function apiJson(path, opts, _retried) {
     const activeDev = getActiveDevice();
     const activeLabel = activeDev ? getDeviceDisplayName(activeDev) : (state.activeHostLabel || "当前电脑");
@@ -3730,6 +3737,12 @@
     const bodyPayload = typeof o.body === "string" ? o.body : (o.body ? JSON.stringify(o.body) : "");
     const res = await nativeRequest(method, state.activeBaseUrl + path, bodyPayload, o.timeoutMs || 25000, state.activeToken);
     if (!res.ok) {
+      if (res.status === 401) {
+        if (activeDev) activeDev._authFailed = true;
+        markActiveDeviceOffline(activeDev);
+        notifyDeviceAuthExpired(activeDev);
+        throw new Error(t("auth.token_expired_toast"));
+      }
       if (res.status === 403 && res.body) {
         try {
           const errObj = JSON.parse(res.body);
@@ -3791,10 +3804,14 @@
     const baseUrl = normalizeBase(hostPort);
     if (!baseUrl) return null;
     const res = await nativeRequest("GET", baseUrl + "/api/health", "", 2200, dev.token || "");
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 401) dev._authFailed = true;
+      return null;
+    }
     try {
       const data = JSON.parse(res.body);
       if (data && data.ok && (data.service === "voport-mobile" || data.service === "ai-passport-mobile")) {
+        dev._authFailed = false;
         return {
           device: dev,
           host: normalizeHostPort(hostPort),
@@ -3809,6 +3826,7 @@
   }
 
   function probeDevice(dev) {
+    if (dev) dev._authFailed = false;
     const hosts = getDeviceHosts(dev);
     if (!hosts.length) return Promise.resolve(null);
     if (hosts.length === 1) return probeSingleHost(dev, hosts[0]);
@@ -4049,7 +4067,7 @@
     showSnack(`正在连接 ${label}…`);
     const ok = await connectToDevice(dev, true, false);
     if (ok) showSnack(`已切换到 ${getDeviceDisplayName(dev)}（${shortTransportLabel(state.activeTransport)}）`);
-    else showSnack(`${label} 当前离线，请确认该设备服务端已启动`);
+    else if (!dev._authFailed) showSnack(`${label} 当前离线，请确认该设备服务端已启动`);
     return ok;
   }
 
@@ -4066,7 +4084,11 @@
       state.health = null;
       state.quotas = null;
       resetActiveDeviceRuntime(dev.id);
-      setConnVisual("offline", `${state.activeHostLabel || t("net.this_pc")} · ${t("common.disconnected")}`);
+      if (dev._authFailed) {
+        notifyDeviceAuthExpired(dev);
+      } else {
+        setConnVisual("offline", `${state.activeHostLabel || t("net.this_pc")} · ${t("common.disconnected")}`);
+      }
       renderDeviceList();
       renderHostDropdown();
       renderAgentToggleList();
@@ -4186,11 +4208,15 @@
     // NEVER silently hijack/switch them to another online computer!
     if (pinnedDev && !found) {
       markActiveDeviceOffline(pinnedDev);
-      showBanner(
-        `「${getDeviceDisplayName(pinnedDev)}」当前未连接`,
-        "请确认该设备服务端已启动，或点击右上角设备名手动切换其他电脑。",
-        true
-      );
+      if (pinnedDev._authFailed) {
+        notifyDeviceAuthExpired(pinnedDev);
+      } else {
+        showBanner(
+          `「${getDeviceDisplayName(pinnedDev)}」当前未连接`,
+          "请确认该设备服务端已启动，或点击右上角设备名手动切换其他电脑。",
+          true
+        );
+      }
       return false;
     }
 

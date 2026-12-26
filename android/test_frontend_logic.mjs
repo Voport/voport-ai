@@ -514,4 +514,6 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
   assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");
   assert.match(indexHtml, /id="toggleAddDeviceBtn"\s+class="settings-manual-link"/, "Manual add form toggle must be demoted to subtle text link");
+  assert.match(appJs, /function notifyDeviceAuthExpired\(/, "401 token mismatch must trigger friendly re-pair prompt");
+  assert.match(appJs, /res\.status === 401/, "apiJson & probeSingleHost must distinguish 401 token mismatch from offline");
 });
