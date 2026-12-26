@@ -412,3 +412,27 @@ test("All data-i18n and t() keys exist in locales/voport_i18n.json and version p
     "appUpdateVerPill must match AndroidManifest versionName",
   );
 });
+
+test("Full-Screen Chat overflow menu supports local Rename Session & Mark as Unread", () => {
+  assert.match(indexHtml, /id="readerRenameSessBtn"/, "Reader overflow menu must include Rename Session button");
+  assert.match(indexHtml, /id="readerMarkUnreadBtn"/, "Reader overflow menu must include Mark as Unread button");
+  assert.match(indexHtml, /id="renameSessionModal"/, "Rename Session modal must exist");
+  assert.match(appJs, /function getSessionDisplayTitle\(/, "Session display title helper must apply local aliases");
+  assert.match(appJs, /function markSessionUnreadManual\(/, "Manual mark-as-unread helper must exist");
+  assert.match(appJs, /prefSet\("session_aliases"/, "Session aliases must persist locally");
+  assert.match(appJs, /prefSet\("unread_session_ids"/, "Unread session IDs must persist locally");
+});
+
+test("Full-Screen Chat supports live auto-refresh, thinking bubble, new-reply pill, bg banner & back unread badge", () => {
+  assert.match(indexHtml, /id="readerBackBadge"/, "Back button must include unread badge element");
+  assert.match(indexHtml, /id="readerBgBanner"/, "Full-Screen Chat must include background session notification banner");
+  assert.match(indexHtml, /id="readerNewReplyLabel"/, "Scroll-to-bottom button must include new reply label");
+  assert.match(appJs, /function syncOpenReaderWithSessions\(/, "Open reader must auto-sync with session polling updates");
+  assert.match(appJs, /function buildReaderLiveStatusHtml\(/, "Running session must render live thinking/executing status bubble");
+  assert.match(appJs, /function showReaderBgBanner\(/, "Background session completion must show in-app banner");
+  assert.match(appJs, /function syncReaderBackBadge\(/, "Back button unread badge must sync with unread count");
+  assert.match(appJs, /syncOpenReaderWithSessions\(bundle\.sessions/, "fetchSessions must invoke syncOpenReaderWithSessions");
+  assert.match(stylesCss, /\.reader-bg-banner\b/, "CSS must style the background session banner");
+  assert.match(stylesCss, /\.reader-live-status\b/, "CSS must style the live thinking indicator");
+  assert.match(stylesCss, /\.reader-back-badge\b/, "CSS must style the back button unread badge");
+});

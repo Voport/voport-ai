@@ -2153,7 +2153,7 @@
       `;
     }).join("");
 
-    body.innerHTML = topBarHtml + turnsHtml;
+    body.innerHTML = topBarHtml + turnsHtml + buildReaderLiveStatusHtml();
     body.querySelectorAll("[data-copy-turn-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.copyTurnIdx);
@@ -2236,19 +2236,184 @@
       body.scrollTop = Math.max(0, prevTop + delta);
     } else {
       body.scrollTop = body.scrollHeight;
+      setReaderNewReplyHint(false);
+    }
+    syncReaderScrollBottomBtn();
+  }
+
+  function getActiveReaderSession(sessionsOverride) {
+    const meta = state.readerSessionMeta;
+    if (!meta || !meta.id) return null;
+    const pool = Array.isArray(sessionsOverride)
+      ? sessionsOverride
+      : ((state.sessionsData && Array.isArray(state.sessionsData.sessions)) ? state.sessionsData.sessions : []);
+    return pool.find((s) => s && s.id === meta.id && (!meta.deviceId || !s._deviceId || s._deviceId === meta.deviceId)) || null;
+  }
+
+  function buildReaderLiveStatusHtml(sessOverride) {
+    const sess = sessOverride || getActiveReaderSession();
+    if (!sess) return "";
+    const lc = String(sess.lifecycle || sess.state || "").toLowerCase();
+    if (lc !== "running") return "";
+    const step = String(sess.latest_step || "").trim();
+    return `
+      <div class="reader-live-status" id="readerLiveStatus">
+        <span class="reader-live-dot" aria-hidden="true"></span>
+        <div class="reader-live-body">
+          <span class="reader-live-title">${escapeHtml(t("reader.live_thinking"))}</span>
+          ${step ? `<span class="reader-live-step">${escapeHtml(step)}</span>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  function updateReaderLiveStatusOnly(sessOverride) {
+    const body = $("replyReaderBody");
+    if (!body) return;
+    const existing = body.querySelector("#readerLiveStatus");
+    const html = buildReaderLiveStatusHtml(sessOverride);
+    const wasNearBottom = (body.scrollHeight - body.scrollTop - body.clientHeight) <= 140;
+    if (!html) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) {
+      existing.outerHTML = html;
+    } else if (!body.querySelector(".reply-loading-state")) {
+      body.insertAdjacentHTML("beforeend", html);
+      if (wasNearBottom) body.scrollTop = body.scrollHeight;
     }
   }
 
-  async function fetchReplyTurns(turnsCount, preserveScroll) {
+  function setReaderNewReplyHint(active) {
+    state.readerHasNewReply = !!active;
+    const btn = $("readerScrollBottomBtn");
+    const lbl = $("readerNewReplyLabel");
+    if (!btn) return;
+    btn.classList.toggle("has-new-reply", !!active);
+    if (lbl) lbl.hidden = !active;
+    if (active) {
+      btn.hidden = false;
+    }
+  }
+
+  function syncReaderBackBadge() {
+    const badge = $("readerBackBadge");
+    if (!badge) return;
+    const drawer = $("replyReaderDrawer");
+    const openId = (drawer && !drawer.hidden && state.readerSessionMeta) ? String(state.readerSessionMeta.id || "") : "";
+    let count = 0;
+    if (state.unreadSessionIds && state.unreadSessionIds.size) {
+      state.unreadSessionIds.forEach((id) => {
+        if (!openId || String(id) !== openId) count += 1;
+      });
+    }
+    badge.hidden = count <= 0;
+    if (count > 0) {
+      badge.textContent = count > 99 ? "99+" : String(count);
+    }
+  }
+
+  let _readerBgBannerTimer = null;
+  function hideReaderBgBanner() {
+    if (_readerBgBannerTimer) {
+      clearTimeout(_readerBgBannerTimer);
+      _readerBgBannerTimer = null;
+    }
+    state.readerBgBannerSession = null;
+    const el = $("readerBgBanner");
+    if (el) el.hidden = true;
+  }
+
+  function showReaderBgBanner(sess, cue) {
+    const drawer = $("replyReaderDrawer");
+    const el = $("readerBgBanner");
+    if (!drawer || drawer.hidden || !el || !sess || !sess.id) return;
+    const ag = getAgentMeta(sess.agent || state.agent);
+    const lc = String(sess.lifecycle || sess.state || "").toLowerCase();
+    let statusKey = "reader.bg_done";
+    let tone = "done";
+    if (cue === "input_required" || lc === "waiting_approval" || lc === "waiting_answer") {
+      statusKey = "reader.bg_wait";
+      tone = "wait";
+    } else if (lc === "failed") {
+      statusKey = "reader.bg_fail";
+      tone = "fail";
+    } else if (cue === "task_interrupted" || lc === "interrupted") {
+      statusKey = "reader.bg_stop";
+      tone = "fail";
+    }
+    const title = getSessionDisplayTitle(sess.id, sess.title || "") || t("common.unnamed_session");
+    const iconEl = $("readerBgBannerIcon");
+    const titleEl = $("readerBgBannerTitle");
+    const subEl = $("readerBgBannerSub");
+    if (iconEl) iconEl.innerHTML = iconHtml(ag.icon, ag.name);
+    if (titleEl) titleEl.textContent = title;
+    if (subEl) subEl.textContent = `${ag.name} · ${t(statusKey)}`;
+    el.dataset.tone = tone;
+    state.readerBgBannerSession = sess;
+    el.hidden = false;
+    if (_readerBgBannerTimer) clearTimeout(_readerBgBannerTimer);
+    _readerBgBannerTimer = setTimeout(() => {
+      hideReaderBgBanner();
+    }, 4500);
+  }
+
+  function computeTurnsFingerprint(turns) {
+    if (!Array.isArray(turns) || !turns.length) return "0";
+    const last = turns[turns.length - 1] || {};
+    const txt = String(last.text || "");
+    return `${turns.length}|${last.role || ""}|${txt.length}|${txt.slice(-48)}|${last.ts || ""}`;
+  }
+
+  function computeReaderSessionSig(sess) {
+    if (!sess) return "";
+    const lc = String(sess.lifecycle || sess.state || "").toLowerCase();
+    const upd = Number(sess.updated_at_epoch || 0);
+    const prev = String(sess.reply_preview || "");
+    return `${lc}|${upd}|${prev.length}|${prev.slice(-32)}`;
+  }
+
+  function syncOpenReaderWithSessions(sessions) {
+    const drawer = $("replyReaderDrawer");
+    const meta = state.readerSessionMeta;
+    if (!drawer || drawer.hidden || !meta || !meta.id) return;
+    const matched = getActiveReaderSession(sessions);
+    if (!matched) return;
+    const lc = String(matched.lifecycle || matched.state || "").toLowerCase();
+    const retryFootBtn = $("replyReaderRetryBtn");
+    if (retryFootBtn) {
+      retryFootBtn.hidden = !(meta.agent === "antigravity" && lc === "failed");
+    }
+    updateReaderLiveStatusOnly(matched);
+    if (state.readerImmersive) {
+      syncImmersiveComposerUi();
+      renderImmersiveQueueBar();
+    }
+    const sig = computeReaderSessionSig(matched);
+    if (state.readerLastSessionSig && sig !== state.readerLastSessionSig) {
+      state.readerLastSessionSig = sig;
+      if (lc === "succeeded") markSessionRead(meta.id);
+      fetchReplyTurns(state.readerLoadedTurns || 3, false, { silent: true });
+    } else if (!state.readerLastSessionSig) {
+      state.readerLastSessionSig = sig;
+    }
+  }
+
+  async function fetchReplyTurns(turnsCount, preserveScroll, opts) {
     const meta = state.readerSessionMeta;
     const body = $("replyReaderBody");
     if (!meta || !body) return;
+    const silent = !!(opts && opts.silent);
+    if (silent && state.readerRefreshing) return;
+    const reqSessionId = meta.id;
     const sub = $("replyReaderSub");
 
     if (!state.readerTargetBaseUrl) {
-      body.innerHTML = `<p class="draft-empty">目标电脑当前未连接</p>`;
+      if (!silent) body.innerHTML = `<p class="draft-empty">目标电脑当前未连接</p>`;
       return;
     }
+    if (silent) state.readerRefreshing = true;
     try {
       const rawRes = await nativeRequest(
         "GET",
@@ -2257,19 +2422,25 @@
         15000,
         state.readerTargetToken
       );
+      if (!state.readerSessionMeta || state.readerSessionMeta.id !== reqSessionId) return;
       if (!rawRes.ok) throw new Error(rawRes.error || ("HTTP " + rawRes.status));
       const res = JSON.parse(rawRes.body || "{}");
       if (!res || !res.ok) {
-        if (!preserveScroll) {
-          body.innerHTML = `<p class="draft-empty">${escapeHtml((res && res.error) || "读取完整回复失败")}</p>`;
-        } else {
-          showSnack((res && res.error) || "加载更早记录失败");
+        if (!silent) {
+          if (!preserveScroll) {
+            body.innerHTML = `<p class="draft-empty">${escapeHtml((res && res.error) || "读取完整回复失败")}</p>`;
+          } else {
+            showSnack((res && res.error) || "加载更早记录失败");
+          }
         }
         return;
       }
       const turns = Array.isArray(res.turns) ? res.turns : [];
       const prevLoaded = state.readerLoadedTurns || 0;
       const prevCount = (state.readerLastTurns || []).length;
+      const prevFp = computeTurnsFingerprint(state.readerLastTurns);
+      const nextTurnsList = turns.length ? turns : (res.full_reply ? [{ role: "assistant", text: res.full_reply }] : []);
+      const nextFp = computeTurnsFingerprint(nextTurnsList);
       state.readerFullReplyText = res.full_reply || (turns.length ? turns[turns.length - 1].text : "");
       state.readerLoadedTurns = turnsCount;
       state.readerHasMore = !!res.has_more;
@@ -2279,7 +2450,7 @@
         state.readerHasMore = false;
       }
       state.readerLoadingMore = false;
-      state.readerLastTurns = turns.length ? turns : (state.readerFullReplyText ? [{ role: "assistant", text: state.readerFullReplyText }] : []);
+      state.readerLastTurns = nextTurnsList;
 
       if (sub) {
         if (state.readerImmersive) {
@@ -2290,20 +2461,37 @@
         }
       }
       if (!state.readerLastTurns.length) {
-        body.innerHTML = `<p class="draft-empty">${escapeHtml(t("reader.empty"))}</p>`;
+        if (!silent) body.innerHTML = `<p class="draft-empty">${escapeHtml(t("reader.empty"))}</p>`;
+        return;
+      }
+      if (silent) {
+        if (nextFp === prevFp) {
+          updateReaderLiveStatusOnly();
+          return;
+        }
+        const distFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight;
+        const wasNearBottom = distFromBottom <= 140;
+        renderReplyReaderContent(state.readerLastTurns, !wasNearBottom);
+        if (!wasNearBottom) {
+          setReaderNewReplyHint(true);
+        }
         return;
       }
       renderReplyReaderContent(state.readerLastTurns, preserveScroll);
     } catch (err) {
       state.readerLoadingMore = false;
-      if (!preserveScroll) {
-        body.innerHTML = `<p class="draft-empty">读取失败：${escapeHtml(err.message || String(err))}</p>`;
-      } else {
-        showSnack("加载更早对话失败：" + (err.message || String(err)));
-        if (state.readerLastTurns && state.readerLastTurns.length) {
-          renderReplyReaderContent(state.readerLastTurns, true);
+      if (!silent) {
+        if (!preserveScroll) {
+          body.innerHTML = `<p class="draft-empty">读取失败：${escapeHtml(err.message || String(err))}</p>`;
+        } else {
+          showSnack("加载更早对话失败：" + (err.message || String(err)));
+          if (state.readerLastTurns && state.readerLastTurns.length) {
+            renderReplyReaderContent(state.readerLastTurns, true);
+          }
         }
       }
+    } finally {
+      if (silent) state.readerRefreshing = false;
     }
   }
 
@@ -2377,7 +2565,12 @@
     const btn = $("readerScrollBottomBtn");
     if (!body || !btn) return;
     const distFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight;
-    btn.hidden = distFromBottom <= 140;
+    if (distFromBottom <= 140) {
+      setReaderNewReplyHint(false);
+      btn.hidden = true;
+    } else {
+      btn.hidden = false;
+    }
   }
 
   function syncImmersiveViewport() {
@@ -2533,6 +2726,86 @@
     });
   }
 
+  function loadSessionAliases() {
+    try {
+      const raw = prefGet("session_aliases", "{}");
+      const obj = JSON.parse(raw || "{}");
+      return (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveSessionAlias(sessionId, newTitle) {
+    const sid = String(sessionId || "").trim();
+    if (!sid) return;
+    if (!state.sessionAliases || typeof state.sessionAliases !== "object") {
+      state.sessionAliases = loadSessionAliases();
+    }
+    const clean = String(newTitle || "").trim();
+    if (clean) {
+      state.sessionAliases[sid] = clean;
+    } else {
+      delete state.sessionAliases[sid];
+    }
+    try {
+      prefSet("session_aliases", JSON.stringify(state.sessionAliases));
+    } catch (_) {}
+  }
+
+  function getSessionDisplayTitle(sessionId, rawTitle, groupProj) {
+    const sid = String(sessionId || "").trim();
+    const alias = sid && state.sessionAliases && state.sessionAliases[sid];
+    if (alias && String(alias).trim()) {
+      return String(alias).trim();
+    }
+    const base = String(rawTitle || "");
+    return groupProj ? stripProjectPrefixFromTitle(base, groupProj) : base;
+  }
+
+  function persistUnreadSessionIds() {
+    try {
+      const arr = Array.from(state.unreadSessionIds || []).slice(-120);
+      prefSet("unread_session_ids", JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  function markSessionUnreadManual(sessionId, agentId) {
+    const sid = String(sessionId || "").trim();
+    if (!sid) return;
+    if (!state.unreadSessionIds) state.unreadSessionIds = new Set();
+    const aid = agentId || state.agent;
+    const sel = getSelectedSession(aid);
+    if (sel && String(sel.id) === sid) {
+      setSelectedSession(aid, null);
+    }
+    state.unreadSessionIds.add(sid);
+    persistUnreadSessionIds();
+    syncUnreadBadge();
+    renderAgentSwitcher();
+    renderActivityView();
+    renderAgentSessionsPanel();
+  }
+
+  function openRenameSessionModal() {
+    const meta = state.readerSessionMeta;
+    const modal = $("renameSessionModal");
+    const input = $("renameSessionInput");
+    const origEl = $("renameSessModalOrig");
+    if (!meta || !meta.id || !modal || !input) return;
+    const rawTitle = meta.title || t("common.unnamed_session");
+    const curAlias = (state.sessionAliases && state.sessionAliases[meta.id]) || "";
+    if (origEl) origEl.textContent = t("reader.rename_orig", { title: rawTitle });
+    input.value = curAlias || rawTitle;
+    modal.hidden = false;
+    setTimeout(() => { input.focus(); input.select(); }, 50);
+  }
+
+  function closeRenameSessionModal() {
+    const modal = $("renameSessionModal");
+    if (modal) modal.hidden = true;
+  }
+
   async function openReplyReader(sessionId, title, agentId, deviceId, opts) {
     markSessionRead(sessionId);
     const drawer = $("replyReaderDrawer");
@@ -2595,13 +2868,17 @@
       deviceId: targetDevId,
       devLabel,
     };
+    state.readerLastSessionSig = computeReaderSessionSig(matchedSess);
+    state.readerRefreshing = false;
+    setReaderNewReplyHint(false);
+    hideReaderBgBanner();
     const retryFootBtn = $("replyReaderRetryBtn");
     if (retryFootBtn) {
       const isAgFailed = (agentId || state.agent) === "antigravity"
         && matchedSess && String(matchedSess.lifecycle || matchedSess.state || "").toLowerCase() === "failed";
       retryFootBtn.hidden = !isAgFailed;
     }
-    if (heading) heading.textContent = pureTitle || "完整回复";
+    if (heading) heading.textContent = getSessionDisplayTitle(sessionId, pureTitle || "完整回复");
     if (sub) {
       if (isImmersive) {
         const subParts = [projName, devLabel].filter(Boolean);
@@ -2612,11 +2889,16 @@
     }
     body.innerHTML = `<div class="reply-loading-state"><voport-loader size="44"></voport-loader><span>${escapeHtml(t("reader.loading_body"))}</span></div>`;
     drawer.hidden = false;
+    syncReaderBackBadge();
 
     await fetchReplyTurns(initTurns, false);
   }
 
   function closeReplyReader() {
+    hideReaderBgBanner();
+    setReaderNewReplyHint(false);
+    state.readerLastSessionSig = "";
+    state.readerRefreshing = false;
     if (state.composeTrayOpen) closeSkillPicker();
     mountComposeTrayTo(false);
     if (state.readerImmersive) {
@@ -5752,7 +6034,7 @@
           <span class="sess-main">
             <span class="sess-top-line">
               ${unread ? `<span class="sess-unread-dot" aria-hidden="true"></span>` : ""}
-              <span class="sess-title">${escapeHtml(sess.title || t("common.unnamed_session"))}</span>
+              <span class="sess-title">${escapeHtml(getSessionDisplayTitle(sess.id, sess.title) || t("common.unnamed_session"))}</span>
               <span class="sess-status-chip" data-tone="${tone}">${escapeHtml(sessionStatusText(sess))}</span>
             </span>
             ${sess.user_prompt ? `<span class="sess-prompt">${escapeHtml(t("desk.you_prefix"))}${escapeHtml(sess.user_prompt)}</span>` : ""}
@@ -6192,9 +6474,7 @@
     const unread = !selected && isSessionUnread(sess);
     const rowCls = unread ? `${cls} is-unread` : cls;
     const groupProj = (opts && opts.groupProject) ? String(opts.groupProject) : "";
-    const displayTitle = groupProj
-      ? stripProjectPrefixFromTitle(sess.title || "", groupProj)
-      : (sess.title || "");
+    const displayTitle = getSessionDisplayTitle(sess.id, sess.title || "", groupProj);
     const hasDraft = hasSessionDraft(sess.id, sess.agent || state.agent);
     return `
       <div class="${rowCls}"${attrStr}>
@@ -6521,6 +6801,7 @@
     if (activeChanged || needOthers || force || hasRunning) {
       trackAndPlaySessionSounds(bundle.sessions || []);
       trackAndPushSessionNotifications(bundle.sessions || []);
+      syncOpenReaderWithSessions(bundle.sessions || []);
       renderActivityView();
       renderAgentSessionsPanel();
       renderAgentSwitcher();
@@ -6894,32 +7175,39 @@
     let bestCue = null;
     let bestPrio = -1;
     let bestTime = -1;
+    let bestSess = null;
     const seenThisPass = new Set();
-    if (state.soundEnabled) {
-      sessions.forEach((s) => {
-        const key = s._globalKey || s.id;
-        if (seenThisPass.has(key)) return;
-        seenThisPass.add(key);
-        const lc = s.lifecycle || "idle";
-        const prev = state.prevLifecycles[key];
-        if (prev === lc) return;
-        // Only play "task_complete" when genuinely finishing an active session
-        if (lc === "succeeded" && prev !== "running" && prev !== "waiting_approval" && prev !== "waiting_answer") {
-          return;
-        }
-        const cue = lifecycleToSoundCue(lc);
-        if (!cue) return;
-        const prio = SOUND_CUE_PRIORITY[cue] || 0;
-        const upd = Number(s.updated_at_epoch || 0);
-        if (prio > bestPrio || (prio === bestPrio && upd > bestTime)) {
-          bestCue = cue;
-          bestPrio = prio;
-          bestTime = upd;
-        }
-      });
-    }
+    sessions.forEach((s) => {
+      const key = s._globalKey || s.id;
+      if (seenThisPass.has(key)) return;
+      seenThisPass.add(key);
+      const lc = s.lifecycle || "idle";
+      const prev = state.prevLifecycles[key];
+      if (prev === lc) return;
+      // Only play "task_complete" when genuinely finishing an active session
+      if (lc === "succeeded" && prev !== "running" && prev !== "waiting_approval" && prev !== "waiting_answer") {
+        return;
+      }
+      const cue = lifecycleToSoundCue(lc);
+      if (!cue) return;
+      const prio = SOUND_CUE_PRIORITY[cue] || 0;
+      const upd = Number(s.updated_at_epoch || 0);
+      if (prio > bestPrio || (prio === bestPrio && upd > bestTime)) {
+        bestCue = cue;
+        bestPrio = prio;
+        bestTime = upd;
+        bestSess = s;
+      }
+    });
     state.prevLifecycles = { ...state.prevLifecycles, ...current };
-    if (bestCue) playSoundCue(bestCue);
+    if (bestCue && state.soundEnabled) playSoundCue(bestCue);
+    if (bestSess && bestCue && bestCue !== "task_acknowledge") {
+      const drawer = $("replyReaderDrawer");
+      const openId = state.readerSessionMeta ? String(state.readerSessionMeta.id || "") : "";
+      if (drawer && !drawer.hidden && openId && String(bestSess.id) !== openId) {
+        showReaderBgBanner(bestSess, bestCue);
+      }
+    }
   }
 
   /* ==================== TASK STATUS PUSH NOTIFICATIONS ==================== */
@@ -6972,6 +7260,7 @@
         native.setUnreadBadgeCount(count);
       }
     } catch (_) {}
+    syncReaderBackBadge();
   }
 
   function isSessionUnread(sess) {
@@ -6984,11 +7273,12 @@
   function markSessionUnread(sess) {
     if (!sess || !sess.id) return;
     const sid = String(sess.id);
-    const readerOpen = $("replyReaderDrawer") && !$("replyReaderDrawer").hidden && state.readerSessionId === sid;
+    const readerOpen = $("replyReaderDrawer") && !$("replyReaderDrawer").hidden && state.readerSessionMeta && String(state.readerSessionMeta.id) === sid;
     const sel = getSelectedSession(sess.agent || state.agent);
     const currentlyFocused = state.tab === "voice" && sel && String(sel.id) === sid;
     if (readerOpen || currentlyFocused) return;
     state.unreadSessionIds.add(sid);
+    persistUnreadSessionIds();
     syncUnreadBadge();
   }
 
@@ -6997,6 +7287,7 @@
     const sid = String(sessionId);
     if (!state.unreadSessionIds.has(sid)) return;
     state.unreadSessionIds.delete(sid);
+    persistUnreadSessionIds();
     syncUnreadBadge();
     renderAgentSwitcher();
     renderActivityView();
@@ -8686,7 +8977,7 @@
             fetchSessions(true);
             fetchComposerState(true);
             if (state.readerImmersive && !$("replyReaderDrawer").hidden) {
-              fetchReplyTurns(state.readerTurns || 3, false);
+              fetchReplyTurns(state.readerLoadedTurns || 3, false, { silent: true });
             }
           }, 1100);
         } else {
@@ -9374,7 +9665,36 @@
         } catch (_) {
           b.scrollTop = b.scrollHeight;
         }
+        setReaderNewReplyHint(false);
         $("readerScrollBottomBtn").hidden = true;
+      });
+    }
+    if ($("readerBgBannerMain")) {
+      $("readerBgBannerMain").addEventListener("click", () => {
+        const s = state.readerBgBannerSession;
+        if (!s || !s.id) { hideReaderBgBanner(); return; }
+        haptic("click");
+        hideReaderBgBanner();
+        const targetAgent = s.agent || state.agent;
+        const targetDev = s._deviceId || state.activeDeviceId;
+        if (state.readerImmersive && (!targetDev || targetDev === state.activeDeviceId)) {
+          saveActiveSessionDraft();
+          if (targetAgent && targetAgent !== state.agent) {
+            state.agent = targetAgent;
+            renderAgentSwitcher();
+          }
+          setSelectedSession(targetAgent, s);
+          restoreActiveSessionDraft();
+          updateComposeMeta();
+        }
+        openReplyReader(s.id, s.title || "", targetAgent, targetDev, { immersive: state.readerImmersive });
+      });
+    }
+    if ($("readerBgBannerClose")) {
+      $("readerBgBannerClose").addEventListener("click", (e) => {
+        e.stopPropagation();
+        haptic("click");
+        hideReaderBgBanner();
       });
     }
     if ($("closeReplyReaderBtn")) {
@@ -9523,6 +9843,71 @@
           menu.hidden = true;
           $("readerMoreBtn").setAttribute("aria-expanded", "false");
         }
+      });
+    }
+    if ($("readerRenameSessBtn")) {
+      $("readerRenameSessBtn").addEventListener("click", () => {
+        haptic("click");
+        if ($("readerMoreMenu")) $("readerMoreMenu").hidden = true;
+        if ($("readerMoreBtn")) $("readerMoreBtn").setAttribute("aria-expanded", "false");
+        openRenameSessionModal();
+      });
+    }
+    if ($("readerMarkUnreadBtn")) {
+      $("readerMarkUnreadBtn").addEventListener("click", () => {
+        haptic("click");
+        if ($("readerMoreMenu")) $("readerMoreMenu").hidden = true;
+        if ($("readerMoreBtn")) $("readerMoreBtn").setAttribute("aria-expanded", "false");
+        const meta = state.readerSessionMeta;
+        if (!meta || !meta.id) return;
+        closeReplyReader();
+        markSessionUnreadManual(meta.id, meta.agent || state.agent);
+        showSnack(t("reader.marked_unread"));
+      });
+    }
+    if ($("renameSessionForm")) {
+      $("renameSessionForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        haptic("click");
+        const meta = state.readerSessionMeta;
+        const input = $("renameSessionInput");
+        if (!meta || !meta.id || !input) { closeRenameSessionModal(); return; }
+        const val = input.value.trim();
+        const isOrig = val === String(meta.title || "").trim();
+        saveSessionAlias(meta.id, isOrig ? "" : val);
+        const heading = $("replyReaderHeading");
+        if (heading) heading.textContent = getSessionDisplayTitle(meta.id, meta.title || "完整回复");
+        renderAgentSessionsPanel();
+        renderActivityView();
+        closeRenameSessionModal();
+        if (!val || isOrig) {
+          showSnack(t("reader.rename_reset_toast"));
+        } else {
+          showSnack(t("reader.renamed_toast", { name: val }));
+        }
+      });
+    }
+    if ($("renameSessResetBtn")) {
+      $("renameSessResetBtn").addEventListener("click", () => {
+        haptic("click");
+        const meta = state.readerSessionMeta;
+        if (meta && meta.id) {
+          saveSessionAlias(meta.id, "");
+          const heading = $("replyReaderHeading");
+          if (heading) heading.textContent = getSessionDisplayTitle(meta.id, meta.title || "完整回复");
+          renderAgentSessionsPanel();
+          renderActivityView();
+        }
+        closeRenameSessionModal();
+        showSnack(t("reader.rename_reset_toast"));
+      });
+    }
+    if ($("renameSessCancelBtn")) {
+      $("renameSessCancelBtn").addEventListener("click", () => { haptic("click"); closeRenameSessionModal(); });
+    }
+    if ($("renameSessionModal")) {
+      $("renameSessionModal").addEventListener("click", (e) => {
+        if (e.target === $("renameSessionModal")) closeRenameSessionModal();
       });
     }
     if ($("readerModelBtn")) {
@@ -10427,11 +10812,13 @@
       if (applyBtn) applyBtn.disabled = false;
       if (checkBtn) checkBtn.disabled = false;
     } else if (status === "error") {
+      if (detail) console.warn("[update] download/install error:", detail);
       if (wrapEl) wrapEl.hidden = true;
-      if (subEl) subEl.textContent = t("update.failed", { err: detail || "Network error" });
+      const friendly = t("update.check_failed_plain");
+      if (subEl) subEl.textContent = friendly;
       if (applyBtn) applyBtn.disabled = false;
       if (checkBtn) checkBtn.disabled = false;
-      showSnack(t("update.failed", { err: detail || "Network error" }), 3200);
+      showSnack(friendly, 3200);
     }
   };
 
@@ -10529,13 +10916,13 @@
           applyBtn.textContent = t("update.install_btn", { tag: info.latest_tag });
         }
       } else {
-        if (subEl) subEl.textContent = `已是最新版本（v${APP_CURRENT_VERSION}）`;
+        if (subEl) subEl.textContent = t("update.up_to_date", { ver: APP_CURRENT_VERSION });
         if (applyBtn) applyBtn.hidden = true;
       }
     } catch (err) {
+      console.warn("[update] check failed:", err);
       if (!silent) {
-        const msg = (err && err.message) ? err.message : String(err || "Network error");
-        if (subEl) subEl.textContent = t("update.failed", { err: msg });
+        if (subEl) subEl.textContent = t("update.check_failed_plain");
       }
     } finally {
       if (!silent && checkBtn) checkBtn.disabled = false;
@@ -10620,6 +11007,13 @@
     state.ghostPromptEnabled = prefGet("ghost_prompt_enabled", "1") !== "0";
     state.deskMaxItems = prefGet("desk_max_items", "auto");
     state.replyDefaultTurns = Math.max(1, Number(prefGet("reply_default_turns", "3")) || 3);
+    state.sessionAliases = loadSessionAliases();
+    try {
+      const savedUnread = JSON.parse(prefGet("unread_session_ids", "[]") || "[]");
+      if (Array.isArray(savedUnread) && savedUnread.length) {
+        savedUnread.forEach((id) => { if (id) state.unreadSessionIds.add(String(id)); });
+      }
+    } catch (_) {}
     applyReadScale(Number(prefGet("read_scale", "1")) || 1, false);
     state.screenTimeoutMode = prefGet("screen_timeout_mode", "system");
     state.screenTimeoutMinutes = Math.max(1, Number(prefGet("screen_timeout_min", "5")) || 5);
