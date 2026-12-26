@@ -410,7 +410,7 @@ func findMatchingWindow(_ appEl: AXUIElement, titleHint: String) -> (AXUIElement
 func urlLooksLikeSessionRoute(_ url: String) -> Bool {
     let u = url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     if u.isEmpty { return false }
-    if u.contains("/threads/") || u.contains("/local/") || u.contains("/c/") || u.contains("/chat/") || u.contains("/conversation/") {
+    if u.contains("/threads/") || u.contains("/local/") || u.contains("/cowork/") || u.contains("/c/") || u.contains("/chat/") || u.contains("/conversation/") {
         return true
     }
     return u.range(of: #"[0-9a-f]{8}-[0-9a-f]{4}-"#, options: .regularExpression) != nil
@@ -441,7 +441,11 @@ func urlMatchesSessionId(_ url: String, sessionId: String) -> Bool {
     let u = url.lowercased()
     let sid = sessionId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     if u.isEmpty || sid.isEmpty { return false }
-    return u.contains("/c/\(sid)") || u.contains("/\(sid)")
+    let bare = sid.hasPrefix("local_") ? String(sid.dropFirst(6)) : sid
+    return u.contains("/c/\(sid)")
+        || u.contains("/\(sid)")
+        || u.contains("/local_\(bare)")
+        || u.contains("/\(bare)")
 }
 
 func findSidebarGroup(_ win: AXUIElement) -> AXUIElement? {
