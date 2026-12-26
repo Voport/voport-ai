@@ -435,7 +435,7 @@
           <div class="qr-hint" id="qr-hint">相机直扫进网页 · <strong>VoPort App</strong> 扫码绑定<br><span class="qr-hint-sub">iPhone 点 Safari 分享 → <strong>添加到主屏幕</strong></span></div>
           <div class="uri-box">
             <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_WEB_URL_ESC__" aria-label="配对链接">
-            <button type="button" id="copy-btn">复制</button>
+            <button type="button" id="copy-btn" data-i18n="btn_copy">复制</button>
           </div>
         </div>
 
@@ -453,7 +453,7 @@
                 </svg>
               </div>
               <div>
-                <div class="apk-title">Android 客户端</div>
+                <div class="apk-title" data-i18n="apk_title">Android 客户端</div>
                 <div class="apk-sub">GitHub Latest · v__VOPORT_APP_VERSION_ESC__</div>
               </div>
             </div>
@@ -496,9 +496,9 @@
             <span style="font-size:12px;color:var(--ink-3);">切换 Codex 账号后会自动在此记住各账号余量；也可点击右上角添加独立 CODEX_HOME 目录。</span>
           </div>
           <div id="cx-prof-form" class="list-row" style="display:none;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap;">
-            <input id="cx-prof-label" type="text" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            <input id="cx-prof-home" type="text" placeholder="CODEX_HOME 目录（如 ~/.codex-work）" style="flex:2;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            <button type="button" id="cx-prof-add-btn" class="primary">添加目录</button>
+            <input id="cx-prof-label" type="text" data-i18n-placeholder="cx_label_ph" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            <input id="cx-prof-home" type="text" data-i18n-placeholder="cx_home_ph" placeholder="CODEX_HOME 目录（如 ~/.codex-work）" style="flex:2;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            <button type="button" id="cx-prof-add-btn" class="primary" data-i18n="btn_add_dir_submit">添加目录</button>
           </div>
         </div>
       </div>
@@ -519,21 +519,21 @@
           <div id="qp-add-form" class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <select id="qp-template" class="mirror-select" aria-label="选择模板">
-                <option value="deepseek">DeepSeek 官方 (CNY)</option>
+                <option value="deepseek" data-i18n="tpl_deepseek">DeepSeek 官方 (CNY)</option>
                 <option value="openrouter">OpenRouter (USD)</option>
-                <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
-                <option value="newapi">One API / New API 兼容接口</option>
-                <option value="custom">自定义 HTTP JSON 接口</option>
+                <option value="siliconflow" data-i18n="tpl_siliconflow">硅基流动 SiliconFlow (CNY)</option>
+                <option value="newapi" data-i18n="tpl_newapi">One API / New API 兼容接口</option>
+                <option value="custom" data-i18n="tpl_custom">自定义 HTTP JSON 接口</option>
               </select>
-              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / OpenRouter / 自建网关）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-name" type="text" data-i18n-placeholder="qp_name_ph" placeholder="显示名称（如 DeepSeek / OpenRouter / 自建网关）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-key" type="password" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-url" type="text" data-i18n-placeholder="qp_url_ph" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-key" type="password" data-i18n-placeholder="qp_key_ph" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             </div>
             <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
-              <input id="qp-jpath" type="text" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-currency" type="text" value="USD" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-jpath" type="text" data-i18n-placeholder="qp_jpath_ph" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-currency" type="text" value="USD" data-i18n-placeholder="qp_currency_ph" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。</span>
@@ -551,45 +551,45 @@
       <h1 class="page-heading" data-i18n="h_devices">设备与队列</h1>
       <div class="section-group">
         <div class="group-head">
-          <span class="group-title">已关联手机</span>
+          <span class="group-title" data-i18n="g_clients">已关联手机</span>
           <span id="local-clients-badge" class="badge">0 台在线</span>
         </div>
         <div class="list-card">
           <div class="list-body-pad" id="local-clients-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">暂无手机连接记录</span>
+            <span style="font-size:12px;color:var(--ink-3);" data-i18n="clients_empty">暂无手机连接记录</span>
           </div>
         </div>
       </div>
       <div class="section-group">
         <div class="group-head">
-          <span class="group-title">待发任务队列</span>
+          <span class="group-title" data-i18n="g_queues">待发任务队列</span>
           <span id="local-queue-badge" class="badge">0 条待发</span>
         </div>
         <div class="list-card">
           <div class="list-body-pad" id="local-queue-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">当前没有待发队列</span>
+            <span style="font-size:12px;color:var(--ink-3);" data-i18n="queues_empty">当前没有待发队列</span>
           </div>
         </div>
       </div>
     </section>
 
     <section id="view-settings" class="view" aria-label="本机设置">
-      <h1 class="page-heading">本机设置</h1>
+      <h1 class="page-heading" data-i18n="h_settings">本机设置</h1>
       <div class="section-group">
-        <div class="group-head"><span class="group-title">语音与存储</span></div>
+        <div class="group-head"><span class="group-title" data-i18n="g_voice_storage">语音与存储</span></div>
         <div class="list-card">
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span>离线语音识别</span><span id="voice-badge" class="badge badge-warn">检测中…</span></div>
-              <div id="voice-desc" class="row-desc">约 230 MB 离线模型，手机语音本机转写，零云端上传。</div>
+              <div class="row-title"><span data-i18n="voice_title">离线语音识别</span><span id="voice-badge" class="badge badge-warn">检测中…</span></div>
+              <div id="voice-desc" class="row-desc" data-i18n="voice_desc">约 230 MB 离线模型，手机语音本机转写，零云端上传。</div>
             </div>
             <div id="voice-controls" class="row-actions">
               <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
-                <option value="cn" selected>国内镜像优先</option>
-                <option value="auto">自动选源</option>
-                <option value="github">GitHub 官方源</option>
+                <option value="cn" selected data-i18n="mirror_cn">国内镜像优先</option>
+                <option value="auto" data-i18n="mirror_auto">自动选源</option>
+                <option value="github" data-i18n="mirror_github">GitHub 官方源</option>
               </select>
-              <button type="button" class="primary" id="download-models-btn">一键下载</button>
+              <button type="button" class="primary" id="download-models-btn" data-i18n="btn_download_asr">一键下载</button>
             </div>
             <div id="voice-progress" class="progress-wrap" style="display:none;">
               <div class="progress-track"><div id="voice-progress-fill" class="progress-fill"></div></div>
@@ -598,38 +598,38 @@
           </div>
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span>附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span></div>
-              <div id="upload-cleanup-desc" class="row-desc">自动清理 uploads 目录过期图片与文件。</div>
+              <div class="row-title"><span data-i18n="cleanup_title">附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span></div>
+              <div id="upload-cleanup-desc" class="row-desc" data-i18n="cleanup_desc">自动清理 uploads 目录过期图片与文件。</div>
             </div>
             <div class="row-actions">
-              <button type="button" id="upload-cleanup-toggle">关闭自动清理</button>
+              <button type="button" id="upload-cleanup-toggle" data-i18n="btn_cleanup_off">关闭自动清理</button>
               <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理天数">
-                <option value="7" selected>超过 7 天</option>
-                <option value="30">超过 30 天</option>
+                <option value="7" selected data-i18n="days_7">超过 7 天</option>
+                <option value="30" data-i18n="days_30">超过 30 天</option>
               </select>
-              <button type="button" id="upload-cleanup-now">立即清理</button>
+              <button type="button" id="upload-cleanup-now" data-i18n="btn_cleanup_now">立即清理</button>
             </div>
           </div>
         </div>
       </div>
 
       <div class="section-group">
-        <div class="group-head"><span class="group-title">网络与安全（点击地址可切换网页直连码 IP）</span></div>
+        <div class="group-head"><span class="group-title" data-i18n="g_network">网络与安全（点击地址可切换网页直连码 IP）</span></div>
         <div class="list-card">
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title">本机监听地址</div>
+              <div class="row-title" data-i18n="net_hosts_title">本机监听地址</div>
               <div class="host-list" id="host-list">__VOPORT_HOSTS_HTML__</div>
             </div>
-            <div class="row-actions"><button type="button" id="refresh-btn">刷新</button></div>
+            <div class="row-actions"><button type="button" id="refresh-btn" data-i18n="btn_refresh">刷新</button></div>
           </div>
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span>访问令牌认证</span><span id="auth-badge" class="badge __VOPORT_STATUS_CLASS__">__VOPORT_STATUS_TEXT__</span></div>
+              <div class="row-title"><span data-i18n="net_token_title">访问令牌认证</span><span id="auth-badge" class="badge __VOPORT_STATUS_CLASS__">__VOPORT_STATUS_TEXT__</span></div>
               <div class="row-desc">Token：<code id="token-val" style="font-family:var(--mono)">__VOPORT_TOKEN_DISPLAY__</code></div>
             </div>
             <div class="row-actions">
-              <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌">轮换令牌</button>
+              <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌" data-i18n="btn_rotate">轮换令牌</button>
             </div>
           </div>
         </div>
@@ -664,11 +664,11 @@
           </div>
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title">喜欢 VoPort AI？送我们一颗 ★ Star</div>
-              <div class="row-desc">开源免费，每一颗 GitHub Star 都是持续打磨与适配新 Agent 的最大动力。</div>
+              <div class="row-title" data-i18n="star_title">喜欢 VoPort AI？送我们一颗 ★ Star</div>
+              <div class="row-desc" data-i18n="star_desc">开源免费，每一颗 GitHub Star 都是持续打磨与适配新 Agent 的最大动力。</div>
             </div>
             <div class="row-actions">
-              <a id="pair-star-btn" href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-cta-btn">★ 去 GitHub 点赞 ↗</a>
+              <a id="pair-star-btn" href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-cta-btn" data-i18n="star_cta">★ 去 GitHub 点赞 ↗</a>
             </div>
           </div>
         </div>
@@ -678,7 +678,7 @@
   </div>
   <footer class="app-statusbar" aria-label="本机就绪状态与版本">
     <div class="status-ready-group">
-      <span class="ready-label"><span class="live-dot" aria-hidden="true"></span><span>本机已就绪</span></span>
+      <span class="ready-label"><span class="live-dot" aria-hidden="true"></span><span data-i18n="status_ready">本机已就绪</span></span>
       <div class="agent-chips" id="installed-agents-bar"></div>
     </div>
     <div class="status-meta-group">
@@ -739,7 +739,9 @@
     qrBox.innerHTML = latestPairData.web_svg || latestPairData.svg || '';
     uriInput.value = latestPairData.web_url || latestPairData.uri || '';
     if (qrHint) {
-      const isEn = (document.documentElement.getAttribute('lang') || '').toLowerCase().startsWith('en');
+      const isEn = (typeof pairLang !== 'undefined')
+        ? (pairLang === 'en')
+        : (document.documentElement.getAttribute('lang') || '').toLowerCase().startsWith('en');
       qrHint.innerHTML = isEn
         ? 'Camera for Web · <strong>VoPort App</strong> to Pair<br><span class="qr-hint-sub">iPhone: Safari Share → <strong>Add to Home Screen</strong></span>'
         : '相机直扫进网页 · <strong>VoPort App</strong> 扫码绑定<br><span class="qr-hint-sub">iPhone 点 Safari 分享 → <strong>添加到主屏幕</strong></span>';
@@ -792,54 +794,134 @@
       nav_balances: '额度中心',
       nav_devices: '设备与队列',
       nav_settings: '本机设置',
+      btn_copy: '复制',
+      apk_title: 'Android 客户端',
+      apk_hover_title: '安卓手机扫码下载 APK',
+      apk_hover_sub: '点击下方直接下载到电脑',
+      apk_hover_cue: '悬浮扫码 · 点击下载',
       h_balances: '额度中心',
       g_live_quotas: '本机已识别账号与实时余额',
       g_codex_accounts: 'Codex 多账号目录（自动记忆切换账号 · 支持独立 CODEX_HOME）',
       g_balances: 'API 服务商余额（本地 SQLite · 密钥仅存本机）',
       btn_refresh: '刷新',
       btn_add_dir: '+ 添加目录',
+      btn_add_dir_submit: '添加目录',
       btn_add_provider: '+ 添加服务商',
-      apk_hover_title: '安卓手机扫码下载 APK',
-      apk_hover_sub: '点击下方直接下载到电脑',
-      apk_hover_cue: '悬浮扫码 · 点击下载',
+      cx_label_ph: '账号备注（如 工作号 / 个人号）',
+      cx_home_ph: 'CODEX_HOME 目录（如 ~/.codex-work）',
+      tpl_deepseek: 'DeepSeek 官方 (CNY)',
+      tpl_siliconflow: '硅基流动 SiliconFlow (CNY)',
+      tpl_newapi: 'One API / New API 兼容接口',
+      tpl_custom: '自定义 HTTP JSON 接口',
+      qp_name_ph: '显示名称（如 DeepSeek / OpenRouter / 自建网关）',
+      qp_url_ph: '接口地址（官方模板可留空）',
+      qp_key_ph: 'API Key / Token（仅存本机）',
+      qp_jpath_ph: 'JSON 取值路径（如 data.balance）',
+      qp_currency_ph: '币种',
       qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口',
       qp_hint: '填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。',
       qp_test: '测试连接',
       qp_save: '保存并启用',
       h_devices: '设备与队列',
+      g_clients: '已关联手机',
+      clients_empty: '暂无手机连接记录',
+      g_queues: '待发任务队列',
+      queues_empty: '当前没有待发队列',
+      h_settings: '本机设置',
+      g_voice_storage: '语音与存储',
+      voice_title: '离线语音识别',
+      voice_desc: '约 230 MB 离线模型，手机语音本机转写，零云端上传。',
+      mirror_cn: '国内镜像优先',
+      mirror_auto: '自动选源',
+      mirror_github: 'GitHub 官方源',
+      btn_download_asr: '一键下载',
+      cleanup_title: '附件自动清理',
+      cleanup_desc: '自动清理 uploads 目录过期图片与文件。',
+      btn_cleanup_off: '关闭自动清理',
+      days_7: '超过 7 天',
+      days_30: '超过 30 天',
+      btn_cleanup_now: '立即清理',
+      g_network: '网络与安全（点击地址可切换网页直连码 IP）',
+      net_hosts_title: '本机监听地址',
+      net_token_title: '访问令牌认证',
+      btn_rotate: '轮换令牌',
       g_system: '系统与版本',
       sys_ver_title: 'VoPort 桌面端版本',
       btn_check_update: '检查更新',
       btn_apply_update: '升级到最新版本',
       sys_env_title: '系统权限与日志',
       btn_open_logs: '打开日志目录',
+      star_title: '喜欢 VoPort AI？送我们一颗 ★ Star',
+      star_desc: '开源免费，每一颗 GitHub Star 都是持续打磨与适配新 Agent 的最大动力。',
+      star_cta: '★ 去 GitHub 点赞 ↗',
+      status_ready: '本机已就绪',
     },
     en: {
       nav_connect: 'Connect',
       nav_balances: 'Quota Hub',
       nav_devices: 'Devices & Queue',
       nav_settings: 'Settings',
+      btn_copy: 'Copy',
+      apk_title: 'Android App',
+      apk_hover_title: 'Scan on Android to Download APK',
+      apk_hover_sub: 'Click below to download to this PC',
+      apk_hover_cue: 'Hover QR · Click',
       h_balances: 'Quota Hub',
       g_live_quotas: 'Recognized Accounts & Live Balances',
       g_codex_accounts: 'Codex Multi-Account Profiles (Auto-remember · Custom CODEX_HOME)',
       g_balances: 'API Provider Balances (Local SQLite · Keys stay on this PC)',
       btn_refresh: 'Refresh',
       btn_add_dir: '+ Add Dir',
+      btn_add_dir_submit: 'Add Dir',
       btn_add_provider: '+ Add Provider',
-      apk_hover_title: 'Scan on Android to Download APK',
-      apk_hover_sub: 'Click below to download to this PC',
-      apk_hover_cue: 'Hover QR · Click',
+      cx_label_ph: 'Label (e.g. Work / Personal)',
+      cx_home_ph: 'CODEX_HOME path (e.g. ~/.codex-work)',
+      tpl_deepseek: 'DeepSeek Official (CNY)',
+      tpl_siliconflow: 'SiliconFlow (CNY)',
+      tpl_newapi: 'One API / New API Compatible',
+      tpl_custom: 'Custom HTTP JSON Endpoint',
+      qp_name_ph: 'Display name (e.g. DeepSeek / OpenRouter / Gateway)',
+      qp_url_ph: 'Endpoint URL (optional for built-in)',
+      qp_key_ph: 'API Key / Token (stored locally only)',
+      qp_jpath_ph: 'JSON path (e.g. data.balance)',
+      qp_currency_ph: 'Currency',
       qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API compatible endpoint.',
       qp_hint: 'Click Test Connection to verify balance; saved accounts appear in the mobile Home Balance Ledger.',
       qp_test: 'Test Connection',
       qp_save: 'Save & Enable',
       h_devices: 'Devices & Queue',
+      g_clients: 'Paired Phones',
+      clients_empty: 'No paired phones yet',
+      g_queues: 'Pending Task Queue',
+      queues_empty: 'No pending tasks in queue',
+      h_settings: 'Settings',
+      g_voice_storage: 'Voice & Storage',
+      voice_title: 'Offline Speech Recognition',
+      voice_desc: '~230 MB offline model — voice is transcribed locally with zero cloud upload.',
+      mirror_cn: 'CN Mirror First',
+      mirror_auto: 'Auto Mirror',
+      mirror_github: 'GitHub Official',
+      btn_download_asr: 'Download',
+      cleanup_title: 'Auto-Clean Uploads',
+      cleanup_desc: 'Automatically remove expired images and files in uploads folder.',
+      btn_cleanup_off: 'Disable Cleanup',
+      days_7: 'Older than 7 days',
+      days_30: 'Older than 30 days',
+      btn_cleanup_now: 'Clean Now',
+      g_network: 'Network & Security (click an address to switch QR IP)',
+      net_hosts_title: 'Listening Addresses',
+      net_token_title: 'Access Token Auth',
+      btn_rotate: 'Rotate Token',
       g_system: 'System & Version',
       sys_ver_title: 'VoPort Desktop Version',
       btn_check_update: 'Check Updates',
       btn_apply_update: 'Install Update',
       sys_env_title: 'Permissions & Logs',
       btn_open_logs: 'Open Logs Folder',
+      star_title: 'Enjoying VoPort AI? Give us a ★ Star',
+      star_desc: 'Free and open source — every GitHub Star fuels more agents and polish.',
+      star_cta: '★ Star on GitHub ↗',
+      status_ready: 'Ready on Host',
     }
   };
   let pairLang = (function() {
@@ -852,16 +934,28 @@
   const pairLangBtn = document.getElementById('pair-lang-btn');
   function applyPairLang(lang) {
     pairLang = (lang === 'en') ? 'en' : 'zh';
+    document.documentElement.setAttribute('lang', pairLang === 'en' ? 'en' : 'zh-CN');
     try { localStorage.setItem('voport_pair_lang', pairLang); } catch (_) {}
     const dict = PAIR_I18N[pairLang];
     document.querySelectorAll('[data-i18n]').forEach(function(el) {
       const k = el.getAttribute('data-i18n');
       if (dict && dict[k]) el.textContent = dict[k];
     });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(function(el) {
+      const k = el.getAttribute('data-i18n-placeholder');
+      if (dict && dict[k]) el.setAttribute('placeholder', dict[k]);
+    });
     if (pairLangBtn) pairLangBtn.textContent = pairLang === 'en' ? '中文' : 'EN';
-    fetchLocalQueues();
-    fetchLocalClients();
-    fetchQuotaProviders();
+    renderQrMode();
+    if (typeof authBadge !== 'undefined' && authBadge) {
+      authBadge.textContent = pairLang === 'en' ? 'Token Auth Enabled' : '已开启访问令牌认证';
+    }
+    if (typeof syncQpTemplateFields === 'function') syncQpTemplateFields();
+    if (typeof fetchLocalQueues === 'function') fetchLocalQueues();
+    if (typeof fetchLocalClients === 'function') fetchLocalClients();
+    if (typeof fetchLiveQuotas === 'function') fetchLiveQuotas(false);
+    if (typeof loadCodexAccounts === 'function') loadCodexAccounts();
+    if (typeof fetchQuotaProviders === 'function') fetchQuotaProviders();
   }
   if (pairLangBtn) pairLangBtn.addEventListener('click', function() {
     applyPairLang(pairLang === 'zh' ? 'en' : 'zh');
@@ -1805,9 +1899,11 @@
   function renderCodexAccounts(accounts) {
     if (!cxAccList) return;
     const list = Array.isArray(accounts) ? accounts : [];
-    if (cxAccBadge) cxAccBadge.textContent = list.length + ' 个账号';
+    if (cxAccBadge) cxAccBadge.textContent = list.length + (pairLang === 'en' ? ' accounts' : ' 个账号');
     if (!list.length) {
-      cxAccList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">切换 Codex 账号后会自动在此记住各账号余量；也可下方登记独立 CODEX_HOME 目录并发实时监控。</span>';
+      cxAccList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">'
+        + (pairLang === 'en' ? 'Switched Codex accounts are remembered automatically here, or add a custom CODEX_HOME directory above.' : '切换 Codex 账号后会自动在此记住各账号余量；也可点击右上角添加独立 CODEX_HOME 目录。')
+        + '</span>';
       return;
     }
     cxAccList.innerHTML = list.map(function(acc) {
@@ -1886,12 +1982,13 @@
     });
   }
   loadCodexAccounts();
+  applyPairLang(pairLang);
 
   rotateBtn.addEventListener('click', function() {
-    callApi('/api/pair-rotate', 'POST', '已生成并启用新访问令牌，请重新扫码更新手机端配置。');
+    callApi('/api/pair-rotate', 'POST', pairLang === 'en' ? 'New access token generated. Re-scan QR on your phone.' : '已生成并启用新访问令牌，请重新扫码更新手机端配置。');
   });
   refreshBtn.addEventListener('click', function() {
-    callApi('/api/pair-info', 'GET', '已刷新本机 IP 与二维码。');
+    callApi('/api/pair-info', 'GET', pairLang === 'en' ? 'Refreshed listening IPs and QR code.' : '已刷新本机 IP 与二维码。');
   });
   copyBtn.addEventListener('click', async function() {
     try {
@@ -1901,9 +1998,9 @@
         uriInput.select();
         document.execCommand('copy');
       }
-      showToast('已复制配对链接到剪贴板。', false);
+      showToast(pairLang === 'en' ? 'Pairing link copied to clipboard.' : '已复制配对链接到剪贴板。', false);
     } catch (err) {
-      showToast('复制失败，请手动选中复制。', true);
+      showToast(pairLang === 'en' ? 'Copy failed — please copy manually.' : '复制失败，请手动选中复制。', true);
     }
   });
 })();
