@@ -504,4 +504,5 @@ test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day A
   assert.match(appJs, /\/api\/battle-record\?days=180/, "Frontend must query /api/battle-record?days=180");
   assert.match(appJs, /battle_record_cache/, "Frontend must persist cross-device Battle Record cache for offline hosts");
   assert.match(appJs, /function mergeBattleRecords\(/, "Cross-device account merger must exist");
+  assert.match(appJs, /br-acct-badge has-icon/, "Battle Record cross-device list must render real Agent icons");
 });

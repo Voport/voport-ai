@@ -10158,10 +10158,16 @@
         ? `${battleFmtTokens(battleMetricVal(a, range, "tokens"))} · ${battleMetricVal(a, range, "turns")}`
         : battleFmtUsd(battleMetricVal(a, range, "value"));
       const initials = String(a.name || "A").slice(0, 2).toUpperCase();
+      const agId = String(a.agent_id || "").trim();
+      const agMeta = agId ? getAgentMeta(agId) : null;
+      const badgeInner = (agMeta && agMeta.icon && ICON_MAP[agMeta.icon])
+        ? iconHtml(agMeta.icon, a.name || agMeta.name)
+        : escapeHtml(initials);
+      const badgeCls = (agMeta && agMeta.icon && ICON_MAP[agMeta.icon]) ? "br-acct-badge has-icon" : "br-acct-badge mono";
       return `
         <button type="button" class="br-acct-row ${isAct ? "active" : ""}" data-br-acct="${escapeHtml(a.account_key)}">
           <div class="br-acct-left">
-            <span class="br-acct-badge mono">${escapeHtml(initials)}</span>
+            <span class="${badgeCls}">${badgeInner}</span>
             <div class="br-acct-info">
               <span class="br-acct-name">${escapeHtml(a.name)}${rwHtml}</span>
               <span class="br-acct-meta">${escapeHtml(kindLbl)} · ${escapeHtml(a.sub || "")}${escapeHtml(devTag)}</span>
