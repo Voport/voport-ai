@@ -2340,10 +2340,43 @@ def _load_workbuddy_db_meta(agent_roots: list[Path]) -> dict[str, dict[str, Any]
 
 
 def _load_claude_desktop_meta(agent_roots: list[Path]) -> dict[str, dict[str, Any]]:
-    """Load Claude Desktop session metadata (title, project folder, canonical id)
-    from local-agent-mode-sessions/*/*/local_<uuid>.json across both Claude and Claude-3p.
+    """Load Claude Desktop session metadata (title, Space/Project name, folder, canonical id)
+    from local-agent-mode-sessions/*/*/spaces.json & local_<uuid>.json across both Claude and Claude-3p.
     """
     meta: dict[str, dict[str, Any]] = {}
+    space_names: dict[str, str] = {}
+    folder_to_space: dict[str, str] = {}
+    seen_space_files: set[Path] = set()
+    for root in agent_roots:
+        if not root.is_dir():
+            continue
+        try:
+            for sp in root.rglob("spaces.json"):
+                if sp in seen_space_files or not sp.is_file():
+                    continue
+                seen_space_files.add(sp)
+                try:
+                    raw = json.loads(sp.read_text(encoding="utf-8", errors="ignore"))
+                except Exception:
+                    continue
+                items = raw.get("spaces") if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+                if not isinstance(items, list):
+                    continue
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    sid = str(item.get("id") or "").strip()
+                    sname = _clean_line(str(item.get("name") or item.get("title") or ""), 64)
+                    if sid and sname:
+                        space_names[sid] = sname
+                    if sname and isinstance(item.get("folders"), list):
+                        for fobj in item["folders"]:
+                            fp = str(fobj.get("path") if isinstance(fobj, dict) else (fobj or "")).strip()
+                            if fp:
+                                folder_to_space[os.path.normpath(fp).lower()] = sname
+        except OSError:
+            continue
+
     seen_files: set[Path] = set()
     for root in agent_roots:
         if not root.is_dir():
@@ -2374,11 +2407,22 @@ def _load_claude_desktop_meta(agent_roots: list[Path]) -> dict[str, dict[str, An
                             cwd = fs
                             break
                 if not cwd:
-                    cwd = str(data.get("cwd") or data.get("workingDirectory") or "").strip()
+                    raw_cwd = str(data.get("cwd") or data.get("workingDirectory") or "").strip()
+                    # Ignore Claude's internal sandbox ".../local-agent-mode-sessions/.../outputs"
+                    norm_raw = raw_cwd.replace("\\", "/").lower()
+                    if raw_cwd and not ("local-agent-mode-sessions/" in norm_raw and norm_raw.endswith("/outputs")):
+                        cwd = raw_cwd
+                space_id = str(data.get("spaceId") or "").strip()
+                space_name = (
+                    space_names.get(space_id)
+                    or _clean_line(str(data.get("spaceName") or data.get("projectName") or ""), 64)
+                    or (folder_to_space.get(os.path.normpath(cwd).lower(), "") if cwd else "")
+                )
                 entry: dict[str, Any] = {
                     "canonical_id": raw_sid,
                     "title": title,
                     "cwd": cwd,
+                    "space": space_name,
                     "prefer_meta_cwd": bool(cwd),
                     "deleted": bool(data.get("isArchived") or data.get("deleted")),
                 }

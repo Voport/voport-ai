@@ -1568,8 +1568,18 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
                 "cliSessionId": "724206cf-c56a-4f90-b8c6-8272bc8311af",
                 "title": "voport 项目内容",
                 "userSelectedFolders": ["/Users/tester/My-AI/AI-Passport"],
+                "spaceId": "space-voport-1",
                 "createdAt": 1798100677513,
                 "lastActivityAt": 1798101725057,
+            }), encoding="utf-8")
+            (base / "spaces.json").write_text(json.dumps({
+                "spaces": [
+                    {
+                        "id": "space-voport-1",
+                        "name": "Voport",
+                        "folders": [{"path": "/Users/tester/My-AI/AI-Passport"}],
+                    }
+                ]
             }), encoding="utf-8")
             audit_lines = [
                 json.dumps({
@@ -1627,7 +1637,7 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             item = cd_items[0]
             self.assertEqual(item["id"], f"claude-desktop:{sid}")
             self.assertEqual(item["title"], "voport 项目内容")
-            self.assertEqual(item["project"], "AI-Passport")
+            self.assertEqual(item["project"], "Voport")
             self.assertEqual(item["lifecycle"], "succeeded")
             self.assertIn("已完成代码和 PRD 审阅", item["reply_preview"])
 
