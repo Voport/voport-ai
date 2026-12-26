@@ -1665,35 +1665,131 @@
     return "";
   }
 
-  function openImageLightbox(src, alt) {
+  const lightboxState = { items: [], index: 0 };
+
+  function renderLightboxSlide(overlay) {
+    if (!overlay || !lightboxState.items.length) return;
+    const total = lightboxState.items.length;
+    lightboxState.index = Math.max(0, Math.min(total - 1, lightboxState.index));
+    const cur = lightboxState.items[lightboxState.index];
+    const imgEl = overlay.querySelector(".img-lightbox-img");
+    const capEl = overlay.querySelector(".img-lightbox-cap");
+    const counterEl = overlay.querySelector(".img-lightbox-counter");
+    const prevBtn = overlay.querySelector(".img-lightbox-nav.is-prev");
+    const nextBtn = overlay.querySelector(".img-lightbox-nav.is-next");
+    if (imgEl) {
+      imgEl.style.transition = "none";
+      imgEl.style.transform = "translateX(0)";
+      imgEl.src = cur.src;
+      imgEl.alt = cur.alt || "";
+    }
+    if (capEl) {
+      capEl.textContent = cur.alt || "";
+      capEl.hidden = !cur.alt;
+    }
+    if (counterEl) {
+      counterEl.textContent = `${lightboxState.index + 1} / ${total}`;
+      counterEl.hidden = total <= 1;
+    }
+    if (prevBtn) prevBtn.hidden = total <= 1 || lightboxState.index <= 0;
+    if (nextBtn) nextBtn.hidden = total <= 1 || lightboxState.index >= total - 1;
+  }
+
+  function stepLightbox(overlay, delta) {
+    const next = lightboxState.index + delta;
+    if (next < 0 || next >= lightboxState.items.length) return false;
+    lightboxState.index = next;
+    haptic("click");
+    renderLightboxSlide(overlay);
+    return true;
+  }
+
+  function openImageLightbox(src, alt, gallery, startIndex) {
     if (!src) return;
+    const items = Array.isArray(gallery) && gallery.length
+      ? gallery.filter((it) => it && it.src)
+      : [{ src, alt: alt || "" }];
+    lightboxState.items = items;
+    lightboxState.index = (typeof startIndex === "number" && startIndex >= 0 && startIndex < items.length) ? startIndex : 0;
+
     let overlay = document.getElementById("replyImgLightbox");
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.id = "replyImgLightbox";
       overlay.className = "img-lightbox";
       overlay.innerHTML = `
+        <div class="img-lightbox-counter mono" hidden></div>
         <button type="button" class="img-lightbox-close" aria-label="Close">×</button>
-        <img class="img-lightbox-img" alt="" />
+        <button type="button" class="img-lightbox-nav is-prev" aria-label="Previous" hidden>‹</button>
+        <div class="img-lightbox-stage">
+          <img class="img-lightbox-img" alt="" draggable="false" />
+        </div>
+        <button type="button" class="img-lightbox-nav is-next" aria-label="Next" hidden>›</button>
         <div class="img-lightbox-cap"></div>
       `;
       overlay.addEventListener("click", (e) => {
-        if (e.target === overlay || e.target.classList.contains("img-lightbox-close")) {
+        if (e.target === overlay || e.target.classList.contains("img-lightbox-close") || e.target.classList.contains("img-lightbox-stage")) {
           overlay.classList.remove("is-open");
         }
       });
+      const prevBtn = overlay.querySelector(".img-lightbox-nav.is-prev");
+      const nextBtn = overlay.querySelector(".img-lightbox-nav.is-next");
+      if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(overlay, -1); });
+      if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(overlay, 1); });
+
+      // Smooth horizontal touch swipe for previous/next image
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchDx = 0;
+      let swiping = false;
+      overlay.addEventListener("touchstart", (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchDx = 0;
+        swiping = false;
+      }, { passive: true });
+      overlay.addEventListener("touchmove", (e) => {
+        if (!e.touches || e.touches.length !== 1 || lightboxState.items.length <= 1) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (!swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          swiping = true;
+        }
+        if (swiping) {
+          touchDx = dx;
+          const atEdge = (dx > 0 && lightboxState.index === 0) || (dx < 0 && lightboxState.index === lightboxState.items.length - 1);
+          const visualDx = atEdge ? dx * 0.28 : dx;
+          const imgEl = overlay.querySelector(".img-lightbox-img");
+          if (imgEl) {
+            imgEl.style.transition = "none";
+            imgEl.style.transform = `translateX(${visualDx}px)`;
+          }
+        }
+      }, { passive: true });
+      overlay.addEventListener("touchend", () => {
+        if (!swiping) return;
+        swiping = false;
+        const imgEl = overlay.querySelector(".img-lightbox-img");
+        if (Math.abs(touchDx) >= 48) {
+          const moved = stepLightbox(overlay, touchDx < 0 ? 1 : -1);
+          if (moved) return;
+        }
+        if (imgEl) {
+          imgEl.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)";
+          imgEl.style.transform = "translateX(0)";
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!overlay.classList.contains("is-open")) return;
+        if (e.key === "Escape") overlay.classList.remove("is-open");
+        else if (e.key === "ArrowLeft") stepLightbox(overlay, -1);
+        else if (e.key === "ArrowRight") stepLightbox(overlay, 1);
+      });
       document.body.appendChild(overlay);
     }
-    const imgEl = overlay.querySelector(".img-lightbox-img");
-    const capEl = overlay.querySelector(".img-lightbox-cap");
-    if (imgEl) {
-      imgEl.src = src;
-      imgEl.alt = alt || "";
-    }
-    if (capEl) {
-      capEl.textContent = alt || "";
-      capEl.hidden = !alt;
-    }
+    renderLightboxSlide(overlay);
     overlay.classList.add("is-open");
   }
 
@@ -2223,12 +2319,18 @@
         }, 1600);
       });
     });
-    body.querySelectorAll("[data-preview-img]").forEach((img) => {
+    const previewImgs = Array.from(body.querySelectorAll("[data-preview-img]"));
+    const previewGallery = previewImgs.map((el) => ({
+      src: el.getAttribute("data-preview-img") || el.src,
+      alt: el.alt || "",
+    })).filter((it) => it.src);
+    previewImgs.forEach((img, idx) => {
       img.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
         haptic("click");
-        openImageLightbox(img.getAttribute("data-preview-img") || img.src, img.alt || "");
+        const curSrc = img.getAttribute("data-preview-img") || img.src;
+        openImageLightbox(curSrc, img.alt || "", previewGallery, idx);
       });
     });
 

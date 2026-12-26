@@ -523,4 +523,6 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(appJs, /function notifyDeviceAuthExpired\(/, "401 token mismatch must trigger friendly re-pair prompt");
   assert.match(appJs, /res\.status === 401/, "apiJson & probeSingleHost must distinguish 401 token mismatch from offline");
   assert.match(appJs, /applyDeviceAppearance\(dev\);[\s\S]{0,400}renderQuotas\(null\);/, "Offline device switch must immediately switch appearance and clear previous device quotas/sessions");
+  assert.match(appJs, /function stepLightbox\(/, "Image lightbox must support multi-image gallery navigation");
+  assert.match(appJs, /img-lightbox-counter/, "Image lightbox must render current/total slide counter");
 });
