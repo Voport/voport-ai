@@ -71,8 +71,15 @@
         <div class="sync-strip">
           <div class="sync-meta">
             <span id="hostSummary" data-i18n="conn.connecting">正在连接设备服务端…</span>
+            <span id="lastSyncTime" class="sync-time mono">--:--:--</span>
           </div>
-          <span id="lastSyncTime" class="sync-time mono">--:--:--</span>
+          <button id="openBattleRecordBtn" class="battle-entry-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 20 6.5 20 17.5 12 22 4 17.5 4 6.5 12 2"></polygon>
+              <polygon points="12 7 16.5 9.5 16.5 14.5 12 17 7.5 14.5 7.5 9.5 12 7"></polygon>
+            </svg>
+            <span data-i18n="battle.entry_btn">战绩可查</span>
+          </button>
         </div>
 
         <div id="errorBanner" class="banner" role="alert" data-tone="error">
@@ -475,12 +482,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b274</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b275</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 274)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 275)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1225,6 +1232,37 @@
     </div>
   </div>
 
+  <!-- Fullscreen Sheet Drawer: Battle Record (战绩可查) -->
+  <div id="battleRecordDrawer" class="sheet-modal battle-record-modal" role="dialog" aria-modal="true" aria-labelledby="battleRecordHeading" hidden>
+    <div id="battleRecordBackdrop" class="sheet-backdrop"></div>
+    <div class="sheet-card battle-sheet-card">
+      <div class="sheet-head battle-sheet-head">
+        <div class="battle-head-left">
+          <button id="closeBattleRecordBtn" class="sheet-close-btn battle-back-btn" type="button" aria-label="关闭战绩可查">←</button>
+          <h2 id="battleRecordHeading" class="sheet-title battle-title" data-i18n="battle.title">战绩可查</h2>
+        </div>
+        <div class="battle-head-controls">
+          <div class="battle-pill-grp" role="group">
+            <button type="button" data-battle-range="7d" data-i18n="battle.range_7d">7天</button>
+            <button type="button" class="active" data-battle-range="30d" data-i18n="battle.range_30d">30天</button>
+          </div>
+          <div class="battle-pill-grp" role="group">
+            <button type="button" class="active" data-battle-metric="value" data-i18n="battle.metric_value">¥价值</button>
+            <button type="button" data-battle-metric="tokens" data-i18n="battle.metric_tokens">Token</button>
+            <button type="button" data-battle-metric="turns" data-i18n="battle.metric_turns">轮次</button>
+          </div>
+          <button id="refreshBattleRecordBtn" class="battle-refresh-btn" type="button" aria-label="刷新战绩">↻</button>
+        </div>
+      </div>
+      <div id="battleRecordBody" class="battle-body">
+        <div class="vp-loading-block">
+          <voport-loader size="44"></voport-loader>
+          <span data-i18n="battle.loading">正在汇总跨设备战绩与算力估值…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Immersive Fullscreen Desk Display Overlay (Portrait & Landscape, All 4 Skins) -->
   <div id="deskOverlay" class="desk-overlay" data-view="tasks" data-hud-idle="false" hidden>
     <header class="desk-hud">
@@ -1311,6 +1349,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=274"></script>
+  <script src="app.js?v=275"></script>
 </body>
 </html>

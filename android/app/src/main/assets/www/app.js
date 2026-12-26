@@ -2884,6 +2884,10 @@
     state.readerRefreshing = false;
     setReaderNewReplyHint(false);
     hideReaderBgBanner();
+    if (isImmersive) {
+      syncImmersiveComposerUi();
+      renderImmersiveQueueBar();
+    }
     const retryFootBtn = $("replyReaderRetryBtn");
     if (retryFootBtn) {
       const isAgFailed = (agentId || state.agent) === "antigravity"
@@ -9535,6 +9539,548 @@
     }
   }
 
+  /* ==================== BATTLE RECORD (战绩可查) ==================== */
+  const battleState = {
+    open: false,
+    loading: false,
+    range: "30d",
+    metric: "value",
+    selectedAccount: "",
+    selectedRadarIdx: 0,
+    selectedHmDate: "",
+    selectedBarIdx: -1,
+    merged: null,
+  };
+
+  function battleFmtCny(val) {
+    const n = Number(val || 0);
+    if (!Number.isFinite(n) || n <= 0) return "¥0";
+    if (n >= 100) return "¥" + Math.round(n).toLocaleString();
+    return "¥" + n.toFixed(1);
+  }
+
+  function battleFmtTokens(n) {
+    const v = Number(n || 0);
+    if (!Number.isFinite(v) || v <= 0) return "0";
+    if (v >= 1_000_000) return (v / 1_000_000).toFixed(v >= 10_000_000 ? 1 : 2) + "M";
+    if (v >= 1_000) return (v / 1_000).toFixed(v >= 100_000 ? 0 : 1) + "K";
+    return String(Math.round(v));
+  }
+
+  function battleFmtBal(val, cur, sym) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "--";
+    if (sym) return sym + (n >= 100 ? n.toFixed(1) : n.toFixed(2));
+    if (cur === "CNY" || cur === "RMB") return "¥" + n.toFixed(2);
+    if (cur === "USD") return "$" + n.toFixed(2);
+    return Math.round(n).toLocaleString() + (cur ? " " + cur : "");
+  }
+
+  function battleRunwayText(acct) {
+    const st = String(acct.runway_status || "");
+    if (st === "sampling") return { text: t("battle.runway_sampling"), cls: "muted" };
+    if (st === "idle") return { text: t("battle.runway_idle"), cls: "muted" };
+    if (st === "over_90") return { text: t("battle.runway_over90"), cls: "" };
+    if (typeof acct.runway_days === "number" && Number.isFinite(acct.runway_days)) {
+      return { text: t("battle.runway_days", { n: acct.runway_days }), cls: st === "warn" ? "warn" : "" };
+    }
+    return null;
+  }
+
+  function mergeBattleRecords(cacheObj) {
+    const entries = Object.values(cacheObj || {}).filter((p) => p && typeof p === "object" && Array.isArray(p.daily));
+    const hostSet = new Set();
+    const dailyMap = new Map();
+    const acctMap = new Map();
+    const agentMap = new Map();
+
+    for (const p of entries) {
+      const hname = String(p.host_name || "Host");
+      hostSet.add(hname);
+      for (const d of p.daily || []) {
+        const ds = String(d.date || "");
+        if (!ds) continue;
+        let cur = dailyMap.get(ds);
+        if (!cur) {
+          cur = { date: ds, tokens: 0, turns: 0, value_cny: 0, by_account: {} };
+          dailyMap.set(ds, cur);
+        }
+        cur.tokens += Number(d.tokens || 0);
+        cur.turns += Number(d.turns || 0);
+        cur.value_cny = Math.round((cur.value_cny + Number(d.value_cny || 0)) * 100) / 100;
+        const ba = d.by_account || {};
+        for (const [akey, av] of Object.entries(ba)) {
+          const prev = cur.by_account[akey] || { tokens: 0, turns: 0, value_cny: 0 };
+          cur.by_account[akey] = {
+            tokens: prev.tokens + Number(av.tokens || 0),
+            turns: prev.turns + Number(av.turns || 0),
+            value_cny: Math.round((prev.value_cny + Number(av.value_cny || 0)) * 100) / 100,
+          };
+        }
+      }
+      for (const a of p.accounts || []) {
+        const akey = String(a.account_key || "");
+        if (!akey) continue;
+        let cur = acctMap.get(akey);
+        if (!cur) {
+          cur = {
+            ...a,
+            hosts: new Set([hname]),
+          };
+          acctMap.set(akey, cur);
+        } else {
+          cur.hosts.add(hname);
+          cur.value_30d = Math.round((Number(cur.value_30d || 0) + Number(a.value_30d || 0)) * 100) / 100;
+          cur.value_7d = Math.round((Number(cur.value_7d || 0) + Number(a.value_7d || 0)) * 100) / 100;
+          cur.tokens_30d = Number(cur.tokens_30d || 0) + Number(a.tokens_30d || 0);
+          cur.tokens_7d = Number(cur.tokens_7d || 0) + Number(a.tokens_7d || 0);
+          cur.turns_30d = Number(cur.turns_30d || 0) + Number(a.turns_30d || 0);
+          cur.turns_7d = Number(cur.turns_7d || 0) + Number(a.turns_7d || 0);
+          cur.streak = Math.max(Number(cur.streak || 0), Number(a.streak || 0));
+          if (cur.balance == null && a.balance != null) {
+            cur.balance = a.balance;
+            cur.currency = a.currency;
+            cur.currency_symbol = a.currency_symbol;
+            cur.daily_burn = a.daily_burn;
+            cur.runway_days = a.runway_days;
+            cur.runway_status = a.runway_status;
+          }
+        }
+      }
+      for (const ag of p.agents || []) {
+        const aid = String(ag.agent_id || "");
+        if (!aid) continue;
+        let cur = agentMap.get(aid);
+        if (!cur) {
+          cur = { ...ag };
+          agentMap.set(aid, cur);
+        } else {
+          cur.value_30d = Math.round((Number(cur.value_30d || 0) + Number(ag.value_30d || 0)) * 100) / 100;
+          cur.value_7d = Math.round((Number(cur.value_7d || 0) + Number(ag.value_7d || 0)) * 100) / 100;
+          cur.tokens_30d = Number(cur.tokens_30d || 0) + Number(ag.tokens_30d || 0);
+          cur.tokens_7d = Number(cur.tokens_7d || 0) + Number(ag.tokens_7d || 0);
+          cur.turns_30d = Number(cur.turns_30d || 0) + Number(ag.turns_30d || 0);
+          cur.turns_7d = Number(cur.turns_7d || 0) + Number(ag.turns_7d || 0);
+        }
+      }
+    }
+
+    const daily = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-180);
+    const accounts = Array.from(acctMap.values())
+      .map((a) => ({ ...a, host_count: a.hosts ? a.hosts.size : 1 }))
+      .sort((a, b) => (b.value_30d - a.value_30d) || (b.tokens_30d - a.tokens_30d) || (b.turns_30d - a.turns_30d));
+    const agents = Array.from(agentMap.values())
+      .sort((a, b) => (b.value_30d - a.value_30d) || (b.tokens_30d - a.tokens_30d) || (b.turns_30d - a.turns_30d))
+      .slice(0, 6);
+
+    return {
+      hostCount: Math.max(1, hostSet.size),
+      daily,
+      accounts,
+      agents,
+    };
+  }
+
+  async function loadBattleRecord(force) {
+    battleState.loading = true;
+    const bodyEl = $("battleRecordBody");
+    if (bodyEl && !battleState.merged) {
+      bodyEl.innerHTML = `<div class="vp-loading-block"><voport-loader size="44"></voport-loader><span>${escapeHtml(t("battle.loading"))}</span></div>`;
+    }
+    let cache = {};
+    try {
+      cache = JSON.parse(prefGet("battle_record_cache", "{}") || "{}") || {};
+    } catch (_) {
+      cache = {};
+    }
+    const targets = [];
+    const seenIds = new Set();
+    for (const [devId, entry] of state.hostPool.entries()) {
+      if (entry && entry.online && entry.baseUrl) {
+        const dev = state.devices.find((d) => d.id === devId);
+        targets.push({ id: devId, baseUrl: entry.baseUrl, token: (dev && dev.token) || entry.token || "" });
+        seenIds.add(devId);
+      }
+    }
+    const activeDev = getActiveDevice();
+    if (state.activeBaseUrl && (!activeDev || !seenIds.has(activeDev.id))) {
+      targets.push({
+        id: activeDev ? activeDev.id : "active",
+        baseUrl: state.activeBaseUrl,
+        token: state.activeToken || "",
+      });
+    }
+
+    const qs = `/api/battle-record?days=180${force ? "&force=1" : ""}`;
+    await Promise.all(targets.map(async (tgt) => {
+      try {
+        const res = await nativeRequest("GET", tgt.baseUrl + qs, "", 18000, tgt.token);
+        if (res && res.ok && res.body) {
+          const data = JSON.parse(res.body);
+          if (data && data.ok) {
+            cache[tgt.id] = data;
+          }
+        }
+      } catch (_) {}
+    }));
+    try {
+      prefSet("battle_record_cache", JSON.stringify(cache));
+    } catch (_) {}
+
+    battleState.merged = mergeBattleRecords(cache);
+    battleState.loading = false;
+    renderBattleRecord();
+  }
+
+  function battleMetricVal(item, range, metric) {
+    const suf = range === "7d" ? "_7d" : "_30d";
+    if (metric === "tokens") return Number(item["tokens" + suf] || 0);
+    if (metric === "turns") return Number(item["turns" + suf] || 0);
+    return Number(item["value" + suf] || 0);
+  }
+
+  function battleDayMetricVal(dayObj, metric, acctKey) {
+    const src = acctKey ? ((dayObj.by_account && dayObj.by_account[acctKey]) || { tokens: 0, turns: 0, value_cny: 0 }) : dayObj;
+    if (metric === "tokens") return Number(src.tokens || 0);
+    if (metric === "turns") return Number(src.turns || 0);
+    return Number(src.value_cny || 0);
+  }
+
+  function battleFmtMetric(val, metric) {
+    if (metric === "tokens") return battleFmtTokens(val);
+    if (metric === "turns") return String(Math.round(Number(val || 0)));
+    return battleFmtCny(val);
+  }
+
+  function renderBattleRecord() {
+    const bodyEl = $("battleRecordBody");
+    if (!bodyEl) return;
+    const data = battleState.merged;
+    if (!data || (!data.accounts.length && !data.daily.some((d) => d.turns > 0 || d.tokens > 0))) {
+      bodyEl.innerHTML = `<div class="br-empty">${escapeHtml(t("battle.empty"))}</div>`;
+      return;
+    }
+
+    const range = battleState.range;
+    const metric = battleState.metric;
+    const daysN = range === "7d" ? 7 : 30;
+    const selKey = battleState.selectedAccount;
+    const selAcct = selKey ? data.accounts.find((a) => a.account_key === selKey) || null : null;
+
+    // 1. Hero Compute Value & ROI Card
+    const scopeList = selAcct ? [selAcct] : data.accounts;
+    let totalVal = 0;
+    let subVal = 0;
+    let apiVal = 0;
+    let subFee = 0;
+    let totalTokens = 0;
+    let totalTurns = 0;
+    let maxStreak = 0;
+    for (const a of scopeList) {
+      const v = battleMetricVal(a, range, "value");
+      totalVal += v;
+      if (a.kind === "api") {
+        apiVal += v;
+      } else {
+        subVal += v;
+        subFee += Number(a.sub_fee_30d || 145) * (daysN / 30);
+      }
+      totalTokens += battleMetricVal(a, range, "tokens");
+      totalTurns += battleMetricVal(a, range, "turns");
+      if (Number(a.streak || 0) > maxStreak) maxStreak = Number(a.streak || 0);
+    }
+    const actualSpend = subFee + apiVal;
+    const netSaved = Math.max(0, subVal - subFee);
+    const roiX = subFee > 0 && subVal > 0 ? (subVal / subFee) : 0;
+    const dailyAvgVal = totalVal / daysN;
+    const costPct = totalVal > 0 ? Math.max(6, Math.min(94, Math.round((actualSpend / Math.max(totalVal, actualSpend)) * 100))) : 50;
+
+    let personaTitle = t("battle.persona_starter");
+    if (selAcct) {
+      personaTitle = selAcct.name + (selAcct.sub ? " · " + selAcct.sub : "");
+    } else if (data.agents.length >= 4) {
+      personaTitle = t("battle.persona_balanced");
+    } else if (data.agents.length >= 2) {
+      personaTitle = t("battle.persona_dual");
+    } else if (totalTurns >= 10) {
+      personaTitle = t("battle.persona_deep");
+    }
+
+    const scopeTag = selAcct
+      ? t("battle.scope_single", { devices: selAcct.host_count || 1 })
+      : t("battle.scope_summary", { accounts: data.accounts.length, devices: data.hostCount });
+
+    let heroHtml = "";
+    if (selAcct && selAcct.kind === "api" && selAcct.balance != null) {
+      const rw = battleRunwayText(selAcct);
+      const balStr = battleFmtBal(selAcct.balance, selAcct.currency, selAcct.currency_symbol);
+      const burnStr = battleFmtBal(selAcct.daily_burn || 0, selAcct.currency, selAcct.currency_symbol);
+      heroHtml = `
+        <section class="br-card">
+          <div class="br-persona-top">
+            <span class="br-persona-title">${escapeHtml(personaTitle)}</span>
+            <span class="br-persona-tag mono">${escapeHtml(scopeTag)}</span>
+          </div>
+          <div class="br-hero-row">
+            <span class="br-hero-num mono br-tnum">${escapeHtml(balStr)}</span>
+            ${rw ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(rw.text)}</span>` : ""}
+          </div>
+          <p class="br-hero-desc">${escapeHtml(t("battle.hero_desc_api", { bal: balStr, burn: burnStr }))}</p>
+          <div class="br-kpi-grid">
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(balStr)}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.balance_label"))}</span>
+            </div>
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(burnStr)}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.daily_burn_label"))}</span>
+            </div>
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(rw ? rw.text : "--")}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.runway_label"))}</span>
+            </div>
+          </div>
+        </section>`;
+    } else {
+      const heroDesc = selAcct
+        ? t("battle.hero_desc_sub", { days: daysN, total: battleFmtCny(totalVal), daily: battleFmtCny(dailyAvgVal), streak: maxStreak })
+        : t("battle.hero_desc_all", { days: daysN, total: battleFmtCny(totalVal), sub: battleFmtCny(subVal), api: battleFmtCny(apiVal), daily: battleFmtCny(dailyAvgVal) });
+      heroHtml = `
+        <section class="br-card">
+          <div class="br-persona-top">
+            <span class="br-persona-title">${escapeHtml(personaTitle)}</span>
+            <span class="br-persona-tag mono">${escapeHtml(scopeTag)}</span>
+          </div>
+          <div class="br-hero-row">
+            <span class="br-hero-num mono br-tnum">≈ ${escapeHtml(battleFmtCny(totalVal))}</span>
+            ${roiX >= 1 ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(t("battle.roi_badge", { x: roiX.toFixed(1) }))}</span>` : ""}
+          </div>
+          <p class="br-hero-desc">${escapeHtml(heroDesc)}</p>
+          ${subVal > 0 ? `
+          <div class="br-roi-bar-wrap">
+            <div class="br-roi-track">
+              <span class="br-roi-cost" style="width:${costPct}%"></span>
+              <span class="br-roi-save"></span>
+            </div>
+            <div class="br-roi-meta">
+              <span>${escapeHtml(t("battle.actual_spend"))} <strong class="mono br-tnum">${escapeHtml(battleFmtCny(actualSpend))}</strong></span>
+              <span>${escapeHtml(t("battle.net_saved"))} <strong class="mono br-tnum">≈ ${escapeHtml(battleFmtCny(netSaved))}</strong></span>
+            </div>
+          </div>` : ""}
+          <div class="br-kpi-grid">
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(battleFmtCny(dailyAvgVal))}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.daily_avg"))}</span>
+            </div>
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(battleFmtTokens(totalTokens))}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.total_tokens"))}</span>
+            </div>
+            <div class="br-kpi-cell">
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(t("battle.streak_days", { n: maxStreak }))}</span>
+              <span class="br-kpi-lbl">${escapeHtml(t("battle.max_streak"))}</span>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    // 2. 6-Axis Hexagonal Radar SVG
+    const radarAxes = data.agents.slice(0, 6);
+    while (radarAxes.length < 6) {
+      radarAxes.push({ agent_id: `slot_${radarAxes.length}`, name: "—", value_30d: 0, value_7d: 0, tokens_30d: 0, tokens_7d: 0, turns_30d: 0, turns_7d: 0 });
+    }
+    const rVals = radarAxes.map((ag) => battleMetricVal(ag, range, metric));
+    const rMax = Math.max(1, ...rVals);
+    const cx = 155;
+    const cy = 110;
+    const R = 76;
+    const ringPolys = [0.33, 0.66, 1].map((scale) => {
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = (-Math.PI / 2) + (i * Math.PI / 3);
+        pts.push(`${(cx + Math.cos(ang) * R * scale).toFixed(1)},${(cy + Math.sin(ang) * R * scale).toFixed(1)}`);
+      }
+      return `<polygon class="br-radar-grid" points="${pts.join(" ")}"></polygon>`;
+    }).join("");
+    const axisLines = [];
+    const dataPts = [];
+    const dotsHtml = [];
+    const labelsHtml = [];
+    const activeRadarIdx = Math.max(0, Math.min(5, battleState.selectedRadarIdx));
+    for (let i = 0; i < 6; i++) {
+      const ang = (-Math.PI / 2) + (i * Math.PI / 3);
+      const ax = cx + Math.cos(ang) * R;
+      const ay = cy + Math.sin(ang) * R;
+      axisLines.push(`<line class="br-radar-axis" x1="${cx}" y1="${cy}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}"></line>`);
+      const norm = rVals[i] > 0 ? Math.max(0.16, Math.sqrt(rVals[i] / rMax)) : 0.08;
+      const px = cx + Math.cos(ang) * R * norm;
+      const py = cy + Math.sin(ang) * R * norm;
+      dataPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+      const isAct = i === activeRadarIdx;
+      dotsHtml.push(`<circle class="br-radar-dot ${isAct ? "active" : ""}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isAct ? 5.2 : 3.8}" data-br-radar="${i}"></circle>`);
+      const lx = cx + Math.cos(ang) * (R + 22);
+      const ly = cy + Math.sin(ang) * (R + 18) + 4;
+      const anchor = Math.abs(Math.cos(ang)) < 0.2 ? "middle" : (Math.cos(ang) > 0 ? "start" : "end");
+      labelsHtml.push(`<text class="br-radar-lbl ${isAct ? "active" : ""}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" data-br-radar="${i}">${escapeHtml(radarAxes[i].name)}</text>`);
+    }
+    const selRadarAg = radarAxes[activeRadarIdx];
+    const radarTipHtml = selRadarAg && selRadarAg.name !== "—"
+      ? `<span>${escapeHtml(selRadarAg.name)}</span><strong class="mono br-tnum">${escapeHtml(battleFmtCny(battleMetricVal(selRadarAg, range, "value")))} · ${escapeHtml(battleFmtTokens(battleMetricVal(selRadarAg, range, "tokens")))} · ${escapeHtml(String(battleMetricVal(selRadarAg, range, "turns")))}</strong>`
+      : `<span>${escapeHtml(t("battle.radar_empty"))}</span>`;
+
+    const radarHtml = `
+      <section class="br-card">
+        <div class="br-sec-head">
+          <span class="br-sec-title">${escapeHtml(t("battle.radar_title"))}</span>
+          <span class="br-sec-sub">${escapeHtml(t("battle.radar_sub"))}</span>
+        </div>
+        <div class="br-radar-wrap">
+          <svg class="br-radar-svg" viewBox="0 0 310 220" aria-hidden="true">
+            ${ringPolys}
+            ${axisLines.join("")}
+            <polygon class="br-radar-area" points="${dataPts.join(" ")}"></polygon>
+            ${dotsHtml.join("")}
+            ${labelsHtml.join("")}
+          </svg>
+          <div class="br-tip">${radarTipHtml}</div>
+        </div>
+      </section>`;
+
+    // 3. 180-Day Rounded Activity Heatmap (26 × 7 = 182 slots, pad leading empty if < 182)
+    const hmDays = data.daily.slice(-180);
+    const hmVals = hmDays.map((d) => battleDayMetricVal(d, metric, selKey));
+    const hmMax = Math.max(1, ...hmVals);
+    const hmCells = hmDays.map((d, idx) => {
+      const v = hmVals[idx];
+      let lv = 0;
+      if (v > 0) {
+        const ratio = v / hmMax;
+        lv = ratio >= 0.75 ? 4 : ratio >= 0.45 ? 3 : ratio >= 0.18 ? 2 : 1;
+      }
+      const isSel = battleState.selectedHmDate === d.date;
+      return `<button type="button" class="br-hm-cell ${isSel ? "selected" : ""}" data-lv="${lv}" data-br-hm="${escapeHtml(d.date)}" aria-label="${escapeHtml(d.date)}"></button>`;
+    }).join("");
+    const selHmObj = battleState.selectedHmDate ? hmDays.find((d) => d.date === battleState.selectedHmDate) : null;
+    const hmReadout = selHmObj
+      ? `${selHmObj.date} · ${battleFmtMetric(battleDayMetricVal(selHmObj, metric, selKey), metric)}`
+      : t("battle.heatmap_hint");
+
+    const heatmapHtml = `
+      <section class="br-card">
+        <div class="br-sec-head">
+          <span class="br-sec-title">${escapeHtml(t("battle.heatmap_title"))}</span>
+          <span class="br-sec-sub">${escapeHtml(t("battle.heatmap_sub"))}</span>
+        </div>
+        <div class="br-hm-grid">${hmCells}</div>
+        <div class="br-hm-foot">
+          <span class="mono br-tnum">${escapeHtml(hmReadout)}</span>
+          <span class="br-hm-legend">
+            <span>${escapeHtml(t("battle.heatmap_less"))}</span>
+            <i style="background:var(--br-h0)"></i>
+            <i style="background:var(--br-h1)"></i>
+            <i style="background:var(--br-h2)"></i>
+            <i style="background:var(--br-h3)"></i>
+            <i style="background:var(--br-h4)"></i>
+            <span>${escapeHtml(t("battle.heatmap_more"))}</span>
+          </span>
+        </div>
+      </section>`;
+
+    // 4. 30-Day Continuous Monochrome Trend Bars
+    const barDays = data.daily.slice(-30);
+    const barVals = barDays.map((d) => battleDayMetricVal(d, metric, selKey));
+    const barMax = Math.max(1, ...barVals);
+    const selBarIdx = (battleState.selectedBarIdx >= 0 && battleState.selectedBarIdx < barDays.length)
+      ? battleState.selectedBarIdx
+      : (barDays.length - 1);
+    const barsHtml = barDays.map((d, idx) => {
+      const v = barVals[idx];
+      const hPct = v > 0 ? Math.max(8, Math.round((v / barMax) * 100)) : 4;
+      const isAct = idx === selBarIdx;
+      return `<button type="button" class="br-bar-col ${isAct ? "active" : ""}" data-br-bar="${idx}" aria-label="${escapeHtml(d.date)}"><span class="br-bar-pill" style="height:${hPct}%"></span></button>`;
+    }).join("");
+    const selBarDay = barDays[selBarIdx];
+    const barReadout = selBarDay
+      ? `${selBarDay.date} · ${battleFmtMetric(barVals[selBarIdx], metric)}`
+      : t("battle.trend_sub");
+    const firstBarLbl = barDays[0] ? barDays[0].date.slice(5) : "";
+    const midBarLbl = barDays[Math.floor(barDays.length / 2)] ? barDays[Math.floor(barDays.length / 2)].date.slice(5) : "";
+    const lastBarLbl = barDays[barDays.length - 1] ? barDays[barDays.length - 1].date.slice(5) : "";
+
+    const trendHtml = `
+      <section class="br-card">
+        <div class="br-sec-head">
+          <span class="br-sec-title">${escapeHtml(t("battle.trend_title"))}</span>
+          <span class="br-sec-sub mono br-tnum">${escapeHtml(barReadout)}</span>
+        </div>
+        <div class="br-bar-chart">${barsHtml}</div>
+        <div class="br-bar-axis mono">
+          <span>${escapeHtml(firstBarLbl)}</span>
+          <span>${escapeHtml(midBarLbl)}</span>
+          <span>${escapeHtml(lastBarLbl)}</span>
+        </div>
+      </section>`;
+
+    // 5. Cross-Device Account Leaderboard
+    const sortedAccts = data.accounts.slice().sort((a, b) => battleMetricVal(b, range, metric) - battleMetricVal(a, range, metric));
+    const acctsRows = sortedAccts.map((a) => {
+      const isAct = selKey === a.account_key;
+      const kindLbl = a.kind === "api" ? t("battle.kind_api") : t("battle.kind_sub");
+      const devTag = a.host_count > 1 ? " · " + t("battle.devices_tag", { n: a.host_count }) : "";
+      const rw = a.kind === "api" ? battleRunwayText(a) : null;
+      const rwHtml = rw ? `<span class="br-runway-pill ${rw.cls} mono">${escapeHtml(rw.text)}</span>` : "";
+      const mainVal = a.kind === "api" && a.balance != null && metric === "value"
+        ? battleFmtBal(a.balance, a.currency, a.currency_symbol)
+        : battleFmtMetric(battleMetricVal(a, range, metric), metric);
+      const subValTxt = metric === "value"
+        ? `${battleFmtTokens(battleMetricVal(a, range, "tokens"))} · ${battleMetricVal(a, range, "turns")}`
+        : battleFmtCny(battleMetricVal(a, range, "value"));
+      const initials = String(a.name || "A").slice(0, 2).toUpperCase();
+      return `
+        <button type="button" class="br-acct-row ${isAct ? "active" : ""}" data-br-acct="${escapeHtml(a.account_key)}">
+          <div class="br-acct-left">
+            <span class="br-acct-badge mono">${escapeHtml(initials)}</span>
+            <div class="br-acct-info">
+              <span class="br-acct-name">${escapeHtml(a.name)}${rwHtml}</span>
+              <span class="br-acct-meta">${escapeHtml(kindLbl)} · ${escapeHtml(a.sub || "")}${escapeHtml(devTag)}</span>
+            </div>
+          </div>
+          <div class="br-acct-right">
+            <span class="br-acct-val mono br-tnum">${escapeHtml(mainVal)}</span>
+            <span class="br-acct-sub mono br-tnum">${escapeHtml(subValTxt)}</span>
+          </div>
+        </button>`;
+    }).join("");
+
+    const accountsHtml = `
+      <section class="br-card">
+        <div class="br-sec-head">
+          <span class="br-sec-title">${escapeHtml(t("battle.accounts_title"))}</span>
+          ${selKey
+            ? `<button type="button" class="br-clear-btn" data-br-clear="1">${escapeHtml(t("battle.show_all"))}</button>`
+            : `<span class="br-sec-sub">${escapeHtml(t("battle.accounts_sub"))}</span>`}
+        </div>
+        <div class="br-acct-list">${acctsRows}</div>
+      </section>`;
+
+    bodyEl.innerHTML = heroHtml + radarHtml + heatmapHtml + trendHtml + accountsHtml;
+  }
+
+  function openBattleRecord(force) {
+    const modal = $("battleRecordDrawer");
+    if (!modal) return;
+    battleState.open = true;
+    modal.hidden = false;
+    loadBattleRecord(!!force);
+  }
+
+  function closeBattleRecord() {
+    const modal = $("battleRecordDrawer");
+    if (!modal) return;
+    battleState.open = false;
+    modal.hidden = true;
+  }
+
   /* ==================== EVENTS & BOOT ==================== */
   function bindEvents() {
     document.querySelectorAll("[data-notify-choice]").forEach((btn) => {
@@ -10388,6 +10934,74 @@
     }
     if ($("refreshModelsBtn")) {
       $("refreshModelsBtn").addEventListener("click", () => { haptic("click"); openModelPicker(true); });
+    }
+    if ($("openBattleRecordBtn")) {
+      $("openBattleRecordBtn").addEventListener("click", () => { haptic("click"); openBattleRecord(false); });
+    }
+    if ($("closeBattleRecordBtn")) {
+      $("closeBattleRecordBtn").addEventListener("click", () => { haptic("click"); closeBattleRecord(); });
+    }
+    if ($("battleRecordBackdrop")) {
+      $("battleRecordBackdrop").addEventListener("click", () => { haptic("click"); closeBattleRecord(); });
+    }
+    if ($("refreshBattleRecordBtn")) {
+      $("refreshBattleRecordBtn").addEventListener("click", () => { haptic("click"); loadBattleRecord(true); });
+    }
+    document.querySelectorAll("[data-battle-range]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        haptic("click");
+        battleState.range = btn.dataset.battleRange === "7d" ? "7d" : "30d";
+        document.querySelectorAll("[data-battle-range]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderBattleRecord();
+      });
+    });
+    document.querySelectorAll("[data-battle-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        haptic("click");
+        const m = btn.dataset.battleMetric || "value";
+        battleState.metric = (m === "tokens" || m === "turns") ? m : "value";
+        document.querySelectorAll("[data-battle-metric]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderBattleRecord();
+      });
+    });
+    if ($("battleRecordBody")) {
+      $("battleRecordBody").addEventListener("click", (e) => {
+        const tgt = e.target && e.target.closest ? e.target : null;
+        if (!tgt) return;
+        const radarEl = tgt.closest("[data-br-radar]");
+        if (radarEl) {
+          battleState.selectedRadarIdx = Number(radarEl.dataset.brRadar || 0);
+          renderBattleRecord();
+          return;
+        }
+        const hmEl = tgt.closest("[data-br-hm]");
+        if (hmEl) {
+          const ds = hmEl.dataset.brHm || "";
+          battleState.selectedHmDate = battleState.selectedHmDate === ds ? "" : ds;
+          renderBattleRecord();
+          return;
+        }
+        const barEl = tgt.closest("[data-br-bar]");
+        if (barEl) {
+          battleState.selectedBarIdx = Number(barEl.dataset.brBar || 0);
+          renderBattleRecord();
+          return;
+        }
+        const clearEl = tgt.closest("[data-br-clear]");
+        if (clearEl) {
+          haptic("click");
+          battleState.selectedAccount = "";
+          renderBattleRecord();
+          return;
+        }
+        const acctEl = tgt.closest("[data-br-acct]");
+        if (acctEl) {
+          haptic("click");
+          const akey = acctEl.dataset.brAcct || "";
+          battleState.selectedAccount = battleState.selectedAccount === akey ? "" : akey;
+          renderBattleRecord();
+        }
+      });
     }
     if ($("modelPickerList")) {
       $("modelPickerList").addEventListener("click", (e) => {
