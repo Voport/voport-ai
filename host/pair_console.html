@@ -100,29 +100,11 @@
     -webkit-font-smoothing: antialiased;
   }
   .app-layout { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-  .window-titlebar {
-    height: 38px;
-    flex-shrink: 0;
-    background: var(--sidebar-bg);
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 12px 0 82px;
-    gap: 8px;
-    position: relative;
-    z-index: 40;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  .window-titlebar-drag {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
   .window-titlebar-controls {
-    position: relative;
-    z-index: 1;
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 50;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -255,7 +237,7 @@
     height: 100%;
     overflow-y: auto;
   }
-  .main-stage.top-align { justify-content: flex-start; padding: 24px 36px; }
+  .main-stage.top-align { justify-content: flex-start; padding: 44px 36px 24px; }
   .main-stage:not(.top-align) { overflow-y: hidden; }
   .view { display: none; width: 100%; max-width: 680px; margin: 0 auto; }
   .view.active { display: block; }
@@ -477,28 +459,25 @@
 </head>
 <body>
 <div class="app-layout">
-  <header class="window-titlebar">
-    <div class="window-titlebar-drag pywebview-drag-region"></div>
-    <div class="window-titlebar-controls">
-      <div class="lang-picker" id="pair-lang-picker">
-        <button type="button" class="lang-btn" id="pair-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-          </svg>
-          <span id="pair-lang-label">中文</span>
-        </button>
-        <div class="lang-menu" id="pair-lang-menu" role="listbox" aria-label="Select language">
-          <button type="button" class="lang-opt" data-lang-opt="zh" role="option"><span>简体中文</span><span class="lang-opt-check">✓</span></button>
-          <button type="button" class="lang-opt" data-lang-opt="en" role="option"><span>English</span><span class="lang-opt-check">✓</span></button>
-        </div>
-      </div>
-      <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="Toggle Light / Dark">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+  <div class="window-titlebar-controls">
+    <div class="lang-picker" id="pair-lang-picker">
+      <button type="button" class="lang-btn" id="pair-lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
         </svg>
+        <span id="pair-lang-label">中文</span>
       </button>
+      <div class="lang-menu" id="pair-lang-menu" role="listbox" aria-label="Select language">
+        <button type="button" class="lang-opt" data-lang-opt="zh" role="option"><span>简体中文</span><span class="lang-opt-check">✓</span></button>
+        <button type="button" class="lang-opt" data-lang-opt="en" role="option"><span>English</span><span class="lang-opt-check">✓</span></button>
+      </div>
     </div>
-  </header>
+    <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="Toggle Light / Dark">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+    </button>
+  </div>
   <div class="app-body">
   <aside class="sidebar">
     <div class="brand">

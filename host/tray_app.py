@@ -1342,34 +1342,7 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
         except Exception:
             pass
 
-        def _configure_native_chrome() -> None:
-            if sys.platform != "darwin":
-                return
-            try:
-                from AppKit import (  # type: ignore
-                    NSApplication,
-                    NSWindowStyleMaskFullSizeContentView,
-                    NSWindowTitleHidden,
-                )
-                from PyObjCTools import AppHelper  # type: ignore
-
-                def _apply_chrome() -> None:
-                    try:
-                        for w in NSApplication.sharedApplication().windows():
-                            w.setStyleMask_(w.styleMask() | NSWindowStyleMaskFullSizeContentView)
-                            w.setTitlebarAppearsTransparent_(True)
-                            w.setTitleVisibility_(NSWindowTitleHidden)
-                    except Exception:
-                        pass
-
-                AppHelper.callAfter(_apply_chrome)
-            except Exception:
-                pass
-
-        webview.start(
-            _configure_native_chrome,
-            gui="cocoa" if sys.platform == "darwin" else None,
-        )
+        webview.start(gui="cocoa" if sys.platform == "darwin" else None)
         return 0
     except Exception:
         open_standalone_app_window(url)
