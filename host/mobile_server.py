@@ -1530,6 +1530,101 @@ class MobileCompanionState:
             except Exception:
                 pass
 
+    def _codex_managed_profiles_root(self) -> Path:
+        root = Path.home() / ".voport" / "codex_profiles"
+        root.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(root, 0o700)
+        except OSError:
+            pass
+        return root
+
+    def get_codex_oauth_login_status(self) -> dict[str, Any]:
+        job = getattr(self, "_codex_login_job", None) or {"status": "idle"}
+        return {
+            "ok": True,
+            "status": job.get("status", "idle"),
+            "label": job.get("label", ""),
+            "error": job.get("error", ""),
+            "accounts": self.quota_store.list_codex_accounts(),
+        }
+
+    def start_codex_oauth_login(self, label: str = "") -> dict[str, Any]:
+        cur = getattr(self, "_codex_login_job", None)
+        if cur and cur.get("status") == "running":
+            return {"ok": True, "status": "running", "already_running": True}
+        codex_bin = codex_client.resolve_codex_binary()
+        if not codex_bin:
+            return {"ok": False, "error": "未找到本机 Codex CLI，请先安装 Codex 桌面端或 CLI"}
+        prof_id = "cx_" + uuid.uuid4().hex[:8]
+        prof_dir = self._codex_managed_profiles_root() / prof_id
+        prof_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(prof_dir, 0o700)
+        except OSError:
+            pass
+        clean_label = str(label or "").strip()
+        job = {
+            "status": "running",
+            "label": clean_label,
+            "profile_dir": str(prof_dir),
+            "error": "",
+            "started_at": time.time(),
+        }
+        self._codex_login_job = job
+
+        def _worker() -> None:
+            proc: subprocess.Popen | None = None
+            try:
+                env = os.environ.copy()
+                env["CODEX_HOME"] = str(prof_dir)
+                proc = subprocess.Popen(
+                    [codex_bin, "login"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    env=env,
+                    text=True,
+                )
+                try:
+                    out, err = proc.communicate(timeout=180)
+                except subprocess.TimeoutExpired:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except Exception:
+                        proc.kill()
+                    shutil.rmtree(prof_dir, ignore_errors=True)
+                    job["status"] = "failed"
+                    job["error"] = "登录超时（180 秒），请重试"
+                    return
+                if proc.returncode != 0:
+                    shutil.rmtree(prof_dir, ignore_errors=True)
+                    detail = (err or out or "").strip().splitlines()
+                    job["status"] = "failed"
+                    job["error"] = (detail[-1][:180] if detail else f"codex login exited {proc.returncode}")
+                    return
+                self.quota_store.add_codex_profile(label=clean_label, codex_home=str(prof_dir))
+                self._refresh_codex_custom_profiles(force=True)
+                self._quota_fetched_at = 0.0
+                job["status"] = "succeeded"
+            except Exception as exc:
+                if proc is not None and proc.poll() is None:
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=2)
+                    except Exception:
+                        try:
+                            proc.kill()
+                        except Exception:
+                            pass
+                shutil.rmtree(prof_dir, ignore_errors=True)
+                job["status"] = "failed"
+                job["error"] = str(exc)
+
+        threading.Thread(target=_worker, name="voport-codex-oauth", daemon=True).start()
+        return {"ok": True, "status": "running", "label": clean_label}
+
     def _refresh_codex_custom_profiles(self, force: bool = False) -> None:
         now_m = time.monotonic()
         last_m = float(getattr(self, "_codex_profiles_fetched_at", 0.0) or 0.0)
@@ -4940,6 +5035,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     "ok": True,
                     "accounts": state.quota_store.list_codex_accounts(),
                 })
+            elif parsed.path == "/api/codex-accounts/login-status":
+                if not is_localhost_request(self.client_address[0], self.headers):
+                    self._send_json({"ok": False, "error": "仅允许本机查询登录状态"}, status=403, allow_cors=False)
+                    return
+                self._send_json(state.get_codex_oauth_login_status())
             elif parsed.path == "/api/attachments/check":
                 sha = str(qs.get("sha256", [""])[0] or "").strip().lower()
                 hit = state.quota_store.lookup_upload_hash(sha) if sha else None
@@ -5352,11 +5452,27 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         self._send_json({"ok": True, "account": saved, "accounts": state.quota_store.list_codex_accounts()})
                     except ValueError as exc:
                         self._send_json({"ok": False, "error": str(exc)}, status=400)
+                elif parsed.path == "/api/codex-accounts/login":
+                    if not is_localhost_request(self.client_address[0], self.headers):
+                        self._send_json({"ok": False, "error": "仅允许本机发起 Codex OAuth 登录"}, status=403, allow_cors=False)
+                        return
+                    res = state.start_codex_oauth_login(label=str(data.get("label") or ""))
+                    self._send_json(res, status=200 if res.get("ok") else 400)
                 elif parsed.path == "/api/codex-accounts/delete":
                     if not is_localhost_request(self.client_address[0], self.headers):
                         self._send_json({"ok": False, "error": "仅允许本机管理 Codex 多账号"}, status=403, allow_cors=False)
                         return
-                    deleted = state.quota_store.delete_codex_account(str(data.get("id") or ""))
+                    target_id = str(data.get("id") or "")
+                    existing = [a for a in state.quota_store.list_codex_accounts() if a.get("id") == target_id]
+                    deleted = state.quota_store.delete_codex_account(target_id)
+                    if deleted and existing:
+                        ch = str(existing[0].get("codex_home") or "").strip()
+                        try:
+                            managed_root = (Path.home() / ".voport" / "codex_profiles").resolve()
+                            if ch and Path(ch).resolve().parent == managed_root:
+                                shutil.rmtree(Path(ch), ignore_errors=True)
+                        except Exception:
+                            pass
                     state._quota_fetched_at = 0.0
                     self._send_json({"ok": deleted, "accounts": state.quota_store.list_codex_accounts()})
                 elif parsed.path == "/api/quota-providers":

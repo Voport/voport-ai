@@ -509,15 +509,17 @@
       <!-- 2. Codex Multi-Account Directories -->
       <div class="section-group">
         <div class="group-head">
-          <span class="group-title" data-i18n="g_codex_accounts">Codex 多账号目录（自动记忆切换账号 · 支持独立 CODEX_HOME）</span>
+          <span class="group-title" data-i18n="g_codex_accounts">Codex 多账号管理（支持一键 OAuth 登录新增 · 自动记忆切换账号）</span>
           <div class="qh-head-actions">
             <span id="cx-acc-badge" class="badge">0 个账号</span>
-            <button type="button" id="cx-prof-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_dir">+ 添加目录</button>
+            <button type="button" id="cx-oauth-btn" class="qh-mini-btn primary" data-i18n="btn_codex_login">+ 登录新账号</button>
+            <button type="button" id="cx-prof-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_dir">手动目录</button>
           </div>
         </div>
         <div class="list-card">
+          <div id="cx-oauth-status" class="list-row" style="display:none;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink);"></div>
           <div class="list-body-pad" id="cx-acc-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">切换 Codex 账号后会自动在此记住各账号余量；也可点击右上角添加独立 CODEX_HOME 目录。</span>
+            <span style="font-size:12px;color:var(--ink-3);">点击右上角「+ 登录新账号」即可在浏览器完成官方 OAuth 登录并自动监控额度；也可点「手动目录」登记已有 CODEX_HOME。</span>
           </div>
           <div id="cx-prof-form" class="list-row" style="display:none;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap;">
             <input id="cx-prof-label" type="text" data-i18n-placeholder="cx_label_ph" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
@@ -836,10 +838,11 @@
       apk_hover_cue: '悬浮扫码 · 点击下载',
       h_balances: '额度中心',
       g_live_quotas: '本机已识别账号与实时余额',
-      g_codex_accounts: 'Codex 多账号目录（自动记忆切换账号 · 支持独立 CODEX_HOME）',
+      g_codex_accounts: 'Codex 多账号管理（支持一键 OAuth 登录新增 · 自动记忆切换账号）',
       g_balances: 'API 服务商余额（本地 SQLite · 密钥仅存本机）',
       btn_refresh: '刷新',
-      btn_add_dir: '+ 添加目录',
+      btn_codex_login: '+ 登录新账号',
+      btn_add_dir: '手动目录',
       btn_add_dir_submit: '添加目录',
       btn_add_provider: '+ 添加服务商',
       cx_label_ph: '账号备注（如 工作号 / 个人号）',
@@ -903,10 +906,11 @@
       apk_hover_cue: 'Hover QR · Click',
       h_balances: 'Quota Hub',
       g_live_quotas: 'Recognized Accounts & Live Balances',
-      g_codex_accounts: 'Codex Multi-Account Profiles (Auto-remember · Custom CODEX_HOME)',
+      g_codex_accounts: 'Codex Multi-Account (1-Click OAuth Sign-In · Auto-Remember)',
       g_balances: 'API Provider Balances (Local SQLite · Keys stay on this PC)',
       btn_refresh: 'Refresh',
-      btn_add_dir: '+ Add Dir',
+      btn_codex_login: '+ Sign in Account',
+      btn_add_dir: 'Custom Dir',
       btn_add_dir_submit: 'Add Dir',
       btn_add_provider: '+ Add Provider',
       cx_label_ph: 'Label (e.g. Work / Personal)',
@@ -1386,73 +1390,89 @@
       );
     };
 
-    // 1. Codex (primary + extra accounts)
+    // 1. Codex (primary + all remembered / OAuth / custom CODEX_HOME accounts)
     const cx = data && data.codex;
     if (cx && cx.ok) {
-      const wins = Array.isArray(cx.windows) ? cx.windows : [];
-      const primaryWin = wins[0];
-      const pct = primaryWin ? primaryWin.remaining_pct : (cx.weekly_remaining_pct != null ? cx.weekly_remaining_pct : cx.five_hour_remaining_pct);
-      const subParts = wins.map(function(w) {
-        return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%' + (w.reset ? ' (' + w.reset + ')' : '');
-      });
-      const planBadge = cx.plan_type ? '<span class="badge">' + escHtml(String(cx.plan_type).toUpperCase()) + '</span>' : '';
-      const activeBadge = '<span class="badge badge-ok">' + (pairLang === 'en' ? 'Active' : '当前使用') + '</span>';
-      if (pct != null) {
-        addPctRow('Codex' + (cx.account_label ? ' · ' + cx.account_label : ''), planBadge + activeBadge, subParts.join(' · '), pct);
+      const cxAccounts = Array.isArray(cx.accounts) && cx.accounts.length ? cx.accounts : null;
+      if (cxAccounts) {
+        cxAccounts.forEach(function(acc) {
+          const aw = Array.isArray(acc.windows) ? acc.windows : [];
+          const primaryWin = aw[0];
+          const apct = primaryWin ? primaryWin.remaining_pct : null;
+          const asub = aw.map(function(w) {
+            const rl = w.reset_label || w.reset || '';
+            return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%' + (rl ? ' (' + rl + ')' : '');
+          }).join(' · ');
+          const planBadge = acc.plan_type ? '<span class="badge">' + escHtml(String(acc.plan_type).toUpperCase()) + '</span>' : '';
+          const stateBadge = acc.is_active
+            ? '<span class="badge badge-ok">' + (pairLang === 'en' ? 'Active' : '当前使用') + '</span>'
+            : (acc.has_codex_home
+                ? '<span class="badge">' + (pairLang === 'en' ? 'Multi-Account' : '独立登录') + '</span>'
+                : '<span class="badge">' + (pairLang === 'en' ? 'Cached' : '历史快照') + '</span>');
+          if (apct != null) {
+            addPctRow('Codex' + (acc.label ? ' · ' + acc.label : ''), planBadge + stateBadge, asub, apct);
+          }
+        });
+      } else {
+        const wins = Array.isArray(cx.windows) ? cx.windows : [];
+        const primaryWin = wins[0];
+        const pct = primaryWin ? primaryWin.remaining_pct : null;
+        const subParts = wins.map(function(w) {
+          const rl = w.reset_label || w.reset || '';
+          return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%' + (rl ? ' (' + rl + ')' : '');
+        });
+        const planBadge = cx.plan_type ? '<span class="badge">' + escHtml(String(cx.plan_type).toUpperCase()) + '</span>' : '';
+        const activeBadge = '<span class="badge badge-ok">' + (pairLang === 'en' ? 'Active' : '当前使用') + '</span>';
+        if (pct != null) {
+          addPctRow('Codex' + (cx.account_label ? ' · ' + cx.account_label : ''), planBadge + activeBadge, subParts.join(' · '), pct);
+        }
       }
-      const extras = Array.isArray(cx.extra_accounts) ? cx.extra_accounts : [];
-      extras.forEach(function(acc) {
-        const aw = Array.isArray(acc.windows) ? acc.windows : [];
-        const apct = aw[0] ? aw[0].remaining_pct : null;
-        const asub = (acc.email_masked ? acc.email_masked + ' · ' : '') + aw.map(function(w) {
-          return (w.label || w.id || '') + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%';
-        }).join(' · ');
-        const tag = acc.has_codex_home ? '<span class="badge">CODEX_HOME</span>' : '<span class="badge">' + (pairLang === 'en' ? 'Cached' : '历史快照') + '</span>';
-        if (apct != null) addPctRow('Codex · ' + (acc.label || 'Account'), tag, asub, apct);
-      });
     }
 
-    // 2. Antigravity
+    // 2. Antigravity (groups: Gemini Models, Claude & GPT, etc.)
     const ag = data && data.antigravity;
-    if (ag && ag.ok) {
-      const gm = ag.gemini || {};
-      const cl = ag.claude_gpt || {};
-      if (gm.five_hour != null || gm.weekly != null) {
-        const gPct = gm.five_hour != null ? gm.five_hour : gm.weekly;
-        const gSub = [
-          gm.five_hour != null ? ('5h ' + Math.round(gm.five_hour) + '%' + (gm.five_hour_reset ? ' (' + gm.five_hour_reset + ')' : '')) : '',
-          gm.weekly != null ? ('周 ' + Math.round(gm.weekly) + '%' + (gm.weekly_reset ? ' (' + gm.weekly_reset + ')' : '')) : ''
-        ].filter(Boolean).join(' · ');
-        addPctRow('Antigravity · Gemini', '<span class="badge">AGY</span>', gSub, gPct);
-      }
-      if (cl.five_hour != null || cl.weekly != null) {
-        const cPct = cl.five_hour != null ? cl.five_hour : cl.weekly;
-        const cSub = [
-          cl.five_hour != null ? ('5h ' + Math.round(cl.five_hour) + '%' + (cl.five_hour_reset ? ' (' + cl.five_hour_reset + ')' : '')) : '',
-          cl.weekly != null ? ('周 ' + Math.round(cl.weekly) + '%' + (cl.weekly_reset ? ' (' + cl.weekly_reset + ')' : '')) : ''
-        ].filter(Boolean).join(' · ');
-        addPctRow('Antigravity · Claude / GPT', '<span class="badge">AGY</span>', cSub, cPct);
-      }
+    if (ag && ag.ok && Array.isArray(ag.groups) && ag.groups.length) {
+      ag.groups.forEach(function(grp) {
+        const gWins = Array.isArray(grp.windows) ? grp.windows : [];
+        if (!gWins.length) return;
+        const win5h = gWins.find(function(w) { return w.id === '5h'; });
+        const primaryW = win5h || gWins[0];
+        const sub = gWins.map(function(w) {
+          const rl = w.reset_label || '';
+          const shortLbl = w.id === '5h' ? '5h' : (w.id === 'weekly' ? (pairLang === 'en' ? '7d' : '周') : (w.label || w.id || ''));
+          return shortLbl + ' ' + Math.round(Number(w.remaining_pct || 0)) + '%' + (rl && rl !== '已满额' ? ' (' + rl + ')' : '');
+        }).join(' · ');
+        addPctRow('Antigravity · ' + (grp.name || grp.id || 'Models'), '<span class="badge">AGY</span>', sub, primaryW.remaining_pct);
+      });
     }
 
-    // 3. WorkBuddy & WorkBuddy AI
-    [['workbuddy', 'WorkBuddy'], ['workbuddy_ai', 'WorkBuddy AI']].forEach(function(pair) {
+    // 3. WorkBuddy (CN) & WorkBuddy AI (International, key is "workbuddy-ai")
+    [['workbuddy', 'WorkBuddy'], ['workbuddy-ai', 'WorkBuddy AI']].forEach(function(pair) {
       const wb = data && data[pair[0]];
-      if (wb && wb.ok && wb.credits != null) {
-        addMoneyRow(pair[1], '<span class="badge">Credits</span>', wb.plan || '', Number(wb.credits).toLocaleString() + ' Credits', Number(wb.credits) <= 0);
+      if (wb && wb.credits != null) {
+        const val = Number(wb.credits);
+        const tot = wb.credits_total != null ? (' / ' + Number(wb.credits_total).toLocaleString()) : '';
+        const sub = (wb.plan || '') + (tot ? (' · ' + val.toLocaleString() + tot) : '');
+        const tag = '<span class="badge">' + (wb.plan ? escHtml(wb.plan) : 'Credits') + '</span>';
+        addMoneyRow(pair[1], tag, sub, val.toLocaleString() + ' Credits', val <= 0);
       }
     });
 
-    // 4. DeepSeek auto-detected official balance
-    const ds = data && data.deepseek;
+    // 4. DeepSeek auto-detected official balance (key is "dsh")
+    const ds = data && (data.dsh || data.deepseek);
     if (ds && ds.ok && ds.credits != null) {
       const sym = ds.currency_symbol || '¥';
-      const sub = (ds.plan || '') + (ds.topped_up_balance != null ? (' · 充值 ' + sym + Number(ds.topped_up_balance).toFixed(2)) : '');
-      addMoneyRow('DeepSeek', '<span class="badge">API</span>', sub, sym + Number(ds.credits).toFixed(2), Number(ds.credits) <= 0);
+      const subParts = [];
+      if (ds.plan) subParts.push(ds.plan);
+      if (ds.topped_up_balance != null) subParts.push((pairLang === 'en' ? 'Topped-up ' : '充值 ') + sym + Number(ds.topped_up_balance).toFixed(2));
+      if (ds.granted_balance != null && Number(ds.granted_balance) > 0) subParts.push((pairLang === 'en' ? 'Granted ' : '赠送 ') + sym + Number(ds.granted_balance).toFixed(2));
+      addMoneyRow('DeepSeek', '<span class="badge">API</span>', subParts.join(' · '), sym + Number(ds.credits).toFixed(2), Number(ds.credits) <= 0);
     }
 
-    // 5. Custom SQLite API providers
-    const customs = Array.isArray(data && data.custom_balances) ? data.custom_balances : [];
+    // 5. Custom SQLite API providers (key is "custom_quotas")
+    const customs = Array.isArray(data && (data.custom_quotas || data.custom_balances))
+      ? (data.custom_quotas || data.custom_balances)
+      : [];
     customs.forEach(function(b) {
       if (!b) return;
       if (b.id) latestCustomBalanceMap[b.id] = b;
@@ -1461,7 +1481,7 @@
       if (b.ok && b.credits != null) {
         addMoneyRow(b.name || b.template || 'API', tplTag, b.plan || b.source || '', sym + Number(b.credits).toFixed(2), Number(b.credits) <= 0);
       } else {
-        addMoneyRow(b.name || b.template || 'API', tplTag, b.error || '查询失败', pairLang === 'en' ? 'Error' : '查询失败', true);
+        addMoneyRow(b.name || b.template || 'API', tplTag, b.error || (pairLang === 'en' ? 'Query failed' : '查询失败'), pairLang === 'en' ? 'Error' : '查询失败', true);
       }
     });
 
@@ -1949,6 +1969,73 @@
   const cxProfAddBtn = document.getElementById('cx-prof-add-btn');
   const cxProfForm = document.getElementById('cx-prof-form');
   const cxProfToggleBtn = document.getElementById('cx-prof-toggle-btn');
+  const cxOauthBtn = document.getElementById('cx-oauth-btn');
+  const cxOauthStatus = document.getElementById('cx-oauth-status');
+  let cxOauthPollTimer = null;
+
+  function setCxOauthBanner(text, isErr) {
+    if (!cxOauthStatus) return;
+    if (!text) {
+      cxOauthStatus.style.display = 'none';
+      cxOauthStatus.textContent = '';
+      return;
+    }
+    cxOauthStatus.style.display = 'flex';
+    cxOauthStatus.style.background = isErr ? 'var(--danger-soft)' : 'var(--accent-soft)';
+    cxOauthStatus.style.color = isErr ? 'var(--danger)' : 'var(--ink)';
+    cxOauthStatus.textContent = text;
+  }
+
+  function pollCxOauthStatus() {
+    if (cxOauthPollTimer) clearTimeout(cxOauthPollTimer);
+    cxOauthPollTimer = setTimeout(async function() {
+      try {
+        const r = await apiFetch('/api/codex-accounts/login-status');
+        const d = await r.json();
+        if (!r.ok || !d) return;
+        if (d.status === 'running') {
+          setCxOauthBanner(pairLang === 'en' ? 'Waiting for browser OpenAI sign-in… (up to 180s)' : '正在等待浏览器完成 OpenAI 登录…（登录完成后自动同步额度）', false);
+          pollCxOauthStatus();
+          return;
+        }
+        if (cxOauthBtn) cxOauthBtn.disabled = false;
+        if (d.status === 'succeeded') {
+          setCxOauthBanner('', false);
+          if (d.accounts) renderCodexAccounts(d.accounts);
+          fetchLiveQuotas(true);
+          showToast(pairLang === 'en' ? 'New Codex account signed in & synced!' : '新 Codex 账号登录成功并已同步额度！', false);
+        } else if (d.status === 'failed') {
+          setCxOauthBanner((pairLang === 'en' ? 'Sign-in failed: ' : '登录未完成：') + (d.error || ''), true);
+          showToast((pairLang === 'en' ? 'Sign-in failed: ' : '登录失败：') + (d.error || ''), true);
+        } else {
+          setCxOauthBanner('', false);
+        }
+      } catch (_) {
+        if (cxOauthBtn) cxOauthBtn.disabled = false;
+      }
+    }, 1500);
+  }
+
+  if (cxOauthBtn) {
+    cxOauthBtn.addEventListener('click', async function() {
+      cxOauthBtn.disabled = true;
+      setCxOauthBanner(pairLang === 'en' ? 'Opening OpenAI sign-in in your browser…' : '正在唤起浏览器进行 OpenAI 官方登录…', false);
+      try {
+        const r = await apiFetch('/api/codex-accounts/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label: '' }),
+        });
+        const d = await r.json();
+        if (!r.ok || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+        pollCxOauthStatus();
+      } catch (e) {
+        cxOauthBtn.disabled = false;
+        setCxOauthBanner((pairLang === 'en' ? 'Failed to launch sign-in: ' : '无法启动登录：') + e.message, true);
+        showToast((pairLang === 'en' ? 'Failed: ' : '启动失败：') + e.message, true);
+      }
+    });
+  }
 
   if (cxProfToggleBtn && cxProfForm) {
     cxProfToggleBtn.addEventListener('click', function() {
