@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=285">
+  <link rel="stylesheet" href="styles.css?v=287">
   <link rel="stylesheet" href="styles-compose.css?v=279">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -413,8 +413,8 @@
                   </div>
                 </div>
                 <div class="form-row">
-                  <label class="field-label" for="devTokenInput" data-i18n="settings.dev_token_label">访问令牌 Token（可选，公网或共享网络鉴权用）</label>
-                  <input id="devTokenInput" class="host-input mono" type="password" placeholder="如服务端未设 VOPORT_TOKEN 请留空" data-i18n-placeholder="settings.dev_token_ph" autocomplete="off">
+                  <label class="field-label" for="devTokenInput" data-i18n="settings.dev_token_label">访问令牌 Token（必填，可在电脑端控制台复制）</label>
+                  <input id="devTokenInput" class="host-input mono" type="password" placeholder="请填入电脑端「本机设置」中的访问令牌" data-i18n-placeholder="settings.dev_token_ph" autocomplete="off">
                 </div>
                 <div class="form-actions">
                   <button id="cancelAddDeviceBtn" class="btn-tonal" type="button" data-i18n="common.cancel">取消</button>
@@ -440,11 +440,8 @@
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
                   </svg>
-                  <span data-i18n="pair.paste_link_btn">粘贴配对链接</span>
+                  <span data-i18n="pair.paste_or_manual_btn">粘贴链接 / 手动</span>
                 </button>
-              </div>
-              <div class="settings-manual-row">
-                <button id="toggleAddDeviceBtn" class="settings-manual-link" type="button" data-i18n="set.manual_toggle">高级：手动输入地址</button>
               </div>
             </article>
 
@@ -499,12 +496,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b286</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b287</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 286)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 287)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1366,6 +1363,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=286"></script>
+  <script src="app.js?v=287"></script>
 </body>
 </html>

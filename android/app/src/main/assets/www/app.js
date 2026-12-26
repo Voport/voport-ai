@@ -4879,8 +4879,12 @@
 
       const displayName = getDeviceDisplayName(dev);
       const defaultSub = getDeviceDefaultSub(dev);
+      const dragHandle = visible.length > 1
+        ? `<span class="device-drag-handle" data-drag-dev="${escapeHtml(dev.id)}" title="按住上下拖拽排序" aria-label="拖拽排序"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg></span>`
+        : "";
       return `
-        <div class="device-row ${isCurrent ? "active" : ""}">
+        <div class="device-row ${isCurrent ? "active" : ""}" data-dev-row-id="${escapeHtml(dev.id)}">
+          ${dragHandle}
           <button class="device-main" type="button" data-select-dev="${escapeHtml(dev.id)}">
             <span class="device-head-line">
               <span class="device-name-line">
@@ -4920,6 +4924,72 @@
           await switchToDeviceInstant(dev);
         }
         openSettingsDetail("devices", true);
+      });
+    });
+
+    // Drag-to-reorder computers via the 6-dot handle (works on touch & mouse)
+    container.querySelectorAll("[data-drag-dev]").forEach((handle) => {
+      handle.addEventListener("pointerdown", (e) => {
+        const row = handle.closest(".device-row");
+        if (!row) return;
+        e.preventDefault();
+        haptic("click");
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        const startY = e.clientY;
+        let lastY = startY;
+        let moved = false;
+        row.classList.add("is-dragging");
+
+        const onMove = (ev) => {
+          const dy = ev.clientY - lastY;
+          if (Math.abs(ev.clientY - startY) > 4) moved = true;
+          row.style.transform = `translateY(${dy}px)`;
+          const siblings = Array.from(container.querySelectorAll(".device-row")).filter((el) => el !== row);
+          for (const sib of siblings) {
+            const rect = sib.getBoundingClientRect();
+            const mid = rect.top + rect.height / 2;
+            const rowIdx = Array.from(container.children).indexOf(row);
+            const sibIdx = Array.from(container.children).indexOf(sib);
+            if (ev.clientY < mid && rowIdx > sibIdx) {
+              container.insertBefore(row, sib);
+              lastY = ev.clientY;
+              row.style.transform = "";
+              haptic("click");
+              break;
+            } else if (ev.clientY > mid && rowIdx < sibIdx) {
+              container.insertBefore(row, sib.nextSibling);
+              lastY = ev.clientY;
+              row.style.transform = "";
+              haptic("click");
+              break;
+            }
+          }
+        };
+
+        const onEnd = () => {
+          handle.removeEventListener("pointermove", onMove);
+          handle.removeEventListener("pointerup", onEnd);
+          handle.removeEventListener("pointercancel", onEnd);
+          row.classList.remove("is-dragging");
+          row.style.transform = "";
+          if (!moved) return;
+          const orderedIds = Array.from(container.querySelectorAll("[data-dev-row-id]")).map((el) => el.dataset.devRowId);
+          const byId = new Map(state.devices.map((d) => [d.id, d]));
+          const reordered = [];
+          orderedIds.forEach((id) => {
+            if (byId.has(id)) { reordered.push(byId.get(id)); byId.delete(id); }
+          });
+          byId.forEach((d) => reordered.push(d));
+          state.devices = reordered;
+          saveDevices();
+          haptic("success");
+          renderHostDropdown();
+          renderActivityView();
+        };
+
+        handle.addEventListener("pointermove", onMove);
+        handle.addEventListener("pointerup", onEnd);
+        handle.addEventListener("pointercancel", onEnd);
       });
     });
     });
@@ -11546,18 +11616,20 @@
       });
     }
 
-    // Multi-device add form
-    $("toggleAddDeviceBtn").addEventListener("click", () => {
-      haptic("click");
-      const form = $("addDeviceForm");
-      form.hidden = !form.hidden;
-      if (!form.hidden) {
-        $("devNameInput").value = "";
-        $("devHostInput").value = "";
-        $("devTokenInput").value = "";
-        $("devNameInput").focus();
-      }
-    });
+    // Multi-device add form (merged into pastePairLinkBtn; keep safe guard if toggle exists)
+    if ($("toggleAddDeviceBtn")) {
+      $("toggleAddDeviceBtn").addEventListener("click", () => {
+        haptic("click");
+        const form = $("addDeviceForm");
+        form.hidden = !form.hidden;
+        if (!form.hidden) {
+          $("devNameInput").value = "";
+          $("devHostInput").value = "";
+          $("devTokenInput").value = "";
+          $("devNameInput").focus();
+        }
+      });
+    }
     $("cancelAddDeviceBtn").addEventListener("click", () => { $("addDeviceForm").hidden = true; });
     if ($("webQrFileInput")) {
       $("webQrFileInput").addEventListener("change", (e) => {
@@ -11573,6 +11645,11 @@
     if ($("pastePairLinkBtn")) {
       $("pastePairLinkBtn").addEventListener("click", async () => {
         haptic("click");
+        const form = $("addDeviceForm");
+        if (form && !form.hidden) {
+          form.hidden = true;
+          return;
+        }
         try {
           if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
             const clip = String(await navigator.clipboard.readText() || "").trim();
@@ -11582,9 +11659,12 @@
             }
           }
         } catch (_) {}
-        const form = $("addDeviceForm");
-        if (form) form.hidden = false;
-        showSnack(t("pair.paste_link_empty"), 3200);
+        if (form) {
+          form.hidden = false;
+          $("devNameInput").value = "";
+          $("devHostInput").value = "";
+          $("devTokenInput").value = "";
+        }
         if ($("devHostInput")) $("devHostInput").focus();
       });
     }
@@ -11606,6 +11686,7 @@
       const host = hosts[0];
       const typedName = $("devNameInput").value.trim();
       const token = $("devTokenInput").value.trim();
+      if (!token) { showSnack(t("settings.token_required_toast"), 3600); if ($("devTokenInput")) $("devTokenInput").focus(); return; }
       const dev = normalizeDevice({
         id: "dev_" + Date.now(),
         name: typedName || extractHostname(host),

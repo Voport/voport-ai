@@ -2099,20 +2099,36 @@
       "es": "Sistema operativo"
     },
     "settings.dev_token_label": {
-      "en": "Access Token (Optional)",
-      "zh-CN": "访问令牌 Token（可选，公网或共享网络鉴权用）",
-      "zh-TW": "存取權杖 Token（選填，公網或共用網路驗證用）",
-      "ja": "アクセストークン（任意）",
-      "ko": "액세스 토큰 (선택 사항)",
-      "es": "Token de acceso (Opcional)"
+      "en": "Access Token (Required — copy from Desktop Console)",
+      "zh-CN": "访问令牌 Token（必填，可在电脑端控制台复制）",
+      "zh-TW": "存取權杖 Token（必填，可在電腦端控制台複製）",
+      "ja": "アクセストークン（必須・デスクトップ画面からコピー）",
+      "ko": "액세스 토큰 (필수 · 데스크톱 콘솔에서 복사)",
+      "es": "Token de acceso (Obligatorio: cópialo en la consola)"
     },
     "settings.dev_token_ph": {
-      "en": "Leave blank if VOPORT_TOKEN is not set",
-      "zh-CN": "如服务端未设 VOPORT_TOKEN 请留空",
-      "zh-TW": "若服務端未設定 VOPORT_TOKEN 請留空",
-      "ja": "サーバー側で未設定なら空欄",
-      "ko": "서버에 미설정 시 비워두세요",
-      "es": "Dejar vacío si no hay VOPORT_TOKEN"
+      "en": "Paste access token from Desktop Settings",
+      "zh-CN": "请填入电脑端「本机设置」中的访问令牌",
+      "zh-TW": "請填入電腦端「本機設定」中的存取權杖",
+      "ja": "デスクトップ設定のトークンを入力",
+      "ko": "데스크톱 설정의 액세스 토큰 입력",
+      "es": "Introduce el token de Ajustes del equipo"
+    },
+    "settings.token_required_toast": {
+      "en": "Access token is required — scan QR or paste from Desktop Settings",
+      "zh-CN": "请填写访问令牌 Token（推荐直接扫码或粘贴配对链接）",
+      "zh-TW": "請填寫存取權杖 Token（建議直接掃碼或貼上配對連結）",
+      "ja": "アクセストークンを入力してください（QR またはリンク貼付け推奨）",
+      "ko": "액세스 토큰을 입력해 주세요 (QR 또는 링크 붙여넣기 권장)",
+      "es": "Se requiere el token de acceso (escanea el QR o pega el enlace)"
+    },
+    "pair.paste_or_manual_btn": {
+      "en": "Paste Link / Manual",
+      "zh-CN": "粘贴链接 / 手动",
+      "zh-TW": "貼上連結 / 手動",
+      "ja": "リンク貼付 / 手動",
+      "ko": "링크 붙여넣기 / 수동",
+      "es": "Pegar enlace / Manual"
     },
     "settings.save_connect": {
       "en": "Save & Connect",

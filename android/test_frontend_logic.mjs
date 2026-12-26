@@ -520,7 +520,10 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(indexHtml, /class="settings-page-title"/, "Settings Level 1 must render clean page title");
   assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
   assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");
-  assert.match(indexHtml, /id="toggleAddDeviceBtn"\s+class="settings-manual-link"/, "Manual add form toggle must be demoted to subtle text link");
+  assert.doesNotMatch(indexHtml, /id="toggleAddDeviceBtn"/, "Redundant manual toggle button must be merged into pastePairLinkBtn");
+  assert.match(indexHtml, /data-i18n="pair\.paste_or_manual_btn"/, "Merged Paste Link / Manual button must exist");
+  assert.match(appJs, /data-drag-dev=/, "Multi-computer list must support drag-to-reorder handle");
+  assert.match(appJs, /settings\.token_required_toast/, "Manual device add must enforce required access token");
   assert.match(appJs, /function notifyDeviceAuthExpired\(/, "401 token mismatch must trigger friendly re-pair prompt");
   assert.match(appJs, /res\.status === 401/, "apiJson & probeSingleHost must distinguish 401 token mismatch from offline");
   assert.match(appJs, /applyDeviceAppearance\(dev\);[\s\S]{0,400}renderQuotas\(null\);/, "Offline device switch must immediately switch appearance and clear previous device quotas/sessions");

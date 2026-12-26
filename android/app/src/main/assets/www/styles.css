@@ -6805,6 +6805,31 @@ body.desk-mode-active .app-shell {
   flex: 1 1 0;
   min-width: 0;
 }
+.device-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 36px;
+  margin-left: -4px;
+  margin-right: -2px;
+  color: var(--ink-2);
+  opacity: 0.45;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.device-drag-handle:active { cursor: grabbing; opacity: 0.9; }
+.device-drag-handle svg { width: 14px; height: 14px; display: block; }
+.device-row.is-dragging {
+  position: relative;
+  z-index: 20;
+  opacity: 0.94;
+  border-color: var(--accent-codex);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
 .settings-manual-row {
   display: flex;
   justify-content: center;
