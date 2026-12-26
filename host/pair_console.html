@@ -589,43 +589,16 @@
           <h1 class="page-heading" style="margin:0;" data-i18n="h_balances">额度中心</h1>
           <span id="live-quota-badge" class="badge">同步中…</span>
         </div>
-        <button type="button" id="qh-add-toggle-btn" class="primary" data-i18n="btn_add_account">+ 添加账号</button>
+        <button type="button" id="qh-add-toggle-btn" class="primary" data-i18n="btn_add_api">+ 添加 API</button>
       </div>
 
-      <!-- Unified Expandable Add Account / Provider Panel -->
+      <!-- Expandable Add API Balance Provider Panel (Pay-as-you-go APIs only; zero multi-account ban risk) -->
       <div class="qh-add-panel" id="qh-add-panel">
         <div class="qh-add-tabs">
-          <div class="qh-seg" role="tablist" aria-label="账号类型">
-            <button type="button" class="qh-seg-btn active" data-qh-tab="codex" role="tab" aria-selected="true">Codex</button>
-            <button type="button" class="qh-seg-btn" data-qh-tab="agents" role="tab" aria-selected="false">Antigravity · Claude</button>
-            <button type="button" class="qh-seg-btn" data-qh-tab="api" role="tab" aria-selected="false" data-i18n="tab_api_provider">API 服务商</button>
-          </div>
+          <span style="font-size:12.5px;font-weight:600;color:var(--ink);" data-i18n="add_api_panel_title">添加 API 服务商余额</span>
           <button type="button" id="qh-add-close-btn" class="qh-mini-btn" data-i18n="btn_close">收起</button>
         </div>
-
-        <!-- Pane 1: Codex OAuth Sign-In (+ optional custom CODEX_HOME) -->
-        <div class="qh-add-pane active" data-qh-pane="codex">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <span style="font-size:12px;color:var(--ink-2);flex:1;min-width:200px;" data-i18n="codex_oauth_desc">通过浏览器完成 OpenAI 官方登录，自动隔离凭证，不影响当前主账号。</span>
-            <button type="button" id="cx-oauth-btn" class="primary" data-i18n="btn_codex_login">浏览器登录新 Codex 账号</button>
-          </div>
-          <div id="cx-oauth-status" style="display:none;padding:8px 10px;border-radius:8px;font-size:12px;"></div>
-          <button type="button" id="cx-prof-toggle-btn" class="qh-text-link" data-i18n="btn_add_dir">高级：手动绑定 CODEX_HOME 目录</button>
-          <div id="cx-prof-form" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="cx-prof-label" type="text" data-i18n-placeholder="cx_label_ph" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            <input id="cx-prof-home" type="text" data-i18n-placeholder="cx_home_ph" placeholder="CODEX_HOME 目录（如 ~/.codex-work）" style="flex:2;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            <button type="button" id="cx-prof-add-btn" class="primary" data-i18n="btn_add_dir_submit">添加目录</button>
-          </div>
-        </div>
-
-        <!-- Pane 2: Antigravity / Claude Multi-Account Authorization -->
-        <div class="qh-add-pane" data-qh-pane="agents">
-          <div style="font-size:12.5px;color:var(--ink);font-weight:600;" data-i18n="agents_auth_title">自动识别本机已登录账号</div>
-          <div style="font-size:12px;color:var(--ink-2);line-height:1.55;" data-i18n="agents_auth_desc">已登录本机桌面端的 Antigravity、Claude、WorkBuddy 与 DeepSeek 账号会自动抓取并展示在下方列表中。Antigravity 与 Claude 的独立多账号 OAuth 授权正在接入，敬请期待。</div>
-        </div>
-
-        <!-- Pane 3: Custom API Providers (SQLite) -->
-        <div class="qh-add-pane" data-qh-pane="api" id="qp-add-form">
+        <div class="qh-add-pane active" id="qp-add-form">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <select id="qp-template" class="mirror-select" aria-label="选择模板">
               <option value="deepseek" data-i18n="tpl_deepseek">DeepSeek 官方 (CNY)</option>
@@ -645,7 +618,7 @@
             <input id="qp-currency" type="text" value="USD" data-i18n-placeholder="qp_currency_ph" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">密钥仅保存在本机 SQLite，添加后自动并入下方账号列表与手机余额账本。</span>
+            <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">密钥仅保存在本机 SQLite，添加后自动并入下方列表与手机余额账本。</span>
             <div style="display:flex;gap:8px;">
               <button type="button" id="qp-test-btn" data-i18n="qp_test">测试连接</button>
               <button type="button" class="primary" id="qp-save-btn" data-i18n="qp_save">保存并启用</button>
@@ -654,7 +627,7 @@
         </div>
       </div>
 
-      <!-- Single Unified List of All Recognized & Authorized Accounts -->
+      <!-- Single Unified List of Local Auto-Detected Accounts & Custom API Balances -->
       <div class="section-group">
         <div class="list-card" id="live-quota-list">
           <div class="list-body-pad">
@@ -939,16 +912,10 @@
       apk_hover_sub: '点击下方直接下载到电脑',
       apk_hover_cue: '悬浮扫码 · 点击下载',
       h_balances: '额度中心',
-      btn_add_account: '+ 添加账号',
+      btn_add_api: '+ 添加 API',
+      add_api_panel_title: '添加 API 服务商余额',
       btn_close: '收起',
-      tab_api_provider: 'API 服务商',
-      codex_oauth_desc: '通过浏览器完成 OpenAI 官方登录，自动隔离凭证，不影响当前主账号。',
-      agents_auth_title: '自动识别本机已登录账号',
-      agents_auth_desc: '已登录本机桌面端的 Antigravity、Claude、WorkBuddy 与 DeepSeek 账号会自动抓取并展示在下方列表中。Antigravity 与 Claude 的独立多账号 OAuth 授权正在接入，敬请期待。',
       btn_refresh: '刷新',
-      btn_codex_login: '浏览器登录新 Codex 账号',
-      btn_add_dir: '高级：手动绑定 CODEX_HOME 目录',
-      btn_add_dir_submit: '添加目录',
       cx_label_ph: '账号备注（如 工作号 / 个人号）',
       cx_home_ph: 'CODEX_HOME 目录（如 ~/.codex-work）',
       tpl_deepseek: 'DeepSeek 官方 (CNY)',
@@ -1009,16 +976,10 @@
       apk_hover_sub: 'Click below to download to this PC',
       apk_hover_cue: 'Hover QR · Click',
       h_balances: 'Quota Hub',
-      btn_add_account: '+ Add Account',
+      btn_add_api: '+ Add API',
+      add_api_panel_title: 'Add API Balance Provider',
       btn_close: 'Close',
-      tab_api_provider: 'API Provider',
-      codex_oauth_desc: 'Sign in with OpenAI in your browser. Credentials are isolated and never affect your primary account.',
-      agents_auth_title: 'Auto-Detected Local Accounts',
-      agents_auth_desc: 'Signed-in Antigravity, Claude, WorkBuddy, and DeepSeek accounts on this computer are detected and shown below automatically. Standalone multi-account OAuth for Antigravity & Claude is coming soon.',
       btn_refresh: 'Refresh',
-      btn_codex_login: 'Sign in New Codex Account',
-      btn_add_dir: 'Advanced: Link Custom CODEX_HOME',
-      btn_add_dir_submit: 'Add Dir',
       cx_label_ph: 'Label (e.g. Work / Personal)',
       cx_home_ph: 'CODEX_HOME path (e.g. ~/.codex-work)',
       tpl_deepseek: 'DeepSeek Official (CNY)',
