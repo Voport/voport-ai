@@ -339,6 +339,40 @@
   .qh-val.is-err { color: var(--danger); font-size: 12px; font-weight: 600; }
   .qh-head-actions { display: flex; align-items: center; gap: 8px; }
   .qh-mini-btn { padding: 3px 9px; font-size: 11.5px; border-radius: 6px; }
+  .qh-page-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 16px;
+  }
+  .qh-page-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .qh-add-panel {
+    display: none; margin-bottom: 16px; background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 14px;
+    box-shadow: var(--card-shadow); overflow: hidden;
+  }
+  .qh-add-panel.open { display: block; }
+  .qh-add-tabs {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-subtle);
+  }
+  .qh-seg { display: inline-flex; gap: 4px; background: var(--surface-inset); padding: 3px; border-radius: 9px; }
+  .qh-seg-btn {
+    border: none; background: transparent; color: var(--ink-2); font-size: 12px; font-weight: 600;
+    padding: 5px 11px; border-radius: 6px; cursor: pointer;
+  }
+  .qh-seg-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--seg-shadow); }
+  .qh-add-pane { display: none; padding: 14px 16px; }
+  .qh-add-pane.active { display: flex; flex-direction: column; gap: 10px; }
+  .qh-text-link {
+    align-self: flex-start; border: none; background: transparent; padding: 2px 0;
+    font-size: 11.5px; font-weight: 500; color: var(--ink-3); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .qh-text-link:hover { color: var(--ink); }
+  .qh-row-del {
+    border: none; background: transparent; color: var(--ink-3); font-size: 11.5px; font-weight: 600;
+    padding: 3px 6px; border-radius: 6px; cursor: pointer;
+  }
+  .qh-row-del:hover { background: var(--danger-soft); color: var(--danger); }
 
   .page-heading { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 20px; }
   .section-group { margin-bottom: 24px; }
@@ -488,86 +522,81 @@
     </section>
 
     <section id="view-balances" class="view" aria-label="额度中心">
-      <h1 class="page-heading" data-i18n="h_balances">额度中心</h1>
-
-      <!-- 1. Live Recognized Accounts & Balances Overview (Top Priority) -->
-      <div class="section-group">
-        <div class="group-head">
-          <span class="group-title" data-i18n="g_live_quotas">本机已识别账号与实时余额</span>
-          <div class="qh-head-actions">
-            <span id="live-quota-badge" class="badge">同步中…</span>
-            <button type="button" id="live-quota-refresh-btn" class="qh-mini-btn" data-i18n="btn_refresh">刷新</button>
-          </div>
+      <div class="qh-page-bar">
+        <div class="qh-page-title-wrap">
+          <h1 class="page-heading" style="margin:0;" data-i18n="h_balances">额度中心</h1>
+          <span id="live-quota-badge" class="badge">同步中…</span>
         </div>
-        <div class="list-card" id="live-quota-list">
-          <div class="list-body-pad">
-            <span style="font-size:12px;color:var(--ink-3);">正在读取本机已识别账号与额度…</span>
-          </div>
-        </div>
+        <button type="button" id="qh-add-toggle-btn" class="primary" data-i18n="btn_add_account">+ 添加账号</button>
       </div>
 
-      <!-- 2. Codex Multi-Account Directories -->
-      <div class="section-group">
-        <div class="group-head">
-          <span class="group-title" data-i18n="g_codex_accounts">Codex 多账号管理（支持一键 OAuth 登录新增 · 自动记忆切换账号）</span>
-          <div class="qh-head-actions">
-            <span id="cx-acc-badge" class="badge">0 个账号</span>
-            <button type="button" id="cx-oauth-btn" class="qh-mini-btn primary" data-i18n="btn_codex_login">+ 登录新账号</button>
-            <button type="button" id="cx-prof-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_dir">手动目录</button>
+      <!-- Unified Expandable Add Account / Provider Panel -->
+      <div class="qh-add-panel" id="qh-add-panel">
+        <div class="qh-add-tabs">
+          <div class="qh-seg" role="tablist" aria-label="账号类型">
+            <button type="button" class="qh-seg-btn active" data-qh-tab="codex" role="tab" aria-selected="true">Codex</button>
+            <button type="button" class="qh-seg-btn" data-qh-tab="agents" role="tab" aria-selected="false">Antigravity · Claude</button>
+            <button type="button" class="qh-seg-btn" data-qh-tab="api" role="tab" aria-selected="false" data-i18n="tab_api_provider">API 服务商</button>
           </div>
+          <button type="button" id="qh-add-close-btn" class="qh-mini-btn" data-i18n="btn_close">收起</button>
         </div>
-        <div class="list-card">
-          <div id="cx-oauth-status" class="list-row" style="display:none;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink);"></div>
-          <div class="list-body-pad" id="cx-acc-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);">点击右上角「+ 登录新账号」即可在浏览器完成官方 OAuth 登录并自动监控额度；也可点「手动目录」登记已有 CODEX_HOME。</span>
+
+        <!-- Pane 1: Codex OAuth Sign-In (+ optional custom CODEX_HOME) -->
+        <div class="qh-add-pane active" data-qh-pane="codex">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <span style="font-size:12px;color:var(--ink-2);flex:1;min-width:200px;" data-i18n="codex_oauth_desc">通过浏览器完成 OpenAI 官方登录，自动隔离凭证，不影响当前主账号。</span>
+            <button type="button" id="cx-oauth-btn" class="primary" data-i18n="btn_codex_login">浏览器登录新 Codex 账号</button>
           </div>
-          <div id="cx-prof-form" class="list-row" style="display:none;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap;">
+          <div id="cx-oauth-status" style="display:none;padding:8px 10px;border-radius:8px;font-size:12px;"></div>
+          <button type="button" id="cx-prof-toggle-btn" class="qh-text-link" data-i18n="btn_add_dir">高级：手动绑定 CODEX_HOME 目录</button>
+          <div id="cx-prof-form" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
             <input id="cx-prof-label" type="text" data-i18n-placeholder="cx_label_ph" placeholder="账号备注（如 工作号 / 个人号）" style="flex:1;min-width:140px;font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             <input id="cx-prof-home" type="text" data-i18n-placeholder="cx_home_ph" placeholder="CODEX_HOME 目录（如 ~/.codex-work）" style="flex:2;min-width:200px;font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
             <button type="button" id="cx-prof-add-btn" class="primary" data-i18n="btn_add_dir_submit">添加目录</button>
           </div>
         </div>
-      </div>
 
-      <!-- 3. Custom API Provider Balances -->
-      <div class="section-group">
-        <div class="group-head">
-          <span class="group-title" data-i18n="g_balances">API 服务商余额（本地 SQLite · 密钥仅存本机）</span>
-          <div class="qh-head-actions">
-            <span id="qp-count-badge" class="badge">0 个已配置</span>
-            <button type="button" id="qp-form-toggle-btn" class="qh-mini-btn" data-i18n="btn_add_provider">+ 添加服务商</button>
+        <!-- Pane 2: Antigravity / Claude Multi-Account Authorization -->
+        <div class="qh-add-pane" data-qh-pane="agents">
+          <div style="font-size:12.5px;color:var(--ink);font-weight:600;" data-i18n="agents_auth_title">自动识别本机已登录账号</div>
+          <div style="font-size:12px;color:var(--ink-2);line-height:1.55;" data-i18n="agents_auth_desc">已登录本机桌面端的 Antigravity、Claude、WorkBuddy 与 DeepSeek 账号会自动抓取并展示在下方列表中。Antigravity 与 Claude 的独立多账号 OAuth 授权正在接入，敬请期待。</div>
+        </div>
+
+        <!-- Pane 3: Custom API Providers (SQLite) -->
+        <div class="qh-add-pane" data-qh-pane="api" id="qp-add-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select id="qp-template" class="mirror-select" aria-label="选择模板">
+              <option value="deepseek" data-i18n="tpl_deepseek">DeepSeek 官方 (CNY)</option>
+              <option value="openrouter">OpenRouter (USD)</option>
+              <option value="siliconflow" data-i18n="tpl_siliconflow">硅基流动 SiliconFlow (CNY)</option>
+              <option value="newapi" data-i18n="tpl_newapi">One API / New API 兼容接口</option>
+              <option value="custom" data-i18n="tpl_custom">自定义 HTTP JSON 接口</option>
+            </select>
+            <input id="qp-name" type="text" data-i18n-placeholder="qp_name_ph" placeholder="显示名称（如 DeepSeek / OpenRouter / 自建网关）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="qp-url" type="text" data-i18n-placeholder="qp_url_ph" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            <input id="qp-key" type="password" data-i18n-placeholder="qp_key_ph" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+          </div>
+          <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
+            <input id="qp-jpath" type="text" data-i18n-placeholder="qp_jpath_ph" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            <input id="qp-currency" type="text" value="USD" data-i18n-placeholder="qp_currency_ph" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">密钥仅保存在本机 SQLite，添加后自动并入下方账号列表与手机余额账本。</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="qp-test-btn" data-i18n="qp_test">测试连接</button>
+              <button type="button" class="primary" id="qp-save-btn" data-i18n="qp_save">保存并启用</button>
+            </div>
           </div>
         </div>
-        <div class="list-card">
-          <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 兼容接口</span>
-          </div>
-          <div id="qp-add-form" class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <select id="qp-template" class="mirror-select" aria-label="选择模板">
-                <option value="deepseek" data-i18n="tpl_deepseek">DeepSeek 官方 (CNY)</option>
-                <option value="openrouter">OpenRouter (USD)</option>
-                <option value="siliconflow" data-i18n="tpl_siliconflow">硅基流动 SiliconFlow (CNY)</option>
-                <option value="newapi" data-i18n="tpl_newapi">One API / New API 兼容接口</option>
-                <option value="custom" data-i18n="tpl_custom">自定义 HTTP JSON 接口</option>
-              </select>
-              <input id="qp-name" type="text" data-i18n-placeholder="qp_name_ph" placeholder="显示名称（如 DeepSeek / OpenRouter / 自建网关）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input id="qp-url" type="text" data-i18n-placeholder="qp_url_ph" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-key" type="password" data-i18n-placeholder="qp_key_ph" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
-              <input id="qp-jpath" type="text" data-i18n-placeholder="qp_jpath_ph" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-              <input id="qp-currency" type="text" value="USD" data-i18n-placeholder="qp_currency_ph" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。</span>
-              <div style="display:flex;gap:8px;">
-                <button type="button" id="qp-test-btn" data-i18n="qp_test">测试连接</button>
-                <button type="button" class="primary" id="qp-save-btn" data-i18n="qp_save">保存并启用</button>
-              </div>
-            </div>
+      </div>
+
+      <!-- Single Unified List of All Recognized & Authorized Accounts -->
+      <div class="section-group">
+        <div class="list-card" id="live-quota-list">
+          <div class="list-body-pad">
+            <span style="font-size:12px;color:var(--ink-3);">正在读取本机已识别账号与额度…</span>
           </div>
         </div>
       </div>
@@ -837,14 +866,16 @@
       apk_hover_sub: '点击下方直接下载到电脑',
       apk_hover_cue: '悬浮扫码 · 点击下载',
       h_balances: '额度中心',
-      g_live_quotas: '本机已识别账号与实时余额',
-      g_codex_accounts: 'Codex 多账号管理（支持一键 OAuth 登录新增 · 自动记忆切换账号）',
-      g_balances: 'API 服务商余额（本地 SQLite · 密钥仅存本机）',
+      btn_add_account: '+ 添加账号',
+      btn_close: '收起',
+      tab_api_provider: 'API 服务商',
+      codex_oauth_desc: '通过浏览器完成 OpenAI 官方登录，自动隔离凭证，不影响当前主账号。',
+      agents_auth_title: '自动识别本机已登录账号',
+      agents_auth_desc: '已登录本机桌面端的 Antigravity、Claude、WorkBuddy 与 DeepSeek 账号会自动抓取并展示在下方列表中。Antigravity 与 Claude 的独立多账号 OAuth 授权正在接入，敬请期待。',
       btn_refresh: '刷新',
-      btn_codex_login: '+ 登录新账号',
-      btn_add_dir: '手动目录',
+      btn_codex_login: '浏览器登录新 Codex 账号',
+      btn_add_dir: '高级：手动绑定 CODEX_HOME 目录',
       btn_add_dir_submit: '添加目录',
-      btn_add_provider: '+ 添加服务商',
       cx_label_ph: '账号备注（如 工作号 / 个人号）',
       cx_home_ph: 'CODEX_HOME 目录（如 ~/.codex-work）',
       tpl_deepseek: 'DeepSeek 官方 (CNY)',
@@ -905,14 +936,16 @@
       apk_hover_sub: 'Click below to download to this PC',
       apk_hover_cue: 'Hover QR · Click',
       h_balances: 'Quota Hub',
-      g_live_quotas: 'Recognized Accounts & Live Balances',
-      g_codex_accounts: 'Codex Multi-Account (1-Click OAuth Sign-In · Auto-Remember)',
-      g_balances: 'API Provider Balances (Local SQLite · Keys stay on this PC)',
+      btn_add_account: '+ Add Account',
+      btn_close: 'Close',
+      tab_api_provider: 'API Provider',
+      codex_oauth_desc: 'Sign in with OpenAI in your browser. Credentials are isolated and never affect your primary account.',
+      agents_auth_title: 'Auto-Detected Local Accounts',
+      agents_auth_desc: 'Signed-in Antigravity, Claude, WorkBuddy, and DeepSeek accounts on this computer are detected and shown below automatically. Standalone multi-account OAuth for Antigravity & Claude is coming soon.',
       btn_refresh: 'Refresh',
-      btn_codex_login: '+ Sign in Account',
-      btn_add_dir: 'Custom Dir',
+      btn_codex_login: 'Sign in New Codex Account',
+      btn_add_dir: 'Advanced: Link Custom CODEX_HOME',
       btn_add_dir_submit: 'Add Dir',
-      btn_add_provider: '+ Add Provider',
       cx_label_ph: 'Label (e.g. Work / Personal)',
       cx_home_ph: 'CODEX_HOME path (e.g. ~/.codex-work)',
       tpl_deepseek: 'DeepSeek Official (CNY)',
@@ -1348,10 +1381,36 @@
 
   const liveQuotaList = document.getElementById('live-quota-list');
   const liveQuotaBadge = document.getElementById('live-quota-badge');
-  const liveQuotaRefreshBtn = document.getElementById('live-quota-refresh-btn');
-  const qpAddForm = document.getElementById('qp-add-form');
-  const qpFormToggleBtn = document.getElementById('qp-form-toggle-btn');
+  const qhAddPanel = document.getElementById('qh-add-panel');
+  const qhAddToggleBtn = document.getElementById('qh-add-toggle-btn');
+  const qhAddCloseBtn = document.getElementById('qh-add-close-btn');
   let latestCustomBalanceMap = {};
+
+  function setQhAddOpen(open) {
+    if (!qhAddPanel) return;
+    qhAddPanel.classList.toggle('open', !!open);
+  }
+  if (qhAddToggleBtn) {
+    qhAddToggleBtn.addEventListener('click', function() {
+      setQhAddOpen(!qhAddPanel.classList.contains('open'));
+    });
+  }
+  if (qhAddCloseBtn) {
+    qhAddCloseBtn.addEventListener('click', function() { setQhAddOpen(false); });
+  }
+  document.querySelectorAll('[data-qh-tab]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const t = btn.getAttribute('data-qh-tab') || 'codex';
+      document.querySelectorAll('[data-qh-tab]').forEach(function(b) {
+        const on = (b === btn);
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-qh-pane]').forEach(function(p) {
+        p.classList.toggle('active', p.getAttribute('data-qh-pane') === t);
+      });
+    });
+  });
 
   function escHtml(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1362,9 +1421,10 @@
     const rows = [];
     latestCustomBalanceMap = {};
 
-    const addPctRow = function(title, badges, sub, pct) {
+    const addPctRow = function(title, badges, sub, pct, delAttr) {
       const p = Math.max(0, Math.min(100, Math.round(Number(pct || 0))));
       const cls = p <= 15 ? ' is-low' : (p <= 35 ? ' is-mid' : '');
+      const delBtn = delAttr ? ('<button type="button" class="qh-row-del" ' + delAttr + '>' + (pairLang === 'en' ? 'Remove' : '移除') + '</button>') : '';
       rows.push(
         '<div class="qh-row">'
         + '<div class="qh-left">'
@@ -1374,18 +1434,19 @@
         + '<div class="qh-right"><div class="qh-pct-group">'
         + '<div class="qh-bar-track"><div class="qh-bar-fill' + cls + '" style="width:' + p + '%"></div></div>'
         + '<span class="qh-val">' + p + '%</span>'
-        + '</div></div></div>'
+        + '</div>' + delBtn + '</div></div>'
       );
     };
 
-    const addMoneyRow = function(title, badges, sub, valText, isErr) {
+    const addMoneyRow = function(title, badges, sub, valText, isErr, delAttr) {
+      const delBtn = delAttr ? ('<button type="button" class="qh-row-del" ' + delAttr + '>' + (pairLang === 'en' ? 'Remove' : '移除') + '</button>') : '';
       rows.push(
         '<div class="qh-row">'
         + '<div class="qh-left">'
         + '<div class="qh-title-line"><span>' + escHtml(title) + '</span>' + badges + '</div>'
         + (sub ? '<div class="qh-sub">' + escHtml(sub) + '</div>' : '')
         + '</div>'
-        + '<div class="qh-right"><span class="qh-val' + (isErr ? ' is-err' : '') + '">' + escHtml(valText) + '</span></div>'
+        + '<div class="qh-right"><span class="qh-val' + (isErr ? ' is-err' : '') + '">' + escHtml(valText) + '</span>' + delBtn + '</div>'
         + '</div>'
       );
     };
@@ -1410,7 +1471,8 @@
                 ? '<span class="badge">' + (pairLang === 'en' ? 'Multi-Account' : '独立登录') + '</span>'
                 : '<span class="badge">' + (pairLang === 'en' ? 'Cached' : '历史快照') + '</span>');
           if (apct != null) {
-            addPctRow('Codex' + (acc.label ? ' · ' + acc.label : ''), planBadge + stateBadge, asub, apct);
+            const delAttr = (!acc.is_active && acc.id) ? ('data-del-cx-row="' + escHtml(acc.id) + '"') : '';
+            addPctRow('Codex' + (acc.label ? ' · ' + acc.label : ''), planBadge + stateBadge, asub, apct, delAttr);
           }
         });
       } else {
@@ -1478,15 +1540,16 @@
       if (b.id) latestCustomBalanceMap[b.id] = b;
       const sym = b.currency_symbol || '$';
       const tplTag = '<span class="badge">' + escHtml(b.template || 'API') + '</span>';
+      const delAttr = b.id ? ('data-del-qp-row="' + escHtml(b.id) + '"') : '';
       if (b.ok && b.credits != null) {
-        addMoneyRow(b.name || b.template || 'API', tplTag, b.plan || b.source || '', sym + Number(b.credits).toFixed(2), Number(b.credits) <= 0);
+        addMoneyRow(b.name || b.template || 'API', tplTag, b.plan || b.source || '', sym + Number(b.credits).toFixed(2), Number(b.credits) <= 0, delAttr);
       } else {
-        addMoneyRow(b.name || b.template || 'API', tplTag, b.error || (pairLang === 'en' ? 'Query failed' : '查询失败'), pairLang === 'en' ? 'Error' : '查询失败', true);
+        addMoneyRow(b.name || b.template || 'API', tplTag, b.error || (pairLang === 'en' ? 'Query failed' : '查询失败'), pairLang === 'en' ? 'Error' : '查询失败', true, delAttr);
       }
     });
 
     if (liveQuotaBadge) {
-      liveQuotaBadge.textContent = rows.length + (pairLang === 'en' ? ' recognized' : ' 个已识别');
+      liveQuotaBadge.textContent = rows.length + (pairLang === 'en' ? ' accounts' : ' 个账号');
     }
     const navBalBadge = document.getElementById('nav-badge-balances');
     if (navBalBadge) {
@@ -1495,40 +1558,52 @@
     }
     if (!rows.length) {
       liveQuotaList.innerHTML = '<div class="list-body-pad"><span style="font-size:12px;color:var(--ink-3);">'
-        + (pairLang === 'en' ? 'No recognized accounts with live quota yet. Log in to Codex / Antigravity / WorkBuddy or add an API provider below.' : '暂未识别到有实时额度的账号，登录 Codex / Antigravity / WorkBuddy 或在下方添加 API 服务商后将自动展示。')
+        + (pairLang === 'en' ? 'No recognized accounts yet. Click "+ Add Account" above to sign in or add an API provider.' : '暂未识别到账号，点击右上角「+ 添加账号」登录授权或添加 API 服务商。')
         + '</span></div>';
     } else {
       liveQuotaList.innerHTML = rows.join('');
+      liveQuotaList.querySelectorAll('[data-del-cx-row]').forEach(function(btn) {
+        btn.addEventListener('click', async function() {
+          const id = btn.getAttribute('data-del-cx-row');
+          if (!id) return;
+          btn.disabled = true;
+          try {
+            await apiFetch('/api/codex-accounts/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: id })
+            });
+            fetchLiveQuotas(true);
+            showToast(pairLang === 'en' ? 'Account removed' : '已移除该账号', false);
+          } catch (_) { btn.disabled = false; }
+        });
+      });
+      liveQuotaList.querySelectorAll('[data-del-qp-row]').forEach(function(btn) {
+        btn.addEventListener('click', async function() {
+          const id = btn.getAttribute('data-del-qp-row');
+          if (!id) return;
+          btn.disabled = true;
+          try {
+            await apiFetch('/api/quota-providers/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: id })
+            });
+            fetchLiveQuotas(true);
+            showToast(pairLang === 'en' ? 'API provider removed' : '已移除该 API 服务商', false);
+          } catch (_) { btn.disabled = false; }
+        });
+      });
     }
   }
 
   async function fetchLiveQuotas(force) {
     if (!liveQuotaList) return;
-    if (liveQuotaRefreshBtn) liveQuotaRefreshBtn.disabled = true;
     try {
       const res = await apiFetch('/api/quotas' + (force ? '?force=1' : ''));
       const data = await res.json();
       if (res.ok && data) renderLiveQuotas(data);
-    } catch (_) {} finally {
-      if (liveQuotaRefreshBtn) liveQuotaRefreshBtn.disabled = false;
-    }
-  }
-
-  if (liveQuotaRefreshBtn) {
-    liveQuotaRefreshBtn.addEventListener('click', function() {
-      fetchLiveQuotas(true).then(function() {
-        fetchQuotaProviders();
-        showToast(pairLang === 'en' ? 'Quotas refreshed' : '已刷新本机账号与 API 额度', false);
-      });
-    });
-  }
-
-  if (qpFormToggleBtn && qpAddForm) {
-    qpFormToggleBtn.addEventListener('click', function() {
-      const open = qpAddForm.style.display === 'none';
-      qpAddForm.style.display = open ? 'flex' : 'none';
-      if (open && qpName) qpName.focus();
-    });
+    } catch (_) {}
   }
 
   async function fetchQuotaProviders() {
@@ -1630,7 +1705,7 @@
             showToast('已保存到本地 SQLite');
           }
           await fetchLiveQuotas(true);
-          fetchQuotaProviders();
+          setQhAddOpen(false);
         } else {
           showToast('保存失败：' + ((d && d.error) || 'HTTP ' + r.status), true);
         }
@@ -2001,6 +2076,7 @@
         if (cxOauthBtn) cxOauthBtn.disabled = false;
         if (d.status === 'succeeded') {
           setCxOauthBanner('', false);
+          setQhAddOpen(false);
           if (d.accounts) renderCodexAccounts(d.accounts);
           fetchLiveQuotas(true);
           showToast(pairLang === 'en' ? 'New Codex account signed in & synced!' : '新 Codex 账号登录成功并已同步额度！', false);
@@ -2120,6 +2196,7 @@
         if (cxProfLabel) cxProfLabel.value = '';
         if (cxProfHome) cxProfHome.value = '';
         if (cxProfForm) cxProfForm.style.display = 'none';
+        setQhAddOpen(false);
         renderCodexAccounts(d.accounts || []);
         fetchLiveQuotas(true);
         showToast('已添加 Codex 多账号目录并刷新额度', false);
