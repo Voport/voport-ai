@@ -157,6 +157,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download all release artifacts
         uses: actions/download-artifact@v4
         with:
@@ -170,26 +173,20 @@ jobs:
           sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python3 packaging/extract_release_notes.py \
+            --tag "${{ github.ref_name }}" \
+            --changelog CHANGELOG.md \
+            --out release-notes.md
+          cat release-notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "VoPort ${{ github.ref_name }}"
+          name: "VoPort AI ${{ github.ref_name }}"
           generate_release_notes: true
-          body: |
-            ## VoPort AI ${{ github.ref_name }}
-
-            ### Downloads
-            - **macOS (Menu-Bar Companion)**: `VoPort-macOS.dmg` — Drag `VoPort.app` into `Applications`.
-            - **Windows x64 (One-Click User Installer, No UAC)**: `VoPort-Windows-x64-Setup.exe` — Installs to `%LOCALAPPDATA%\Programs\VoPort` without requiring Administrator privileges (supports unattended / AI-driven silent upgrade via `VoPort-Windows-x64-Setup.exe /VERYSILENT /NORESTART`, or `/ALLUSERS` for machine-wide install + automatic Firewall setup).
-            - **Windows x64 (Portable ZIP)**: `VoPort-Windows-x64.zip` — Extract anywhere and run `VoPort.exe` directly with zero installer.
-            - **Android Companion App**: `VoPort-Android.apk` — Install on Android 8.0+ (API 26+).
-            - **iOS (iPhone / iPad — Zero-Install Web PWA)**: No `.ipa` needed! Switch the desktop `/pair` page to **iOS / Browser**, scan with iPhone Camera, and tap Safari **Share → Add to Home Screen**.
-            - **Checksums**: `SHA256SUMS.txt`
-
-            ### Quick Start
-            1. Launch VoPort on macOS or Windows and open **Pairing QR** from the menu bar / system tray (or visit `http://127.0.0.1:8768/pair`).
-            2. Open the Android or iOS app → **Settings → Computers → Scan QR Code** to import LAN + Tailscale endpoints and your auth token automatically.
-            3. **Lightweight vs Full Offline ASR Mode**: Slim desktop installers (~30–50 MB) run immediately in lightweight mode (quota telemetry, remote text input, QR pairing). Click **Check / Download Offline Voice Model** from the tray menu anytime to download SenseVoiceSmall + Silero VAD (~230 MB) on demand.
+          body_path: release-notes.md
           files: |
             release-assets/VoPort-macOS.dmg
             release-assets/VoPort-Windows-x64-Setup.exe
