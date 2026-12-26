@@ -8,9 +8,11 @@ VoPort AI interacts directly with local desktop environments and AI coding agent
 
 1. **Local-First & Offline Speech Recognition**
    - Offline speech recognition (`SenseVoiceSmall` + `Silero VAD` / `whisper.cpp`) runs 100% locally on your machine. Audio is never uploaded to any third-party or official server, and temporary audio buffers are deleted immediately after transcription.
-2. **Loopback-Only Pairing & Token Auth**
-   - The local pairing page (`/pair`) and token management endpoints (`/api/pair-info`, `/api/pair-rotate`, `/api/pair-disable`) strictly accept loopback connections (`127.0.0.1` / `::1`) and reject external or `X-Forwarded-For` proxied requests.
-   - Persistent authentication tokens (`--auto-token`) are enabled by default and can be rotated at any time.
+2. **Loopback-Only Pairing, DNS Rebinding Defense & Token Auth**
+   - The local pairing page (`/pair`) and host-management endpoints (`/api/pair-info`, `/api/pair-rotate`, `/api/pair-disable`, `/api/local-*`) strictly verify loopback origin (`127.0.0.1` / `::1`), reject `X-Forwarded-For` proxied requests, and strictly validate the HTTP `Host` header against `localhost` / `127.0.0.1` / `[::1]` (rejecting missing or external `Host` headers to prevent DNS rebinding).
+   - Persistent authentication tokens (`--auto-token`) are enabled by default and can be rotated or revoked per client at any time.
+   - `/api/reply-media` enforces token authentication even from loopback, restricts readable paths to the local uploads directory and images explicitly referenced by recent session replies (returning `403` for arbitrary disk paths), and omits wildcard `Access-Control-Allow-Origin: *`.
+   - All JSON POST bodies are capped at 256 KB (`413` on overflow); local API keys in `~/.voport/voport.db` are stored with `0600` file permissions and returned masked; responses include `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY` on HTML consoles.
 3. **Zero-Knowledge E2EE Cloud Relay (Planned)**
    - Future VoPort Cloud relays derive session keys on-device (`X25519` + `HKDF-SHA256` + `AES-256-GCM` / `XChaCha20-Poly1305`). Private keys never leave user devices, and relay nodes forward ciphertext purely in memory without logging or persisting plaintext prompts, audio, or code.
 
@@ -22,7 +24,7 @@ Security fixes are provided for the latest release branch:
 
 | Version | Supported |
 | :--- | :---: |
-| Latest Release (`v1.3.x+`) | ✅ Supported |
+| Latest Release (`v1.4.x+`) | ✅ Supported |
 | Older Releases | ❌ Upgrade to latest |
 
 ---
