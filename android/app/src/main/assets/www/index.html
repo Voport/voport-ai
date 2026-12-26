@@ -482,12 +482,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b275</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b276</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 275)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 276)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -707,7 +707,7 @@
             <div class="settings-group" data-settings-panel="input" hidden>
               <article class="settings-card">
                 <div class="settings-card-head">
-                  <h2 class="settings-heading">对话与输入</h2>
+                  <h2 class="settings-heading" data-i18n="set.input_section_title">对话与输入</h2>
                 </div>
                 <div class="settings-row-group">
                   <span class="field-label" data-i18n="set.input_mode_label">会话输入模式</span>
@@ -871,8 +871,8 @@
                 <div class="settings-row-group">
                   <span class="field-label" data-i18n="set.refresh_label">额度自动刷新频率</span>
                   <div class="seg-3" role="group" aria-label="刷新间隔">
-                    <button type="button" data-refresh-choice="30">30s</button>
-                    <button type="button" data-refresh-choice="60" class="active">60s</button>
+                    <button type="button" data-refresh-choice="300" class="active" data-i18n="set.refresh_5m">5 分钟</button>
+                    <button type="button" data-refresh-choice="900" data-i18n="set.refresh_15m">15 分钟</button>
                     <button type="button" data-refresh-choice="0" data-i18n="set.refresh_manual">仅手动</button>
                   </div>
                 </div>
@@ -894,7 +894,7 @@
                 </div>
                 <div class="update-actions-row">
                   <button type="button" class="btn-tonal" id="btnCheckUpdate" data-i18n="update.check_btn">检查更新</button>
-                  <button type="button" class="btn-filled" id="btnApplyUpdate" hidden>升级到最新版本</button>
+                  <button type="button" class="btn-filled" id="btnApplyUpdate" data-i18n="update.btn_apply" hidden>升级到最新版本</button>
                   <button type="button" class="btn-ghost" id="btnOpenRelease" data-i18n="update.open_release">打开发布页 ↗</button>
                 </div>
               </article>
@@ -1151,7 +1151,7 @@
           <button id="immersivePlusBtn" class="dc-icon-btn dc-plus-btn" type="button" aria-label="添加附件或技能">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           </button>
-          <textarea id="immersiveDraftInput" class="dc-textarea" rows="1" placeholder="发消息…"></textarea>
+          <textarea id="immersiveDraftInput" class="dc-textarea" rows="1" placeholder="发消息…" data-i18n-placeholder="chat.msg_placeholder"></textarea>
           <div id="immersiveIdleActions" class="dc-right-actions">
             <button id="immersiveHistoryBtn" class="dc-icon-btn" type="button" aria-label="历史输入" title="历史输入">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
@@ -1247,7 +1247,7 @@
             <button type="button" class="active" data-battle-range="30d" data-i18n="battle.range_30d">30天</button>
           </div>
           <div class="battle-pill-grp" role="group">
-            <button type="button" class="active" data-battle-metric="value" data-i18n="battle.metric_value">¥价值</button>
+            <button type="button" class="active" data-battle-metric="value" data-i18n="battle.metric_value">$价值</button>
             <button type="button" data-battle-metric="tokens" data-i18n="battle.metric_tokens">Token</button>
             <button type="button" data-battle-metric="turns" data-i18n="battle.metric_turns">轮次</button>
           </div>
@@ -1349,6 +1349,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=275"></script>
+  <script src="app.js?v=276"></script>
 </body>
 </html>

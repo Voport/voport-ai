@@ -70,7 +70,7 @@
     themeChoice: "system",
     globalSkinChoice: "taste",
     globalThemeChoice: "system",
-    refreshSec: 60,
+    refreshSec: 300,
 
     // Multi-computer device list & live connection pool for 0ms instant switching
     devices: [],
@@ -412,7 +412,8 @@
   }
 
   function shortSkinName(skin) {
-    return ({ agentpager: "像素终端", impeccable: "暖纸衬线", taste: "环形胶囊", classic: "Apex 遥测" })[skin] || "";
+    const key = ({ agentpager: "skin.short.agentpager", impeccable: "skin.short.impeccable", taste: "skin.short.taste", classic: "skin.short.classic" })[skin];
+    return key ? t(key) : "";
   }
 
   function applyDeviceAppearance(dev) {
@@ -2829,7 +2830,7 @@
       agIconEl.innerHTML = isImmersive ? iconHtml(agMeta.icon, agMeta.name) : "";
     }
     if (isImmersive && $("immersiveDraftInput")) {
-      $("immersiveDraftInput").placeholder = "发消息…";
+      $("immersiveDraftInput").placeholder = t("chat.msg_placeholder");
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
       syncImmersiveComposerUi();
       renderImmersiveQueueBar();
@@ -4678,28 +4679,32 @@
   }
 
   function updateSettingsSummaries() {
-    const langMap = { auto: "跟随系统", en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ja: "日本語", ko: "한국어", es: "Español" };
+    const langMap = { auto: t("lang.follow_system"), en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ja: "日本語", ko: "한국어", es: "Español" };
     const scaleVal = Number(state.readScale || 1);
-    const scaleLabel = scaleVal <= 0.95 ? "紧凑" : scaleVal >= 1.25 ? "特大" : scaleVal >= 1.1 ? "大字" : "标准";
-    const langVal = (window.VoPortI18n && typeof window.VoPortI18n.getPreference === "function") ? window.VoPortI18n.getPreference() : "auto";
+    const scaleLabel = scaleVal <= 0.95 ? t("set.scale_sm") : scaleVal >= 1.25 ? t("set.scale_xl") : scaleVal >= 1.1 ? t("set.scale_lg") : t("set.scale_md");
+    const langVal = (window.VoPortI18n && typeof window.VoPortI18n.getLocaleChoice === "function") ? window.VoPortI18n.getLocaleChoice() : "auto";
     if ($("sumSetDisplay")) {
       $("sumSetDisplay").textContent = `${langMap[langVal] || langVal} · ${scaleLabel}`;
     }
     if ($("sumSetInput")) {
-      $("sumSetInput").textContent = state.inputMode === "compact" ? "列表直输" : "全屏对话";
+      $("sumSetInput").textContent = state.inputMode === "compact" ? t("set.input_mode_compact") : t("set.input_mode_immersive");
     }
     if ($("sumSetAlerts")) {
-      const notifyMap = { all: "都通知", start: "仅开始", finish: "仅结束", off: "已关闭" };
+      const notifyMap = { all: t("set.notify_all"), start: t("set.notify_start"), finish: t("set.notify_finish"), off: t("set.notify_off") };
       const packMap = { arcade: "8-Bit", zen: "Zen", cockpit: "HUD" };
-      const nLbl = notifyMap[state.notifyMode || "finish"] || "仅结束";
-      const sLbl = state.soundEnabled ? (packMap[state.soundPack || "arcade"] || "8-Bit") : "静音";
+      const nLbl = notifyMap[state.notifyMode || "finish"] || t("set.notify_finish");
+      const sLbl = state.soundEnabled ? (packMap[state.soundPack || "arcade"] || "8-Bit") : t("set.sound_muted");
       $("sumSetAlerts").textContent = `${nLbl} · ${sLbl}`;
     }
     if ($("sumSetGeneral")) {
       const toMode = state.screenTimeoutMode || "system";
-      const toLbl = toMode === "never" ? "常亮" : toMode === "custom" ? `${state.screenTimeoutMin || 5}分钟` : "跟随系统";
-      const refSec = Number(state.refreshSec ?? 60);
-      const refLbl = refSec > 0 ? `${refSec}s` : "手动";
+      const toLbl = toMode === "never"
+        ? t("set.timeout_never")
+        : toMode === "custom"
+          ? t("set.timeout_min_short", { m: state.screenTimeoutMinutes || 5 })
+          : t("set.timeout_system");
+      const refSec = Number(state.refreshSec ?? 300);
+      const refLbl = refSec === 300 ? t("set.refresh_5m") : refSec === 900 ? t("set.refresh_15m") : refSec > 0 ? `${refSec}s` : t("set.refresh_manual");
       $("sumSetGeneral").textContent = `${toLbl} · ${refLbl}`;
     }
   }
@@ -4747,7 +4752,7 @@
             </span>
           </button>
           <div class="device-actions">
-            <button class="device-config-btn" type="button" data-config-dev="${escapeHtml(dev.id)}" aria-label="配置该电脑的皮肤与 Agent">皮肤与 Agent ›</button>
+            <button class="device-config-btn" type="button" data-config-dev="${escapeHtml(dev.id)}" aria-label="${escapeHtml(t("set.dev_config_btn"))}">${escapeHtml(t("set.dev_config_btn"))}</button>
           </div>
         </div>
       `;
@@ -8709,7 +8714,11 @@
     clearInterval(state.refreshTimer);
     if (state.refreshSec > 0) {
       state.refreshTimer = setInterval(() => {
-        if (!state.recording && !state.busy && state.activeBaseUrl) fetchQuotas(false);
+        const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+        const onQuotaSurface = state.tab === "quotas" || state.deskMode;
+        if (visible && onQuotaSurface && !state.recording && !state.busy && state.activeBaseUrl) {
+          fetchQuotas(false);
+        }
       }, state.refreshSec * 1000);
     }
     document.querySelectorAll("[data-refresh-choice]").forEach((b) => {
@@ -9178,17 +9187,21 @@
 
   window.onAndroidBack = () => {
     if (state.deskMode) { exitDeskMode(); return true; }
-    if ($("replyReaderDrawer") && !$("replyReaderDrawer").hidden) { closeReplyReader(); return true; }
-    if (state.composeTrayOpen) { closeSkillPicker(); return true; }
-    if ($("historyDrawer") && !$("historyDrawer").hidden) { closeHistoryDrawer(); return true; }
+    if ($("stopConfirmModal") && !$("stopConfirmModal").hidden) { closeStopConfirmModal(); return true; }
+    if ($("renameSessionModal") && !$("renameSessionModal").hidden) { closeRenameSessionModal(); return true; }
     if ($("confirmDeleteDeviceModal") && !$("confirmDeleteDeviceModal").hidden) { closeDeleteDeviceConfirm(); return true; }
+    if ($("renameDeviceModal") && !$("renameDeviceModal").hidden) { closeRenameModal(); return true; }
+    if ($("desktopDownloadModal") && !$("desktopDownloadModal").hidden) { closeDesktopDownloadModal(); return true; }
+    if ($("pairSuccessModal") && !$("pairSuccessModal").hidden) { closePairResultModal(); return true; }
+    if ($("historyDrawer") && !$("historyDrawer").hidden) { closeHistoryDrawer(); return true; }
+    if ($("modelPickerDrawer") && !$("modelPickerDrawer").hidden) { closeModelPicker(); return true; }
+    if (state.composeTrayOpen) { closeSkillPicker(); return true; }
+    if ($("battleRecordDrawer") && !$("battleRecordDrawer").hidden) { closeBattleRecord(); return true; }
+    if ($("replyReaderDrawer") && !$("replyReaderDrawer").hidden) { closeReplyReader(); return true; }
     if (state.tab === "settings" && $("settingsSplitShell") && $("settingsSplitShell").classList.contains("is-detail-open")) {
       closeSettingsDetail();
       return true;
     }
-    if ($("desktopDownloadModal") && !$("desktopDownloadModal").hidden) { closeDesktopDownloadModal(); return true; }
-    if ($("pairSuccessModal") && !$("pairSuccessModal").hidden) { closePairResultModal(); return true; }
-    if ($("renameDeviceModal") && !$("renameDeviceModal").hidden) { closeRenameModal(); return true; }
     if ($("hostDropdown") && !$("hostDropdown").hidden) { closeHostDropdown(); return true; }
     if (state.tab !== "quotas") { switchTab("quotas"); return true; }
     const now = Date.now();
@@ -9550,13 +9563,14 @@
     selectedHmDate: "",
     selectedBarIdx: -1,
     merged: null,
+    sources: [],
   };
 
-  function battleFmtCny(val) {
+  function battleFmtUsd(val) {
     const n = Number(val || 0);
-    if (!Number.isFinite(n) || n <= 0) return "¥0";
-    if (n >= 100) return "¥" + Math.round(n).toLocaleString();
-    return "¥" + n.toFixed(1);
+    if (!Number.isFinite(n) || n <= 0) return "$0";
+    if (n >= 100) return "$" + Math.round(n).toLocaleString();
+    return "$" + n.toFixed(2);
   }
 
   function battleFmtTokens(n) {
@@ -9596,42 +9610,53 @@
 
     for (const p of entries) {
       const hname = String(p.host_name || "Host");
+      const fx = Number(p.fx_usd_cny || 7.25) || 7.25;
+      const isUsd = String(p.currency || "").toUpperCase() === "USD";
+      const toUsd = (v) => isUsd ? Number(v || 0) : (Number(v || 0) / fx);
       hostSet.add(hname);
       for (const d of p.daily || []) {
         const ds = String(d.date || "");
         if (!ds) continue;
         let cur = dailyMap.get(ds);
         if (!cur) {
-          cur = { date: ds, tokens: 0, turns: 0, value_cny: 0, by_account: {} };
+          cur = { date: ds, tokens: 0, turns: 0, value_usd: 0, by_account: {} };
           dailyMap.set(ds, cur);
         }
         cur.tokens += Number(d.tokens || 0);
         cur.turns += Number(d.turns || 0);
-        cur.value_cny = Math.round((cur.value_cny + Number(d.value_cny || 0)) * 100) / 100;
+        const dayUsd = d.value_usd != null ? Number(d.value_usd || 0) : toUsd(d.value_cny);
+        cur.value_usd = Math.round((cur.value_usd + dayUsd) * 100) / 100;
         const ba = d.by_account || {};
         for (const [akey, av] of Object.entries(ba)) {
-          const prev = cur.by_account[akey] || { tokens: 0, turns: 0, value_cny: 0 };
+          const prev = cur.by_account[akey] || { tokens: 0, turns: 0, value_usd: 0 };
+          const avUsd = av.value_usd != null ? Number(av.value_usd || 0) : toUsd(av.value_cny);
           cur.by_account[akey] = {
             tokens: prev.tokens + Number(av.tokens || 0),
             turns: prev.turns + Number(av.turns || 0),
-            value_cny: Math.round((prev.value_cny + Number(av.value_cny || 0)) * 100) / 100,
+            value_usd: Math.round((prev.value_usd + avUsd) * 100) / 100,
           };
         }
       }
       for (const a of p.accounts || []) {
         const akey = String(a.account_key || "");
         if (!akey) continue;
+        const v30 = toUsd(a.value_30d);
+        const v7 = toUsd(a.value_7d);
+        const sf30 = a.kind === "sub" ? (isUsd ? Number(a.sub_fee_30d || 20) : 20) : 0;
         let cur = acctMap.get(akey);
         if (!cur) {
           cur = {
             ...a,
+            sub_fee_30d: sf30,
+            value_30d: Math.round(v30 * 100) / 100,
+            value_7d: Math.round(v7 * 100) / 100,
             hosts: new Set([hname]),
           };
           acctMap.set(akey, cur);
         } else {
           cur.hosts.add(hname);
-          cur.value_30d = Math.round((Number(cur.value_30d || 0) + Number(a.value_30d || 0)) * 100) / 100;
-          cur.value_7d = Math.round((Number(cur.value_7d || 0) + Number(a.value_7d || 0)) * 100) / 100;
+          cur.value_30d = Math.round((Number(cur.value_30d || 0) + v30) * 100) / 100;
+          cur.value_7d = Math.round((Number(cur.value_7d || 0) + v7) * 100) / 100;
           cur.tokens_30d = Number(cur.tokens_30d || 0) + Number(a.tokens_30d || 0);
           cur.tokens_7d = Number(cur.tokens_7d || 0) + Number(a.tokens_7d || 0);
           cur.turns_30d = Number(cur.turns_30d || 0) + Number(a.turns_30d || 0);
@@ -9650,13 +9675,19 @@
       for (const ag of p.agents || []) {
         const aid = String(ag.agent_id || "");
         if (!aid) continue;
+        const v30 = toUsd(ag.value_30d);
+        const v7 = toUsd(ag.value_7d);
         let cur = agentMap.get(aid);
         if (!cur) {
-          cur = { ...ag };
+          cur = {
+            ...ag,
+            value_30d: Math.round(v30 * 100) / 100,
+            value_7d: Math.round(v7 * 100) / 100,
+          };
           agentMap.set(aid, cur);
         } else {
-          cur.value_30d = Math.round((Number(cur.value_30d || 0) + Number(ag.value_30d || 0)) * 100) / 100;
-          cur.value_7d = Math.round((Number(cur.value_7d || 0) + Number(ag.value_7d || 0)) * 100) / 100;
+          cur.value_30d = Math.round((Number(cur.value_30d || 0) + v30) * 100) / 100;
+          cur.value_7d = Math.round((Number(cur.value_7d || 0) + v7) * 100) / 100;
           cur.tokens_30d = Number(cur.tokens_30d || 0) + Number(ag.tokens_30d || 0);
           cur.tokens_7d = Number(cur.tokens_7d || 0) + Number(ag.tokens_7d || 0);
           cur.turns_30d = Number(cur.turns_30d || 0) + Number(ag.turns_30d || 0);
@@ -9695,38 +9726,74 @@
     }
     const targets = [];
     const seenIds = new Set();
-    for (const [devId, entry] of state.hostPool.entries()) {
-      if (entry && entry.online && entry.baseUrl) {
-        const dev = state.devices.find((d) => d.id === devId);
-        targets.push({ id: devId, baseUrl: entry.baseUrl, token: (dev && dev.token) || entry.token || "" });
-        seenIds.add(devId);
+    // 1. Collect all paired devices, probing any unprobed device on demand so newly paired hosts are never skipped.
+    const pairedList = Array.isArray(state.devices) ? state.devices.slice() : [];
+    for (const dev of pairedList) {
+      if (!dev || !dev.id || seenIds.has(dev.id)) continue;
+      seenIds.add(dev.id);
+      const poolEntry = state.hostPool.get(dev.id);
+      let baseUrl = (poolEntry && poolEntry.online && poolEntry.baseUrl) ? poolEntry.baseUrl : "";
+      if (!baseUrl) {
+        try {
+          const found = await probeDevice(dev);
+          if (found && found.baseUrl) {
+            recordPoolOnline(found);
+            baseUrl = found.baseUrl;
+          }
+        } catch (_) {}
       }
+      targets.push({
+        id: dev.id,
+        name: getDeviceDisplayName(dev),
+        baseUrl,
+        token: dev.token || (poolEntry && poolEntry.token) || "",
+      });
     }
     const activeDev = getActiveDevice();
     if (state.activeBaseUrl && (!activeDev || !seenIds.has(activeDev.id))) {
       targets.push({
         id: activeDev ? activeDev.id : "active",
+        name: activeDev ? getDeviceDisplayName(activeDev) : (state.activeHostLabel || "Host"),
         baseUrl: state.activeBaseUrl,
         token: state.activeToken || "",
       });
     }
 
     const qs = `/api/battle-record?days=180${force ? "&force=1" : ""}`;
+    const sourceStatuses = [];
     await Promise.all(targets.map(async (tgt) => {
+      if (!tgt.baseUrl) {
+        sourceStatuses.push({
+          id: tgt.id,
+          name: tgt.name,
+          status: cache[tgt.id] ? "cached" : "offline",
+        });
+        return;
+      }
       try {
         const res = await nativeRequest("GET", tgt.baseUrl + qs, "", 18000, tgt.token);
         if (res && res.ok && res.body) {
           const data = JSON.parse(res.body);
           if (data && data.ok) {
             cache[tgt.id] = data;
+            sourceStatuses.push({ id: tgt.id, name: data.host_name || tgt.name, status: "ok" });
+            return;
           }
         }
-      } catch (_) {}
+        if (res && res.status === 404) {
+          sourceStatuses.push({ id: tgt.id, name: tgt.name, status: "upgrade" });
+          return;
+        }
+        sourceStatuses.push({ id: tgt.id, name: tgt.name, status: cache[tgt.id] ? "cached" : "offline" });
+      } catch (_) {
+        sourceStatuses.push({ id: tgt.id, name: tgt.name, status: cache[tgt.id] ? "cached" : "offline" });
+      }
     }));
     try {
       prefSet("battle_record_cache", JSON.stringify(cache));
     } catch (_) {}
 
+    battleState.sources = sourceStatuses;
     battleState.merged = mergeBattleRecords(cache);
     battleState.loading = false;
     renderBattleRecord();
@@ -9740,16 +9807,16 @@
   }
 
   function battleDayMetricVal(dayObj, metric, acctKey) {
-    const src = acctKey ? ((dayObj.by_account && dayObj.by_account[acctKey]) || { tokens: 0, turns: 0, value_cny: 0 }) : dayObj;
+    const src = acctKey ? ((dayObj.by_account && dayObj.by_account[acctKey]) || { tokens: 0, turns: 0, value_usd: 0 }) : dayObj;
     if (metric === "tokens") return Number(src.tokens || 0);
     if (metric === "turns") return Number(src.turns || 0);
-    return Number(src.value_cny || 0);
+    return Number(src.value_usd != null ? src.value_usd : (src.value_cny || 0));
   }
 
   function battleFmtMetric(val, metric) {
     if (metric === "tokens") return battleFmtTokens(val);
     if (metric === "turns") return String(Math.round(Number(val || 0)));
-    return battleFmtCny(val);
+    return battleFmtUsd(val);
   }
 
   function renderBattleRecord() {
@@ -9783,7 +9850,7 @@
         apiVal += v;
       } else {
         subVal += v;
-        subFee += Number(a.sub_fee_30d || 145) * (daysN / 30);
+        subFee += Number(a.sub_fee_30d || 20) * (daysN / 30);
       }
       totalTokens += battleMetricVal(a, range, "tokens");
       totalTurns += battleMetricVal(a, range, "turns");
@@ -9825,7 +9892,6 @@
             <span class="br-hero-num mono br-tnum">${escapeHtml(balStr)}</span>
             ${rw ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(rw.text)}</span>` : ""}
           </div>
-          <p class="br-hero-desc">${escapeHtml(t("battle.hero_desc_api", { bal: balStr, burn: burnStr }))}</p>
           <div class="br-kpi-grid">
             <div class="br-kpi-cell">
               <span class="br-kpi-val mono br-tnum">${escapeHtml(balStr)}</span>
@@ -9842,9 +9908,6 @@
           </div>
         </section>`;
     } else {
-      const heroDesc = selAcct
-        ? t("battle.hero_desc_sub", { days: daysN, total: battleFmtCny(totalVal), daily: battleFmtCny(dailyAvgVal), streak: maxStreak })
-        : t("battle.hero_desc_all", { days: daysN, total: battleFmtCny(totalVal), sub: battleFmtCny(subVal), api: battleFmtCny(apiVal), daily: battleFmtCny(dailyAvgVal) });
       heroHtml = `
         <section class="br-card">
           <div class="br-persona-top">
@@ -9852,10 +9915,9 @@
             <span class="br-persona-tag mono">${escapeHtml(scopeTag)}</span>
           </div>
           <div class="br-hero-row">
-            <span class="br-hero-num mono br-tnum">≈ ${escapeHtml(battleFmtCny(totalVal))}</span>
+            <span class="br-hero-num mono br-tnum">≈ ${escapeHtml(battleFmtUsd(totalVal))}</span>
             ${roiX >= 1 ? `<span class="br-roi-pill mono br-tnum">${escapeHtml(t("battle.roi_badge", { x: roiX.toFixed(1) }))}</span>` : ""}
           </div>
-          <p class="br-hero-desc">${escapeHtml(heroDesc)}</p>
           ${subVal > 0 ? `
           <div class="br-roi-bar-wrap">
             <div class="br-roi-track">
@@ -9863,13 +9925,13 @@
               <span class="br-roi-save"></span>
             </div>
             <div class="br-roi-meta">
-              <span>${escapeHtml(t("battle.actual_spend"))} <strong class="mono br-tnum">${escapeHtml(battleFmtCny(actualSpend))}</strong></span>
-              <span>${escapeHtml(t("battle.net_saved"))} <strong class="mono br-tnum">≈ ${escapeHtml(battleFmtCny(netSaved))}</strong></span>
+              <span>${escapeHtml(t("battle.actual_spend"))} <strong class="mono br-tnum">${escapeHtml(battleFmtUsd(actualSpend))}</strong></span>
+              <span>${escapeHtml(t("battle.net_saved"))} <strong class="mono br-tnum">≈ ${escapeHtml(battleFmtUsd(netSaved))}</strong></span>
             </div>
           </div>` : ""}
           <div class="br-kpi-grid">
             <div class="br-kpi-cell">
-              <span class="br-kpi-val mono br-tnum">${escapeHtml(battleFmtCny(dailyAvgVal))}</span>
+              <span class="br-kpi-val mono br-tnum">${escapeHtml(battleFmtUsd(dailyAvgVal))}</span>
               <span class="br-kpi-lbl">${escapeHtml(t("battle.daily_avg"))}</span>
             </div>
             <div class="br-kpi-cell">
@@ -9925,7 +9987,7 @@
     }
     const selRadarAg = radarAxes[activeRadarIdx];
     const radarTipHtml = selRadarAg && selRadarAg.name !== "—"
-      ? `<span>${escapeHtml(selRadarAg.name)}</span><strong class="mono br-tnum">${escapeHtml(battleFmtCny(battleMetricVal(selRadarAg, range, "value")))} · ${escapeHtml(battleFmtTokens(battleMetricVal(selRadarAg, range, "tokens")))} · ${escapeHtml(String(battleMetricVal(selRadarAg, range, "turns")))}</strong>`
+      ? `<span>${escapeHtml(selRadarAg.name)}</span><strong class="mono br-tnum">${escapeHtml(battleFmtUsd(battleMetricVal(selRadarAg, range, "value")))} · ${escapeHtml(battleFmtTokens(battleMetricVal(selRadarAg, range, "tokens")))} · ${escapeHtml(String(battleMetricVal(selRadarAg, range, "turns")))}</strong>`
       : `<span>${escapeHtml(t("battle.radar_empty"))}</span>`;
 
     const radarHtml = `
@@ -10034,7 +10096,7 @@
         : battleFmtMetric(battleMetricVal(a, range, metric), metric);
       const subValTxt = metric === "value"
         ? `${battleFmtTokens(battleMetricVal(a, range, "tokens"))} · ${battleMetricVal(a, range, "turns")}`
-        : battleFmtCny(battleMetricVal(a, range, "value"));
+        : battleFmtUsd(battleMetricVal(a, range, "value"));
       const initials = String(a.name || "A").slice(0, 2).toUpperCase();
       return `
         <button type="button" class="br-acct-row ${isAct ? "active" : ""}" data-br-acct="${escapeHtml(a.account_key)}">
@@ -10063,7 +10125,19 @@
         <div class="br-acct-list">${acctsRows}</div>
       </section>`;
 
-    bodyEl.innerHTML = heroHtml + radarHtml + heatmapHtml + trendHtml + accountsHtml;
+    const srcs = Array.isArray(battleState.sources) ? battleState.sources : [];
+    const showSrcStrip = srcs.length > 1 || srcs.some((s) => s.status !== "ok");
+    const srcStripHtml = showSrcStrip
+      ? `<div class="br-src-strip">${srcs.map((s) => {
+          const icon = s.status === "ok" ? "✓" : (s.status === "upgrade" ? "↑" : (s.status === "cached" ? "○" : "×"));
+          const extra = s.status === "upgrade"
+            ? ` · ${t("battle.src_upgrade")}`
+            : (s.status === "cached" ? ` · ${t("battle.src_cached")}` : (s.status === "offline" ? ` · ${t("battle.src_offline")}` : ""));
+          return `<span class="br-src-chip" data-st="${escapeHtml(s.status)}">${icon} ${escapeHtml(s.name + extra)}</span>`;
+        }).join("")}</div>`
+      : "";
+
+    bodyEl.innerHTML = srcStripHtml + heroHtml + radarHtml + heatmapHtml + trendHtml + accountsHtml;
   }
 
   function openBattleRecord(force) {
@@ -11590,7 +11664,11 @@
         state.refreshSec = Number(btn.dataset.refreshChoice);
         prefSet("refresh_sec", String(state.refreshSec));
         scheduleAutoRefresh();
-        showSnack(state.refreshSec ? `已设为每 ${state.refreshSec} 秒自动刷新` : "已切换为手动刷新");
+        showSnack(
+          state.refreshSec
+            ? t("set.refresh_set_min", { m: Math.max(1, Math.round(state.refreshSec / 60)) })
+            : t("set.refresh_set_manual")
+        );
       });
     });
 
@@ -11884,7 +11962,8 @@
     loadEnabledAgents();
     state.globalSkinChoice = prefGet("skin", "taste");
     state.globalThemeChoice = prefGet("theme", "system");
-    state.refreshSec = Number(prefGet("refresh_sec", "60"));
+    const rawRefSec = Number(prefGet("refresh_sec", "300"));
+    state.refreshSec = [0, 300, 900].includes(rawRefSec) ? rawRefSec : 300;
     state.autoSend = prefGet("auto_send", "0") === "1";
     state.soundEnabled = prefGet("sound_enabled", "1") !== "0";
     state.soundPack = prefGet("sound_pack", "arcade");
