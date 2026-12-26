@@ -4288,6 +4288,31 @@
       return { name, os, hosts, token, isUri: true };
     }
 
+    // Support Web direct pairing URLs: http(s)://ip:port/m/#token=...&name=...
+    if (/^https?:\/\//i.test(text)) {
+      try {
+        const u = new URL(text);
+        const hostname = u.hostname;
+        const portNum = u.port ? parseInt(u.port, 10) : 8768;
+        if (isPlausibleHostname(hostname) && Number.isFinite(portNum) && portNum > 0 && portNum <= 65535) {
+          const hashStr = (u.hash || "").replace(/^#/, "");
+          const hashParams = new URLSearchParams(hashStr);
+          const queryParams = u.searchParams;
+          const token = hashParams.get("token") || queryParams.get("token") || "";
+          const rawName = (hashParams.get("name") || queryParams.get("name") || "").trim();
+          const os = normalizeOsName(hashParams.get("os") || queryParams.get("os"));
+          const hostPort = normalizeHostPort(`${hostname}:${portNum}`, 8768);
+          return {
+            name: rawName || hostname,
+            os,
+            hosts: [hostPort],
+            token,
+            isUri: !!(token || rawName || u.pathname.includes("/m")),
+          };
+        }
+      } catch (_) {}
+    }
+
     // Graceful fallback: raw http(s)://ip:port or plain ip:port / ip
     const stripped = text.replace(/^https?:\/\//i, "").split("/")[0].split("?")[0].trim();
     if (!stripped || /\s/.test(stripped)) return null;
@@ -4471,7 +4496,7 @@
   async function handleQrPairing(rawText) {
     const parsed = parseQrPairingPayload(rawText);
     if (!parsed) {
-      showSnack("无法识别该二维码，请扫描电脑端 VoPort 配对二维码");
+      showSnack(t("pair.qr_invalid"));
       return;
     }
 
@@ -9251,13 +9276,131 @@
     }
   }
 
+  let _jsQrLoadPromise = null;
+  function loadJsQrLib() {
+    if (typeof window.jsQR === "function") return Promise.resolve(window.jsQR);
+    if (_jsQrLoadPromise) return _jsQrLoadPromise;
+    _jsQrLoadPromise = new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = "vendor/jsQR.js";
+      s.async = true;
+      s.onload = () => resolve(typeof window.jsQR === "function" ? window.jsQR : null);
+      s.onerror = () => { _jsQrLoadPromise = null; resolve(null); };
+      document.head.appendChild(s);
+    });
+    return _jsQrLoadPromise;
+  }
+
+  async function decodeQrFromImageFile(file) {
+    if (!file) return;
+    showSnack(t("pair.qr_decoding"), 2500);
+    let imgSource = null;
+    let objUrl = "";
+    try {
+      if (typeof createImageBitmap === "function") {
+        imgSource = await createImageBitmap(file);
+      } else {
+        objUrl = URL.createObjectURL(file);
+        imgSource = await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = objUrl;
+        });
+      }
+      // Pass 0: native browser BarcodeDetector if available
+      if (typeof window.BarcodeDetector === "function") {
+        try {
+          const det = new window.BarcodeDetector({ formats: ["qr_code"] });
+          const hits = await det.detect(imgSource);
+          if (hits && hits.length && hits[0].rawValue) {
+            await handleQrPairing(hits[0].rawValue);
+            return;
+          }
+        } catch (_) {}
+      }
+      // Fallback (iOS Safari / PWA / Firefox): pure-JS jsQR multi-scale decode
+      const jsQR = await loadJsQrLib();
+      if (!jsQR) {
+        haptic("heavy");
+        showSnack(t("pair.qr_not_found"), 4200);
+        return;
+      }
+      const iw = imgSource.width || imgSource.naturalWidth || 0;
+      const ih = imgSource.height || imgSource.naturalHeight || 0;
+      if (!iw || !ih) {
+        showSnack(t("pair.qr_not_found"), 4200);
+        return;
+      }
+      const cv = document.createElement("canvas");
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      const passes = [
+        { maxDim: 1200, crop: 1.0 },
+        { maxDim: 960, crop: 0.65 },
+        { maxDim: 720, crop: 1.0 },
+      ];
+      for (const pass of passes) {
+        const sw = Math.max(1, Math.round(iw * pass.crop));
+        const sh = Math.max(1, Math.round(ih * pass.crop));
+        const sx = Math.floor((iw - sw) / 2);
+        const sy = Math.floor((ih - sh) / 2);
+        const scale = Math.min(1, pass.maxDim / Math.max(sw, sh));
+        const dw = Math.max(1, Math.round(sw * scale));
+        const dh = Math.max(1, Math.round(sh * scale));
+        cv.width = dw;
+        cv.height = dh;
+        ctx.drawImage(imgSource, sx, sy, sw, sh, 0, 0, dw, dh);
+        const imgData = ctx.getImageData(0, 0, dw, dh);
+        const res = jsQR(imgData.data, dw, dh, { inversionAttempts: "attemptBoth" });
+        if (res && res.data) {
+          await handleQrPairing(res.data);
+          return;
+        }
+      }
+      haptic("heavy");
+      showSnack(t("pair.qr_not_found"), 4200);
+    } catch (_) {
+      haptic("heavy");
+      showSnack(t("pair.qr_not_found"), 4200);
+    } finally {
+      if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (_) {} }
+      if (imgSource && typeof imgSource.close === "function") { try { imgSource.close(); } catch (_) {} }
+    }
+  }
+
+  function tryFillAddDeviceFromPairingLink(rawText) {
+    const s = String(rawText || "").trim();
+    if (!/^(voport|aipassport):\/\//i.test(s) && !/^https?:\/\/.*(?:#|\/m\b|token=)/i.test(s)) {
+      return false;
+    }
+    const parsed = parseQrPairingPayload(s);
+    if (!parsed || !parsed.hosts || !parsed.hosts.length) return false;
+    if ($("devHostInput")) $("devHostInput").value = parsed.hosts.join(", ");
+    if ($("devNameInput") && parsed.name) $("devNameInput").value = cleanDefaultHostname(parsed.name);
+    if ($("devTokenInput") && parsed.token) $("devTokenInput").value = parsed.token;
+    if (parsed.os && parsed.os !== "Desktop") {
+      state.newDeviceOs = parsed.os;
+      document.querySelectorAll("[data-dev-os]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.devOs === parsed.os);
+      });
+    }
+    haptic("success");
+    showSnack(t("pair.paste_link_ok"), 2800);
+    return true;
+  }
+
   function launchQrScanner() {
-    if (!native || typeof native.startQrScan !== "function") {
-      showSnack("请在 Android 客户端中使用扫码配对");
+    if (native && typeof native.startQrScan === "function") {
+      try { native.startQrScan(); return; }
+      catch (err) { showSnack("启动扫码失败：" + err); return; }
+    }
+    const fileInput = $("webQrFileInput");
+    if (fileInput) {
+      fileInput.value = "";
+      fileInput.click();
       return;
     }
-    try { native.startQrScan(); }
-    catch (err) { showSnack("启动扫码失败：" + err); }
+    openManualDeviceAdd();
   }
 
   function openSettingsDetail(cat, resetScroll) {
@@ -10474,6 +10617,30 @@
       }
     });
     $("cancelAddDeviceBtn").addEventListener("click", () => { $("addDeviceForm").hidden = true; });
+    if ($("webQrFileInput")) {
+      $("webQrFileInput").addEventListener("change", (e) => {
+        const f = e.target && e.target.files && e.target.files[0];
+        if (f) decodeQrFromImageFile(f);
+      });
+    }
+    if ($("devHostInput")) {
+      $("devHostInput").addEventListener("input", () => {
+        tryFillAddDeviceFromPairingLink($("devHostInput").value);
+      });
+    }
+    if ($("pastePairLinkBtn")) {
+      $("pastePairLinkBtn").addEventListener("click", async () => {
+        haptic("click");
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
+            const clip = await navigator.clipboard.readText();
+            if (tryFillAddDeviceFromPairingLink(clip)) return;
+          }
+        } catch (_) {}
+        showSnack(t("pair.paste_link_empty"), 3200);
+        if ($("devHostInput")) $("devHostInput").focus();
+      });
+    }
     document.querySelectorAll("[data-dev-os]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.newDeviceOs = btn.dataset.devOs;
@@ -10483,6 +10650,10 @@
     $("addDeviceForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const rawHostsInput = $("devHostInput").value.trim();
+      if (/^(voport|aipassport):\/\//i.test(rawHostsInput) || /^https?:\/\/.*(?:#|\/m\b|token=)/i.test(rawHostsInput)) {
+        await handleQrPairing(rawHostsInput);
+        return;
+      }
       const hosts = sortHostsByPreference(dedupeHosts(rawHostsInput.split(/[\s,，]+/).filter(Boolean), 8768));
       if (!hosts.length) { showSnack("请填写主机 IP 与端口"); return; }
       const host = hosts[0];

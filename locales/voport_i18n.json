@@ -4465,6 +4465,54 @@
       "ja": "音声を文字変換・送信をタップ",
       "ko": "음성 변환됨 · 전송을 탭하세요",
       "es": "Voz transcrita — toca Enviar"
+    },
+    "pair.qr_decoding": {
+      "zh-CN": "正在识别二维码…",
+      "zh-TW": "正在辨識二維碼…",
+      "en": "Scanning QR code…",
+      "ja": "QRコードを読み取り中…",
+      "ko": "QR 코드 인식 중…",
+      "es": "Escaneando código QR…"
+    },
+    "pair.qr_not_found": {
+      "zh-CN": "未识别到二维码，请对准电脑屏幕二维码重拍，或在「添加电脑」中粘贴配对链接",
+      "zh-TW": "未辨識到二維碼，請對準電腦螢幕二維碼重拍，或在「新增電腦」中貼上配對連結",
+      "en": "No QR code detected. Try taking a clearer photo or paste the pairing link in Add Computer.",
+      "ja": "QRコードを検出できませんでした。もう一度撮影するか、ペアリングリンクを貼り付けてください。",
+      "ko": "QR 코드를 찾지 못했습니다. 다시 촬영하거나 컴퓨터 추가에서 페어링 링크를 붙여넣으세요.",
+      "es": "No se detectó ningún código QR. Toma una foto más clara o pega el enlace en Añadir equipo."
+    },
+    "pair.qr_invalid": {
+      "zh-CN": "无法识别该二维码，请扫描电脑端 VoPort 配对二维码",
+      "zh-TW": "無法辨識該二維碼，請掃描電腦端 VoPort 配對二維碼",
+      "en": "Unrecognized QR code. Please scan the VoPort pairing QR on your computer.",
+      "ja": "このQRコードは認識できません。PC側のVoPortペアリングQRをスキャンしてください。",
+      "ko": "인식할 수 없는 QR 코드입니다. PC의 VoPort 페어링 QR을 스캔해 주세요.",
+      "es": "Código QR no reconocido. Escanea el QR de vinculación de VoPort en tu equipo."
+    },
+    "pair.paste_link_btn": {
+      "zh-CN": "粘贴配对链接",
+      "zh-TW": "貼上配對連結",
+      "en": "Paste Pairing Link",
+      "ja": "ペアリングリンクを貼付",
+      "ko": "페어링 링크 붙여넣기",
+      "es": "Pegar enlace"
+    },
+    "pair.paste_link_ok": {
+      "zh-CN": "已自动解析配对链接，点击保存即可连接",
+      "zh-TW": "已自動解析配對連結，點擊儲存即可連線",
+      "en": "Pairing link parsed — tap Save to connect",
+      "ja": "ペアリングリンクを解析しました・保存で接続",
+      "ko": "페어링 링크가 입력되었습니다 · 저장하여 연결",
+      "es": "Enlace analizado — pulsa Guardar para conectar"
+    },
+    "pair.paste_link_empty": {
+      "zh-CN": "剪贴板中未找到 VoPort 配对链接，可直接粘贴到上方地址栏",
+      "zh-TW": "剪貼簿中未找到 VoPort 配對連結，可直接貼到上方地址欄",
+      "en": "No VoPort pairing link in clipboard — paste it directly into the address field above.",
+      "ja": "クリップボードにVoPortリンクがありません。上のアドレス欄に直接貼り付けてください。",
+      "ko": "클립보드에 VoPort 링크가 없습니다. 위 주소란에 직접 붙여넣어 주세요.",
+      "es": "No hay ningún enlace de VoPort en el portapapeles; pégalo en el campo de dirección."
     }
   }
 }

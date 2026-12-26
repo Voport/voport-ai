@@ -438,3 +438,15 @@ test("Full-Screen Chat supports live auto-refresh, thinking bubble, new-reply pi
   assert.match(appJs, /function getActiveSendTarget\(/, "Full-Screen Chat must resolve send target from readerSessionMeta");
   assert.match(appJs, /const target = getActiveSendTarget\(\);/, "Both text & voice send must use getActiveSendTarget()");
 });
+
+test("Web/iOS mode supports photo-QR pairing via jsQR and paste-pairing-link auto-parse", () => {
+  assert.match(indexHtml, /id="webQrFileInput"[^>]*capture="environment"/, "Web photo QR input must exist with camera capture");
+  assert.match(indexHtml, /id="pastePairLinkBtn"/, "Add computer form must include Paste Pairing Link button");
+  assert.match(appJs, /function decodeQrFromImageFile\(/, "Web QR image decoder must exist");
+  assert.match(appJs, /function tryFillAddDeviceFromPairingLink\(/, "Paste pairing link auto-parser must exist");
+  assert.match(appJs, /vendor\/jsQR\.js/, "Offline jsQR decoder must be loaded lazily");
+  assert.ok(
+    fs.existsSync(path.join(__dirname, "app", "src", "main", "assets", "www", "vendor", "jsQR.js")),
+    "Offline vendor/jsQR.js must exist in www assets",
+  );
+});
