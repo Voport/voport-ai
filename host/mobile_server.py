@@ -4468,6 +4468,8 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Type", "application/manifest+json; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(data)

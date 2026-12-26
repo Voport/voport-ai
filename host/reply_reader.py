@@ -773,11 +773,17 @@ def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
                             continue
                         if kind != "user":
                             txt = f"⏰ 定时任务：{txt}"
+                        ts = _extract_obj_epoch(obj, data)
                         if turns and turns[-1]["role"] == "user":
                             if turns[-1]["text"] != txt:
                                 turns[-1]["text"] += "\n\n" + txt
+                            if ts is not None:
+                                turns[-1]["ts"] = ts
                         else:
-                            turns.append({"role": "user", "text": txt})
+                            entry: dict[str, Any] = {"role": "user", "text": txt}
+                            if ts is not None:
+                                entry["ts"] = ts
+                            turns.append(entry)
                     elif otype == "assistant/message":
                         msg = data.get("message") if isinstance(data.get("message"), dict) else data
                         parts = [
@@ -788,10 +794,17 @@ def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
                         txt = "\n".join(p for p in parts if p).strip()
                         if not txt:
                             continue
+                        ts = _extract_obj_epoch(obj, msg if isinstance(msg, dict) else data)
                         if turns and turns[-1]["role"] == "assistant":
                             turns[-1]["text"] += "\n\n" + txt
+                            if ts is not None:
+                                turns[-1]["ts"] = ts
                         else:
-                            turns.append({"role": "assistant", "text": txt})
+                            entry = {"role": "assistant", "text": txt}
+                            if ts is not None:
+                                entry["ts"] = ts
+                                entry["start_ts"] = ts
+                            turns.append(entry)
                 if turns:
                     return turns
 
@@ -828,18 +841,35 @@ def _read_hermes_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
     conn = None
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1.5)
-        rows = conn.execute(
-            """
-            SELECT role, content
-            FROM messages
-            WHERE session_id = ?
-              AND role IN ('user', 'assistant')
-              AND content IS NOT NULL
-              AND trim(content) != ''
-            ORDER BY id ASC
-            """,
-            (raw_sid,),
-        ).fetchall()
+        try:
+            rows = conn.execute(
+                """
+                SELECT role, content, timestamp
+                FROM messages
+                WHERE session_id = ?
+                  AND role IN ('user', 'assistant')
+                  AND content IS NOT NULL
+                  AND trim(content) != ''
+                ORDER BY id ASC
+                """,
+                (raw_sid,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = [
+                (r[0], r[1], None)
+                for r in conn.execute(
+                    """
+                    SELECT role, content
+                    FROM messages
+                    WHERE session_id = ?
+                      AND role IN ('user', 'assistant')
+                      AND content IS NOT NULL
+                      AND trim(content) != ''
+                    ORDER BY id ASC
+                    """,
+                    (raw_sid,),
+                ).fetchall()
+            ]
     except Exception:
         return []
     finally:
@@ -849,16 +879,23 @@ def _read_hermes_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
             except Exception:
                 pass
 
-    turns: list[dict[str, str]] = []
-    for role_raw, content in rows:
+    turns: list[dict[str, Any]] = []
+    for role_raw, content, ts_raw in rows:
         role = "user" if str(role_raw).lower() == "user" else "assistant"
         txt = str(content or "").strip()
         if not txt:
             continue
+        ts = _parse_iso_epoch(ts_raw) if ts_raw is not None else None
         if turns and turns[-1]["role"] == role:
             turns[-1]["text"] += "\n\n" + txt
+            if ts is not None:
+                turns[-1]["ts"] = ts
         else:
-            turns.append({"role": role, "text": txt})
+            entry: dict[str, Any] = {"role": role, "text": txt}
+            if ts is not None:
+                entry["ts"] = ts
+                entry["start_ts"] = ts
+            turns.append(entry)
     return turns
 
 

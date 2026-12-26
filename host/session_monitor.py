@@ -84,6 +84,7 @@ TARGETABLE_SESSION_AGENTS: frozenset[str] = frozenset({
     "codex",
     "antigravity",
     "claude-desktop",
+    "dsh",
     "workbuddy",
     "workbuddy-ai",
     "codebuddy",
@@ -2660,12 +2661,21 @@ def _is_background_automation_session(rec: dict[str, Any], db_meta: dict[str, di
     not appear in the phone's session list. The underlying jsonl is left
     untouched on disk — we only hide it from the list.
     """
-    if not db_meta:
-        return False
     raw_sid = str(rec.get("id") or "")
     if ":" in raw_sid:
         raw_sid = raw_sid.split(":", 1)[1]
-    return bool((db_meta.get(raw_sid) or {}).get("is_automation"))
+    if db_meta and bool((db_meta.get(raw_sid) or {}).get("is_automation")):
+        return True
+    # Fallback: detect WorkBuddy's built-in automation system prompt / sandbox cwd
+    # even when SQLite metadata hasn't flagged is_automation yet.
+    prompt_low = str(rec.get("user_prompt") or "").lower()
+    title_low = str(rec.get("title") or "").lower()
+    cwd_low = str(rec.get("cwd") or "").replace("\\", "/").lower()
+    if "do not create a new automation for any trigger time" in prompt_low or "do not create a new automation for any trigger time" in title_low:
+        return True
+    if "/.workbuddy/automation-" in cwd_low or "/.workbuddy-ai/automation-" in cwd_low:
+        return True
+    return False
 
 
 def _parse_generic_jsonl(
