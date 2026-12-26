@@ -8393,7 +8393,7 @@
           haptic("heavy");
           const agName = getAgentMeta(state.agent).name;
           const errMsg = res.error_code === "app_not_running"
-            ? `电脑端未启动 ${agName}，请先在电脑上打开该应用后再发送`
+            ? t("chat.app_not_running", { agent: agName })
             : (res.error || "发送失败");
           showSnack(errMsg, 5000);
         }
@@ -9223,12 +9223,6 @@
           menu.hidden = true;
           $("readerMoreBtn").setAttribute("aria-expanded", "false");
         }
-      });
-    }
-    if ($("readerCopyAllMenuBtn")) {
-      $("readerCopyAllMenuBtn").addEventListener("click", () => {
-        if ($("readerMoreMenu")) $("readerMoreMenu").hidden = true;
-        copyReaderFullReply();
       });
     }
     if ($("readerModelBtn")) {

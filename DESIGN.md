@@ -1,4 +1,15 @@
-# Design System — VoPort Android Companion
+# Design System — VoPort AI (v1.4+ Cross-Platform)
+
+## Architecture Summary (4 Tabs × 4 Skins)
+
+- **4 Bottom Destinations**: **Quotas (额度)** · **Activity (动态)** · **Chat (对话)** · **Settings (设置)**.
+- **4 Structural Skins** (all supporting Light / Dark / System polarity and bound per-computer):
+  1. **Taste (`taste`, Default)**: 270° circular SVG gauges + capsule tabs; dark mode uses pure Midnight Obsidian (`#0B0D11` / `#14171E`).
+  2. **AgentPager (`agentpager`)**: Zero-radius OLED 8-bit pixel terminal matrix with amber accents.
+  3. **Impeccable (`impeccable`)**: Borderless warm-paper editorial serif with terracotta hairlines.
+  4. **Apex (`classic`)**: 20-segment RPM linear racing telemetry gauges.
+- **Full-Screen Chat (Default Input Mode)**: Clean collapsed session list → tap any session to open full-screen GFM Markdown chat with per-reply timestamps + copy icon, floating `↓` scroll-to-bottom button, live `■ Stop` & `↻ Retry` controls, and unified upward 4-tab `+` tray.
+- **Scoped Settings Directory (Scheme B)**: Top **My Computers** object list (tap to switch, tap `皮肤与 Agent ›` for all-in-one per-computer connection/rename/delete/agents/skin) + **Global Preferences** + **About & Updates**; full-width Level-2 pages on phone portrait (`< 720px`) and automatic left-right split layout on wide screens (`>= 720px`).
 
 ## Visual World & Mode
 

@@ -4313,6 +4313,14 @@
       "ja": "GitHub で Star する ↗",
       "ko": "GitHub에서 Star 누르기 ↗",
       "es": "Dar Star en GitHub ↗"
+    },
+    "chat.app_not_running": {
+      "zh-CN": "电脑端未启动 {agent}，请先在电脑上打开该应用后再发送",
+      "zh-TW": "電腦端尚未啟動 {agent}，請先在電腦上開啟該應用後再發送",
+      "en": "{agent} is not running on your computer. Please open it on desktop first.",
+      "ja": "PC で {agent} が起動していません。先にデスクトップ版を開いてから送信してください。",
+      "ko": "컴퓨터에서 {agent}가 실행 중이지 않습니다. 먼저 데스크톱 앱을 연 뒤 전송해 주세요.",
+      "es": "{agent} no está abierto en tu ordenador. Ábrelo primero en el escritorio."
     }
   }
 }
