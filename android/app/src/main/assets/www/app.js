@@ -8672,6 +8672,33 @@
     renderDrafts();
   }
 
+  function setActiveComposeText(text, opts) {
+    const append = !!(opts && opts.append);
+    const shouldFocus = !!(opts && opts.focus);
+    const drawer = $("replyReaderDrawer");
+    const isImmersiveOpen = !!(state.readerImmersive && drawer && !drawer.hidden);
+    const manualTa = $("manualText");
+    const immTa = $("immersiveDraftInput");
+    const activeTa = (isImmersiveOpen && immTa) ? immTa : manualTa;
+    const baseVal = activeTa ? activeTa.value : (manualTa ? manualTa.value : "");
+    let nextVal = String(text || "");
+    if (append && baseVal) {
+      const sep = !baseVal.endsWith("\n") && !baseVal.endsWith(" ") ? "\n" : "";
+      nextVal = baseVal + sep + nextVal;
+    }
+    if (manualTa) manualTa.value = nextVal;
+    if (immTa) immTa.value = nextVal;
+    resizeComposeTextarea();
+    if (isImmersiveOpen) syncImmersiveComposerUi();
+    saveActiveSessionDraft();
+    if (activeTa) {
+      activeTa.scrollTop = activeTa.scrollHeight;
+      if (shouldFocus) {
+        try { activeTa.focus(); } catch (_) {}
+      }
+    }
+  }
+
   function renderDrafts() {
     const ag = getAgentMeta(state.agent);
     const list = state.history[ag.id] || [];
@@ -8701,11 +8728,8 @@
             if (!entry) return;
             haptic("click");
             closeHistoryDrawer();
-            const ta = $("manualText");
-            ta.value = entry.text || "";
-            resizeComposeTextarea();
-            ta.focus();
-            showSnack("已回填到输入框");
+            setActiveComposeText(entry.text || "", { append: false, focus: true });
+            showSnack(t("history.filled_draft"));
           });
         });
       }
@@ -8853,13 +8877,8 @@
       if (res.ok) {
         haptic("success");
         if (res.injected === false) {
-          const ta = $("manualText");
-          const prev = ta.value;
-          const sep = prev && !prev.endsWith("\n") && !prev.endsWith(" ") ? "\n" : "";
-          ta.value = prev + sep + (res.text || "");
-          resizeComposeTextarea();
-          ta.scrollTop = ta.scrollHeight;
-          showSnack("语音已识别并回填到输入框");
+          setActiveComposeText(res.text || "", { append: true, focus: true });
+          showSnack(t("voice.filled_draft"));
         } else {
           if (res.new_session) {
             setNewSessionDraft(state.agent, null);
@@ -8873,7 +8892,7 @@
           setTimeout(() => { fetchSessions(true); fetchComposerState(true); }, 1000);
         }
       } else {
-        if (res.text) { const ta = $("manualText"); ta.value = (ta.value ? ta.value + "\n" : "") + res.text; resizeComposeTextarea(); }
+        if (res.text) { setActiveComposeText(res.text, { append: true, focus: false }); }
         showSnack(res.error || "语音识别失败");
       }
     } catch (_) { showSnack("解析转写结果失败"); }
