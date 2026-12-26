@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-26
+
 ### Added
+- **Full 3-Pack Web Audio Sound Effects & iOS Safari/PWA Playback**: Ported all 3 built-in sound packs (`8-Bit Arcade`, `Zen Glass`, `Sci-Fi Console`) to Web Audio with an iOS Safari singleton unlock and in-memory PCM WAV synthesis via `HTMLAudioElement` so notification chimes play reliably on iPhone Safari and Home Screen PWAs.
 - **Full-Screen Chat Scroll-to-Bottom Button**: Added a floating downward arrow button (`↓`) centered above the composer whenever the user scrolls up to read older turns, allowing one-tap smooth return to the latest reply across all 4 skins.
+- **Full-Screen Chat Live Stop, Inline Retry, Per-Reply Copy & Timestamps**: Added a live **■ Stop** button inside the full-screen composer pill while running, an inline **↻ Retry** bar above the composer when an Antigravity turn fails, and compact per-reply timestamps (`HH:MM` / `MM-DD HH:MM`) with a one-tap Copy icon beneath every assistant reply.
+- **Automated CHANGELOG Extraction in Release Workflow**: Added `packaging/extract_release_notes.py` and updated `.github/workflows/release.yml` so every GitHub Release automatically displays its version-specific changelog notes with a collapsible Downloads & Quick Start drawer.
+- **Extracted Desktop `/pair` Template & Expanded CI Coverage**: Extracted the desktop pairing console into `host/pair_console.html` for cleaner maintainability and expanded `.github/workflows/ci.yml` to run `test_adapters`, `test_session_monitor`, `test_i18n`, `test_sounds`, `test_cli_discovery`, plus a dedicated Node.js `frontend-tests` job for `android/test_frontend_logic.mjs`.
 
 ### Fixed
-- **iOS Web/PWA Full-Screen Chat Top Bleed-Through**: Stopped applying `visualViewport.offsetTop` to `#replyReaderDrawer` and locked `html/body` overscroll while full-screen chat is open, preventing iOS Safari rubber-band swipes from sliding the chat sheet downward and exposing the underlying app header.
-- **Security — DNS Rebinding & `/api/reply-media` Hardening**: Validated the `Host` header against localhost values (`localhost`, `127.0.0.1`, `[::1]`) in `is_localhost_request()` to block DNS rebinding on `/api/pair-info` and local-only endpoints; enforced token authentication and a reply-referenced/uploads path allowlist on `/api/reply-media` while removing wildcard `Access-Control-Allow-Origin: *`; added `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `HEAD` support.
-- **CI Full Coverage**: Expanded `.github/workflows/ci.yml` to run `test_adapters`, `test_session_monitor`, `test_i18n`, `test_sounds`, `test_cli_discovery`, plus a dedicated Node.js `frontend-tests` job for `android/test_frontend_logic.mjs`.
+- **Security — DNS Rebinding, `/api/reply-media` Allowlist & Security Headers**: Validated the `Host` header against localhost values (`localhost`, `127.0.0.1`, `[::1]`) in `is_localhost_request()` (rejecting missing `Host` headers) to block DNS rebinding on local-only endpoints; enforced token authentication and a reply-referenced/uploads path allowlist on `/api/reply-media` while removing wildcard `Access-Control-Allow-Origin: *`; added `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `HEAD` support across `/m`, `/pair`, and manifest endpoints, documented in `SECURITY.md`.
+- **iOS Web/PWA Full-Screen Chat Top Bleed-Through & Toast Layering**: Stopped applying `visualViewport.offsetTop` to `#replyReaderDrawer` and locked `html/body` overscroll while full-screen chat is open; raised toast `z-index` above Full-Screen Chat (`z-index: 90`) and added localized `app_not_running` prompts across all 6 languages.
+- **Electron / WebView & Claude Desktop Session Targeting**: Generalized session URL matching across all Electron/WebView agents (preferring internal app `AXWebArea` over embedded browser tabs), matched `/cowork/local_<uuid>` URLs for Claude Desktop, resolved Claude Desktop Space/Project names from `spaces.json`, and fixed cross-platform `claude-desktop` data roots.
+- **Agent Monitor & Injector Hardening**: Filtered leaked WorkBuddy automation sessions, added reply timestamps for DeepSeek Harness (`dsh`) & Hermes, marked `dsh` as targetable, fixed double `JSON.stringify` in `retryDesktopSession`, marked transient pasteboard writes and tightened the paste race window in `macos_injector.swift`, and fixed `UPLOADS_DIR`, upload hash collision, and blob draft stripping edge cases.
 
 ## [1.4.4] - 2026-12-26
 

@@ -10385,7 +10385,7 @@
       const m = foot && foot.textContent ? foot.textContent.match(/v(\d+\.\d+\.\d+)/i) : null;
       if (m) return m[1];
     } catch (_) {}
-    return "1.4.4";
+    return "1.4.5";
   })();
 
   let latestUpdateInfo = null;
