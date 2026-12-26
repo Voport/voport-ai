@@ -1182,7 +1182,8 @@ func inspectComposer(win: AXUIElement) -> LiveComposerMatch? {
             if role == kAXButtonRole as String && frame.width >= 16 && frame.height >= 16
                 && abs(frame.midY - compFrame.midY) < 160
             {
-                if stopBtn == nil && (isStopGenerationLabel(t) || isStopGenerationLabel(d)) {
+                let h = axString(el, kAXHelpAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+                if stopBtn == nil && (isStopGenerationLabel(t) || isStopGenerationLabel(d) || isStopGenerationLabel(h)) {
                     stopBtn = el
                 }
             }
@@ -2620,11 +2621,58 @@ if args["--stop-generation"] != nil {
     _ = activateApp(app)
     let appEl = AXUIElementCreateApplication(app.processIdentifier)
     enableAppAccessibility(appEl)
-    usleep(100_000)
-    if let win = primaryWindow(appEl), let match = inspectComposer(win: win), let stopBtn = match.stopButton {
-        if pressElementOrClick(stopBtn) {
-            usleep(120_000)
-            emitJSON(ComposerActionOutput(ok: true, code: "ok", message: "已停止当前桌面任务", strategy: "ax_stop_button"))
+    usleep(120_000)
+
+    let targetTitleHint = (args["--session-title"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let targetSid = (args["--session-id"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    var candidateWin: AXUIElement? = nil
+    if !targetTitleHint.isEmpty || !targetSid.isEmpty {
+        let sw = switchSidebarSession(
+            app: app,
+            appEl: appEl,
+            sessionId: targetSid,
+            titleHint: targetTitleHint
+        )
+        candidateWin = sw.window
+    }
+    let win = candidateWin ?? primaryWindow(appEl)
+    if let win = win {
+        if let match = inspectComposer(win: win), let stopBtn = match.stopButton {
+            if pressElementOrClick(stopBtn) {
+                usleep(140_000)
+                emitJSON(ComposerActionOutput(ok: true, code: "ok", message: "已停止当前桌面任务", strategy: "ax_stop_button"))
+            }
+        }
+        // Fallback scan: search bottom-half buttons in the window in case composer frame wasn't matched while streaming
+        let wf = axFrame(win)
+        var q: [(AXUIElement, Int)] = [(win, 0)]
+        var visited = 0
+        var bestStop: (el: AXUIElement, y: CGFloat)? = nil
+        while !q.isEmpty && visited < 6000 {
+            let (el, depth) = q.removeFirst()
+            visited += 1
+            if depth > 35 { continue }
+            if axString(el, kAXRoleAttribute) == (kAXButtonRole as String) {
+                let frame = axFrame(el) ?? .zero
+                let inBottom = wf.map { $0.height <= 0 || frame.midY >= $0.minY + $0.height * 0.50 } ?? true
+                if inBottom && frame.width >= 16 && frame.height >= 16 {
+                    let t = axString(el, kAXTitleAttribute)
+                    let d = axString(el, kAXDescriptionAttribute)
+                    let h = axString(el, kAXHelpAttribute)
+                    if isStopGenerationLabel(t) || isStopGenerationLabel(d) || isStopGenerationLabel(h) {
+                        if bestStop == nil || frame.midY > bestStop!.y {
+                            bestStop = (el, frame.midY)
+                        }
+                    }
+                }
+            }
+            if depth < 35 {
+                for c in axChildren(el) { q.append((c, depth + 1)) }
+            }
+        }
+        if let hit = bestStop, pressElementOrClick(hit.el) {
+            usleep(140_000)
+            emitJSON(ComposerActionOutput(ok: true, code: "ok", message: "已停止当前桌面任务", strategy: "ax_stop_scan"))
         }
     }
     // Fallback: send Escape (0x35)

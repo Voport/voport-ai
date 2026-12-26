@@ -3456,11 +3456,12 @@
 
   function openStopConfirmModal(sessionId, sessionTitle, agentId) {
     state.pendingStopSessId = sessionId || "";
+    state.pendingStopSessTitle = String(sessionTitle || "").trim();
     state.pendingStopAgentId = agentId || "";
     const modal = $("stopConfirmModal");
     const sessEl = $("stopConfirmSession");
     const sub = $("stopConfirmSubtitle");
-    const titleText = String(sessionTitle || "").trim();
+    const titleText = state.pendingStopSessTitle;
     if (sessEl) {
       sessEl.textContent = titleText;
       sessEl.hidden = !titleText;
@@ -3473,22 +3474,25 @@
 
   function closeStopConfirmModal() {
     state.pendingStopSessId = "";
+    state.pendingStopSessTitle = "";
     state.pendingStopAgentId = "";
     const modal = $("stopConfirmModal");
     if (modal) modal.hidden = true;
   }
 
-  async function stopComposerGeneration(sessionId, agentId) {
+  async function stopComposerGeneration(sessionId, agentId, sessionTitle) {
     if (!state.activeBaseUrl) return;
     haptic("heavy");
-    const aid = agentId || state.agent;
-    const sel = getSelectedSession(aid);
+    const target = getActiveSendTarget();
+    const aid = agentId || target.agent;
+    const sel = target.session || getSelectedSession(aid);
     const sid = sessionId || (sel ? sel.id : "");
+    const stitle = sessionTitle || (sel ? sel.title : "");
     try {
       const res = await apiJson("/api/composer/stop", {
         method: "POST",
-        body: { agent: aid, session_id: sid },
-        timeoutMs: 10000,
+        body: { agent: aid, session_id: sid, session_title: stitle },
+        timeoutMs: 12000,
       });
       if (res && res.ok) {
         haptic("success");
@@ -10398,9 +10402,10 @@
     if ($("stopConfirmBtn")) {
       $("stopConfirmBtn").addEventListener("click", () => {
         const sid = state.pendingStopSessId;
+        const stitle = state.pendingStopSessTitle;
         const aid = state.pendingStopAgentId;
         closeStopConfirmModal();
-        stopComposerGeneration(sid, aid);
+        stopComposerGeneration(sid, aid, stitle);
       });
     }
     if ($("stopConfirmModal")) {

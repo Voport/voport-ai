@@ -1080,7 +1080,8 @@ class WindowsChatInjector:
         del bundle_id, model_name
         return {"ok": False, "message": "Windows 端暂不支持远程切换模型"}
 
-    def stop_generation(self, bundle_id: str) -> dict[str, object]:
+    def stop_generation(self, bundle_id: str, session_id: str = "", session_title: str = "") -> dict[str, object]:
+        del session_id, session_title
         try:
             backend = self._get_backend()
             target = resolve_agent_target(bundle_id, bundle_id)

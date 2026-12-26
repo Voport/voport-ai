@@ -334,8 +334,13 @@ class MacChatInjector:
             timeout=14,
         )
 
-    def stop_generation(self, bundle_id):
-        return self._run_helper(['--stop-generation', '--bundle-id', bundle_id], timeout=10)
+    def stop_generation(self, bundle_id, session_id='', session_title=''):
+        args = ['--stop-generation', '--bundle-id', bundle_id]
+        if session_id:
+            args.extend(['--session-id', str(session_id)])
+        if session_title:
+            args.extend(['--session-title', str(session_title)])
+        return self._run_helper(args, timeout=12)
 
     def steer_queued(self, bundle_id):
         return self._run_helper(['--steer-queued', '--bundle-id', bundle_id], timeout=10)

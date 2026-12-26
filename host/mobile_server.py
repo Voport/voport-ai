@@ -3383,12 +3383,29 @@ class MobileCompanionState:
             "error": "" if res.get("ok") else str(res.get("message") or "切换模型失败"),
         }
 
-    def stop_composer_generation(self, agent_key: str, session_id: str | None = None) -> dict[str, Any]:
+    def stop_composer_generation(
+        self,
+        agent_key: str,
+        session_id: str | None = None,
+        session_title: str | None = None,
+    ) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         aid = agent_info["id"]
         if self.injector is None or not hasattr(self.injector, "stop_generation"):
             return {"ok": False, "agent": aid, "error": "当前主机不支持远程停止任务"}
-        res = self.injector.stop_generation(agent_info["bundle_id"])
+        try:
+            res = self.injector.stop_generation(
+                agent_info["bundle_id"],
+                session_id=(session_id or "").strip(),
+                session_title=(session_title or "").strip(),
+            )
+        except TypeError:
+            res = self.injector.stop_generation(agent_info["bundle_id"])
+        print(
+            f"[mobile] Stop generation agent={aid} session={(session_id or '')[:12]} "
+            f"ok={bool(res.get('ok'))} strategy={res.get('strategy') or ''} msg={res.get('message') or ''}",
+            flush=True,
+        )
         if res.get("ok"):
             self._clear_queued_messages(aid, session_id)
             if session_id:
@@ -5188,6 +5205,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     res = state.stop_composer_generation(
                         agent_key=agent_key,
                         session_id=str(data.get("session_id") or "").strip() or None,
+                        session_title=str(data.get("session_title") or "").strip() or None,
                     )
                     self._send_json(res)
                 elif parsed.path == "/api/sessions/retry":
