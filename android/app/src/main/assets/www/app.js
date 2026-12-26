@@ -2367,26 +2367,43 @@
     }
   }
 
+  function syncReaderScrollBottomBtn() {
+    const body = $("replyReaderBody");
+    const btn = $("readerScrollBottomBtn");
+    if (!body || !btn) return;
+    const distFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight;
+    btn.hidden = distFromBottom <= 140;
+  }
+
   function syncImmersiveViewport() {
     const drawer = $("replyReaderDrawer");
     if (!drawer || drawer.hidden || !state.readerImmersive) return;
+    document.documentElement.classList.add("immersive-chat-lock");
     const vv = window.visualViewport;
     if (!vv) return;
     const kbOpen = (window.innerHeight - vv.height) > 90;
     drawer.classList.toggle("kb-open", kbOpen);
     drawer.classList.toggle("vv-shrunk", kbOpen);
-    drawer.style.minHeight = kbOpen ? "0px" : "";
-    drawer.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+    if (!kbOpen) {
+      // Lock drawer to top=0 so iOS Safari rubber-band scroll never exposes parent header
+      drawer.style.minHeight = "";
+      drawer.style.top = "0px";
+      drawer.style.bottom = "0px";
+      drawer.style.height = "";
+      try { if (window.scrollY !== 0) window.scrollTo(0, 0); } catch (_) {}
+      return;
+    }
+    drawer.style.minHeight = "0px";
+    drawer.style.top = "0px";
     drawer.style.height = `${Math.max(240, Math.round(vv.height))}px`;
     drawer.style.bottom = "auto";
-    if (kbOpen) {
-      try { window.scrollTo(0, 0); } catch (_) {}
-      const body = $("replyReaderBody");
-      if (body) body.scrollTop = body.scrollHeight;
-    }
+    try { window.scrollTo(0, 0); } catch (_) {}
+    const body = $("replyReaderBody");
+    if (body) body.scrollTop = body.scrollHeight;
   }
 
   function resetImmersiveViewport() {
+    document.documentElement.classList.remove("immersive-chat-lock");
     const drawer = $("replyReaderDrawer");
     if (!drawer) return;
     drawer.classList.remove("kb-open");
@@ -9032,12 +9049,26 @@
     }
     if ($("replyReaderBody")) {
       $("replyReaderBody").addEventListener("scroll", () => {
+        syncReaderScrollBottomBtn();
         const b = $("replyReaderBody");
         if (!b || state.readerLoadingMore || !state.readerHasMore) return;
         if (b.scrollTop <= 28) {
           loadMoreReplyTurns();
         }
       }, { passive: true });
+    }
+    if ($("readerScrollBottomBtn")) {
+      $("readerScrollBottomBtn").addEventListener("click", () => {
+        haptic("click");
+        const b = $("replyReaderBody");
+        if (!b) return;
+        try {
+          b.scrollTo({ top: b.scrollHeight, behavior: "smooth" });
+        } catch (_) {
+          b.scrollTop = b.scrollHeight;
+        }
+        $("readerScrollBottomBtn").hidden = true;
+      });
     }
     if ($("closeReplyReaderBtn")) {
       $("closeReplyReaderBtn").addEventListener("click", () => { haptic("click"); closeReplyReader(); });

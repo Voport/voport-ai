@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=259">
+  <link rel="stylesheet" href="styles.css?v=261">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -472,12 +472,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.4 · b260</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.4 · b261</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.4 <span class="mono">(Build 260)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.4 <span class="mono">(Build 261)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1083,6 +1083,14 @@
           <span data-i18n="modal.reply_loading">正在读取完整回复…</span>
         </div>
       </div>
+      <div class="reader-scroll-anchor">
+        <button id="readerScrollBottomBtn" class="reader-scroll-bottom-btn" type="button" aria-label="返回最新回复" title="返回最新回复" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <polyline points="19 12 12 19 5 12"></polyline>
+          </svg>
+        </button>
+      </div>
       <div id="immersiveComposerWrap" class="dc-composer-wrap" hidden>
         <div id="immersiveRetryBar" class="dc-retry-bar" hidden>
           <span class="dc-retry-hint" data-i18n="sessions.retry_hint">模型调用报错，可一键点击桌面端重试</span>
@@ -1262,6 +1270,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=260"></script>
+  <script src="app.js?v=261"></script>
 </body>
 </html>

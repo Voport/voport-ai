@@ -6932,6 +6932,60 @@ body.desk-mode-active .app-shell {
   border-radius: 0;
 }
 
+/* Prevent iOS Web/PWA rubber-band swipe from exposing parent header behind full-screen chat */
+html.immersive-chat-lock,
+html.immersive-chat-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+#replyReaderDrawer.is-immersive-chat {
+  overscroll-behavior: none;
+}
+#replyReaderDrawer.is-immersive-chat .reply-reader-body {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Floating "Jump to Latest Reply" Downward Arrow Button */
+.reader-scroll-anchor {
+  position: relative;
+  height: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+.reader-scroll-bottom-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.16s ease;
+}
+.reader-scroll-bottom-btn[hidden] {
+  display: none !important;
+}
+.reader-scroll-bottom-btn:active {
+  transform: translateX(-50%) scale(0.92);
+}
+:root[data-skin="agentpager"] .reader-scroll-bottom-btn {
+  border-radius: 0;
+}
+
+
 
 
 

@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Full-Screen Chat Scroll-to-Bottom Button**: Added a floating downward arrow button (`↓`) centered above the composer whenever the user scrolls up to read older turns, allowing one-tap smooth return to the latest reply across all 4 skins.
+
 ### Fixed
+- **iOS Web/PWA Full-Screen Chat Top Bleed-Through**: Stopped applying `visualViewport.offsetTop` to `#replyReaderDrawer` and locked `html/body` overscroll while full-screen chat is open, preventing iOS Safari rubber-band swipes from sliding the chat sheet downward and exposing the underlying app header.
 - **Security — DNS Rebinding & `/api/reply-media` Hardening**: Validated the `Host` header against localhost values (`localhost`, `127.0.0.1`, `[::1]`) in `is_localhost_request()` to block DNS rebinding on `/api/pair-info` and local-only endpoints; enforced token authentication and a reply-referenced/uploads path allowlist on `/api/reply-media` while removing wildcard `Access-Control-Allow-Origin: *`; added `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `HEAD` support.
 - **CI Full Coverage**: Expanded `.github/workflows/ci.yml` to run `test_adapters`, `test_session_monitor`, `test_i18n`, `test_sounds`, `test_cli_discovery`, plus a dedicated Node.js `frontend-tests` job for `android/test_frontend_logic.mjs`.
 
