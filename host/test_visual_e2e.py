@@ -111,6 +111,7 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
         cls.recorded_retries: list[dict] = []
         cls.ag2_running = True
         cls.ag2_failed = False
+        cls.ag_quota_available = True
         cls.ag2_updated = 1798276000.0
         cls.ag2_extra_turn = False
 
@@ -150,11 +151,25 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
                     "weekly_reset": "12/28 10:00",
                     "credits": 0,
                 },
-                "antigravity": {
-                    "ok": True,
-                    "gemini": {"weekly": 64.0, "weekly_reset": "12/27 15:08", "five_hour": 85.0, "five_hour_reset": "19:15"},
-                    "claude_gpt": {"weekly": 100.0, "weekly_reset": "--", "five_hour": 100.0, "five_hour_reset": "--"},
-                },
+                "antigravity": (
+                    {
+                        "ok": True,
+                        "gemini": {"weekly": 64.0, "weekly_reset": "12/27 15:08", "five_hour": 85.0, "five_hour_reset": "19:15"},
+                        "claude_gpt": {"weekly": 100.0, "weekly_reset": "--", "five_hour": 100.0, "five_hour_reset": "--"},
+                        "groups": [
+                            {
+                                "id": "gemini",
+                                "name": "Gemini",
+                                "windows": [
+                                    {"id": "weekly", "label": "周额度", "remaining_pct": 64.0, "reset_label": "12/27 15:08"},
+                                    {"id": "5h", "label": "5 小时", "remaining_pct": 85.0, "reset_label": "19:15"},
+                                ],
+                            }
+                        ],
+                    }
+                    if cls.ag_quota_available
+                    else {"ok": False, "groups": [], "error": "agy not installed"}
+                ),
                 "workbuddy": {"ok": True, "credits": 343.16},
                 "deepseek": {"ok": True, "balance": 28.5, "currency": "CNY"},
                 "custom_quotas": [],
@@ -791,6 +806,23 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
             self.assertLessEqual(overflow, 1.0)
             self.assertTrue(page.is_visible("#connPill"))
         finally:
+            ctx.close()
+
+    def test_17_no_quota_antigravity_demotes_to_compact_shortcut(self):
+        """When Antigravity has no live quota (e.g. agy CLI missing), it must demote to compact shortcut card without empty dashed box."""
+        self.__class__.ag_quota_available = False
+        ctx, page = self._new_mobile_page()
+        try:
+            page.wait_for_selector(".extra-agents-grid", timeout=5000)
+            info = page.evaluate("""() => ({
+                emptyBoxes: document.querySelectorAll('.ag-quota-empty').length,
+                agInShortcuts: !!document.querySelector('.extra-agents-grid [data-talk-agent="antigravity"]'),
+            })""")
+            self._maybe_snap(page, "17_no_quota_ag_compact_shortcut")
+            self.assertEqual(info["emptyBoxes"], 0, "No giant empty dashed Antigravity card should appear")
+            self.assertTrue(info["agInShortcuts"], "Antigravity must appear as compact shortcut card below")
+        finally:
+            self.__class__.ag_quota_available = True
             ctx.close()
 
 

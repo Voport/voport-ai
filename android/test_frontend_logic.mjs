@@ -66,7 +66,9 @@ test("switchSettingsCat does not stack duplicate addEventListener registrations"
   );
 });
 
-test("All 4 Home skin renderers handle empty Antigravity quotas cleanly", () => {
+test("All 4 Home skin renderers demote no-quota Codex/Antigravity to compact shortcuts cleanly", () => {
+  assert.match(appJs, /function hasCodexLiveQuota\(/, "hasCodexLiveQuota helper must exist");
+  assert.match(appJs, /function hasAgLiveQuota\(/, "hasAgLiveQuota helper must exist");
   const fns = [
     "function renderSwissLayout(",
     "function renderTasteLayout(",
@@ -79,8 +81,8 @@ test("All 4 Home skin renderers handle empty Antigravity quotas cleanly", () => 
     const nextFn = appJs.indexOf("\n  function ", idx + sig.length);
     const slice = appJs.slice(idx, nextFn > idx ? nextFn : idx + 12000);
     assert.ok(
-      slice.includes("renderAgQuotaEmptyHtml("),
-      `${sig} must render renderAgQuotaEmptyHtml() when Antigravity groups are empty`,
+      slice.includes("hasCodexLiveQuota(data)") && slice.includes("hasAgLiveQuota(data)"),
+      `${sig} must gate Hero Cards on live quota availability`,
     );
   }
 });
@@ -390,7 +392,7 @@ test("Settings uses Scheme B scoped directory (per-computer all-in-one + global 
   assert.match(indexHtml, /id="settingsUpdateDot"/, "About row must include update red dot");
   assert.match(indexHtml, /id="btnStarGithub"/, "About page must include GitHub Star button");
   assert.match(indexHtml, /id="confirmDeleteDeviceModal"/, "Deleting a computer must require confirmation modal");
-  assert.match(appJs, /皮肤与 Agent ›/, "Computer row CTA must clearly advertise Skin & Agent settings");
+  assert.match(appJs, /t\("set\.dev_config_btn"\)/, "Computer row CTA must use localized set.dev_config_btn key");
 });
 
 test("All data-i18n and t() keys exist in locales/voport_i18n.json and version pill stays synced", () => {
@@ -487,4 +489,12 @@ test("iOS Web/PWA sound engine synthesizes PCM WAV via HTMLAudioElement with pla
   assert.match(appJs, /function renderSoundCueWavDataUri\(/, "PCM WAV synthesizer must exist for iOS HTMLAudioElement");
   assert.match(appJs, /function playHtmlAudioWav\(/, "HTMLAudioElement player must exist as primary Web/iOS sound path");
   assert.match(appJs, /if \(audio\.src !== uri\)/, "Must guard currentTime reset when assigning new src on iOS WebKit");
+});
+
+test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day API are wired", () => {
+  assert.match(indexHtml, /id="openBattleRecordBtn"/, "Quotas tab must render Battle Record entry button");
+  assert.match(indexHtml, /id="battleRecordDrawer"/, "Battle Record fullscreen drawer must exist");
+  assert.match(appJs, /\/api\/battle-record\?days=180/, "Frontend must query /api/battle-record?days=180");
+  assert.match(appJs, /battle_record_cache/, "Frontend must persist cross-device Battle Record cache for offline hosts");
+  assert.match(appJs, /function mergeBattleRecords\(/, "Cross-device account merger must exist");
 });

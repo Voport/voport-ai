@@ -5266,10 +5266,22 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`;
   }
 
+  function hasCodexLiveQuota(data) {
+    const cx = data && data.codex;
+    return !!(cx && Array.isArray(cx.windows) && cx.windows.length > 0);
+  }
+
+  function hasAgLiveQuota(data) {
+    const ag = data && data.antigravity;
+    return !!(ag && Array.isArray(ag.groups) && ag.groups.length > 0);
+  }
+
   function renderExtraAgentsHtml(data) {
     const heroCreditIds = new Set(getHeroCreditAgents(data).map((x) => x.ag.id));
+    const hasCxHero = hasCodexLiveQuota(data);
+    const hasAgHero = hasAgLiveQuota(data);
     const extras = getEnabledAgentObjects().filter(
-      (a) => a.id !== "codex" && a.id !== "antigravity" && !heroCreditIds.has(a.id)
+      (a) => !(a.id === "codex" && hasCxHero) && !(a.id === "antigravity" && hasAgHero) && !heroCreditIds.has(a.id)
     );
     if (!extras.length) return "";
     return `
@@ -5385,8 +5397,8 @@
   }
 
   function renderSwissLayout(data) {
-    const showCx = state.enabledAgents.includes("codex");
-    const showAg = state.enabledAgents.includes("antigravity");
+    const showCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(data);
+    const showAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(data);
     const cx = data.codex || {};
     const cxParts = splitQuotaWindows(cx.windows);
     const groups = (data.antigravity && data.antigravity.groups) || [];
@@ -5514,8 +5526,8 @@
   }
 
   function renderTasteLayout(data) {
-    const showCx = state.enabledAgents.includes("codex");
-    const showAg = state.enabledAgents.includes("antigravity");
+    const showCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(data);
+    const showAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(data);
     const cx = data.codex || {};
     const cxParts = splitQuotaWindows(cx.windows);
     const cxWin = cxParts.weekly;
@@ -5655,8 +5667,8 @@
   }
 
   function renderClassicLayout(data) {
-    const showCx = state.enabledAgents.includes("codex");
-    const showAg = state.enabledAgents.includes("antigravity");
+    const showCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(data);
+    const showAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(data);
     const cx = data.codex || {};
     const cxParts = splitQuotaWindows(cx.windows);
     const groups = (data.antigravity && data.antigravity.groups) || [];
@@ -5740,8 +5752,8 @@
   }
 
   function renderAgentPagerLayout(data) {
-    const showCx = state.enabledAgents.includes("codex");
-    const showAg = state.enabledAgents.includes("antigravity");
+    const showCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(data);
+    const showAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(data);
     const cx = data.codex || {};
     const cxParts = splitQuotaWindows(cx.windows);
     const cxWin = cxParts.weekly;
