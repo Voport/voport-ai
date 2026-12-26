@@ -672,8 +672,13 @@ def _decompress_zstd_frames(path: Path) -> str:
     except Exception:
         pass
 
-    # 3. zstd CLI
-    zstd_bin = shutil.which("zstd")
+    # 3. zstd CLI (via multi-layer cli_discovery so packaged .app/.exe finds Homebrew/nvm/etc.)
+    try:
+        from cli_discovery import resolve_binary as _resolve_bin
+    except Exception:
+        _resolve_bin = lambda name: shutil.which(name)  # noqa: E731
+
+    zstd_bin = _resolve_bin("zstd")
     if zstd_bin:
         try:
             proc = subprocess.run(
@@ -688,12 +693,7 @@ def _decompress_zstd_frames(path: Path) -> str:
             pass
 
     # 4. Node.js (v22.15+ native zlib.zstdDecompressSync)
-    node_bin = shutil.which("node")
-    if not node_bin:
-        for cand in ("/opt/homebrew/bin/node", "/usr/local/bin/node"):
-            if Path(cand).is_file():
-                node_bin = cand
-                break
+    node_bin = _resolve_bin("node")
     if node_bin:
         js = (
             "const fs=require('fs'),z=require('zlib');"

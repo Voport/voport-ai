@@ -387,3 +387,23 @@ test("Settings uses Scheme B scoped directory (per-computer all-in-one + global 
   assert.match(indexHtml, /id="confirmDeleteDeviceModal"/, "Deleting a computer must require confirmation modal");
   assert.match(appJs, /皮肤与 Agent ›/, "Computer row CTA must clearly advertise Skin & Agent settings");
 });
+
+test("All data-i18n and t() keys exist in locales/voport_i18n.json and version pill stays synced", () => {
+  const dict = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "locales", "voport_i18n.json"), "utf8"));
+  const keys = new Set(Object.keys(dict.messages || {}));
+  const missingHtml = [...indexHtml.matchAll(/data-i18n(?:-placeholder)?="([^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((k) => !keys.has(k));
+  const missingJs = [...appJs.matchAll(/\bt\("([a-zA-Z0-9_.-]+)"/g)]
+    .map((m) => m[1])
+    .filter((k) => !keys.has(k));
+  assert.deepEqual([...new Set(missingHtml)], [], "Every data-i18n key in index.html must exist in voport_i18n.json");
+  assert.deepEqual([...new Set(missingJs)], [], "Every t() key in app.js must exist in voport_i18n.json");
+  const verMatch = manifestXml.match(/android:versionName="([^"]+)"/);
+  assert.ok(verMatch, "versionName must exist");
+  assert.match(
+    indexHtml,
+    new RegExp(`id="appUpdateVerPill">v${verMatch[1].replace(/\./g, "\\.")}<`),
+    "appUpdateVerPill must match AndroidManifest versionName",
+  );
+});

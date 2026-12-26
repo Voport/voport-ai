@@ -245,6 +245,7 @@ def open_standalone_app_window(url: str) -> bool:
                     "--no-first-run",
                     "--no-default-browser-check",
                 ],
+                stdin=subprocess.DEVNULL,
                 **_win_no_window_kwargs(),
             )
             return True
@@ -300,7 +301,7 @@ def open_macos_accessibility_settings() -> bool:
     if sys.platform != "darwin":
         return False
     try:
-        subprocess.Popen(["open", MACOS_ACCESSIBILITY_URL])
+        subprocess.Popen(["open", MACOS_ACCESSIBILITY_URL], stdin=subprocess.DEVNULL)
         return True
     except Exception:
         return False
@@ -818,7 +819,7 @@ def run_tray(
                 cmd = [sys.executable, INTERNAL_UI_WINDOW_FLAG, "--port", str(controller.port)]
             else:
                 cmd = [sys.executable, str(Path(__file__).resolve()), INTERNAL_UI_WINDOW_FLAG, "--port", str(controller.port)]
-            ui_proc_ref[0] = subprocess.Popen(cmd, cwd=str(APP_ROOT))
+            ui_proc_ref[0] = subprocess.Popen(cmd, cwd=str(APP_ROOT), stdin=subprocess.DEVNULL)
         except Exception:
             controller.open_pair_page()
 

@@ -2961,20 +2961,7 @@
     const isBusy = Boolean(state.activeBaseUrl && isCurrentTargetBusy());
     if (!isBusy && state.directSendMode) state.directSendMode = false;
 
-    const busyBar = $("composeBusyBar");
-    const qBtn = $("sendModeQueueBtn");
-    const dBtn = $("sendModeDirectBtn");
     const submitBtn = $("submitBtn");
-
-    if (busyBar) busyBar.hidden = !isBusy;
-    if (qBtn) {
-      qBtn.classList.toggle("active", !state.directSendMode);
-      qBtn.setAttribute("aria-pressed", String(!state.directSendMode));
-    }
-    if (dBtn) {
-      dBtn.classList.toggle("active", state.directSendMode);
-      dBtn.setAttribute("aria-pressed", String(state.directSendMode));
-    }
     if (submitBtn) {
       const directOn = isBusy && state.directSendMode;
       submitBtn.dataset.direct = String(directOn);
@@ -8050,11 +8037,7 @@
   /* ==================== INPUT, INLINE VOICE & HISTORY ==================== */
   function updateTalkHud() {
     const ag = getAgentMeta(state.agent);
-    const hostName = state.activeHostLabel || getDeviceDisplayName(getActiveDevice());
     $("submitBtn").dataset.agent = ag.id;
-    if ($("talkAgentIcon")) $("talkAgentIcon").innerHTML = iconHtml(ag.icon, ag.name);
-    if ($("talkAgentName")) $("talkAgentName").textContent = ag.name;
-    if ($("talkHostChip")) $("talkHostChip").textContent = hostName;
     updateComposeMeta();
 
     if (state.quotas && ag.id === "codex") {
@@ -8084,7 +8067,6 @@
   function renderDrafts() {
     const ag = getAgentMeta(state.agent);
     const list = state.history[ag.id] || [];
-    if ($("historyBtnCount")) $("historyBtnCount").textContent = String(list.length);
     if ($("draftHeading")) $("draftHeading").textContent = t("history.heading", { agent: ag.name, n: list.length, limit: state.historyLimit });
     const container = $("draftList");
     if (container) {
@@ -8120,7 +8102,6 @@
         });
       }
     }
-    if ($("draftMeta")) $("draftMeta").textContent = state.lastAsrInfo;
   }
 
   function updateMicUi() {
@@ -8920,11 +8901,6 @@
         });
       });
     }
-    if ($("acceptGhostBtn")) {
-      $("acceptGhostBtn").addEventListener("click", () => {
-        acceptGhostPrompt();
-      });
-    }
     $("pairSuccessOkBtn").addEventListener("click", () => { haptic("click"); closePairResultModal(); });
     if ($("desktopDownloadCloseBtn")) {
       $("desktopDownloadCloseBtn").addEventListener("click", () => { haptic("click"); closeDesktopDownloadModal(); });
@@ -9045,13 +9021,6 @@
       }
     });
 
-    if ($("refreshSessionsBtn")) {
-      $("refreshSessionsBtn").addEventListener("click", () => {
-        haptic("click");
-        fetchSessions(true);
-        showSnack("已刷新活跃会话");
-      });
-    }
     if ($("historyBtn")) {
       $("historyBtn").addEventListener("click", () => { haptic("click"); openHistoryDrawer(); });
     }
@@ -9464,23 +9433,6 @@
         const btn = e.target && e.target.closest ? e.target.closest("[data-pick-model]") : null;
         if (!btn) return;
         switchComposerModel(btn.dataset.pickModel || "");
-      });
-    }
-    if ($("stopGenBtn")) {
-      $("stopGenBtn").addEventListener("click", () => { stopComposerGeneration(); });
-    }
-    if ($("sendModeQueueBtn")) {
-      $("sendModeQueueBtn").addEventListener("click", () => {
-        haptic("click");
-        state.directSendMode = false;
-        renderComposerState();
-      });
-    }
-    if ($("sendModeDirectBtn")) {
-      $("sendModeDirectBtn").addEventListener("click", () => {
-        haptic("click");
-        state.directSendMode = true;
-        renderComposerState();
       });
     }
     if ($("stopCancelBtn")) {
@@ -10096,7 +10048,12 @@
         if (info.versionName) return String(info.versionName).replace(/^v/i, "");
       }
     } catch (_) {}
-    return "1.4.3";
+    try {
+      const foot = document.querySelector(".app-version-foot");
+      const m = foot && foot.textContent ? foot.textContent.match(/v(\d+\.\d+\.\d+)/i) : null;
+      if (m) return m[1];
+    } catch (_) {}
+    return "1.4.4";
   })();
 
   let latestUpdateInfo = null;
@@ -10254,6 +10211,7 @@
   }
 
   function bindAppUpdateUi() {
+    if ($("appUpdateVerPill")) $("appUpdateVerPill").textContent = `v${APP_CURRENT_VERSION}`;
     const checkBtn = $("btnCheckUpdate");
     const applyBtn = $("btnApplyUpdate");
     const openBtn = $("btnOpenRelease");

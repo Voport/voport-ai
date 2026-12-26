@@ -4153,6 +4153,166 @@
       "ja": "再試行失敗：{err}",
       "ko": "다시 시도 실패: {err}",
       "es": "Error al reintentar: {err}"
+    },
+    "common.cancel": {
+      "zh-CN": "取消",
+      "zh-TW": "取消",
+      "en": "Cancel",
+      "ja": "キャンセル",
+      "ko": "취소",
+      "es": "Cancelar"
+    },
+    "common.back": {
+      "zh-CN": "返回",
+      "zh-TW": "返回",
+      "en": "Back",
+      "ja": "戻る",
+      "ko": "뒤로",
+      "es": "Volver"
+    },
+    "set.theme": {
+      "zh-CN": "明暗模式",
+      "zh-TW": "明暗模式",
+      "en": "Appearance",
+      "ja": "外観モード",
+      "ko": "화면 모드",
+      "es": "Apariencia"
+    },
+    "set.scope_device_pill": {
+      "zh-CN": "独立皮肤与 Agent",
+      "zh-TW": "獨立皮膚與 Agent",
+      "en": "Per-Computer Skin & Agents",
+      "ja": "PC別スキン・Agent",
+      "ko": "PC별 스킨 · Agent",
+      "es": "Tema y Agents por PC"
+    },
+    "set.scope_global_title": {
+      "zh-CN": "全局偏好设置",
+      "zh-TW": "全域偏好設定",
+      "en": "Global Preferences",
+      "ja": "全体設定",
+      "ko": "전역 설정",
+      "es": "Preferencias globales"
+    },
+    "set.scope_global_pill": {
+      "zh-CN": "所有电脑共用",
+      "zh-TW": "所有電腦共用",
+      "en": "Shared Across Computers",
+      "ja": "全PC共通",
+      "ko": "모든 PC 공용",
+      "es": "Compartido en todos los PC"
+    },
+    "set.cat.display": {
+      "zh-CN": "显示与语言",
+      "zh-TW": "顯示與語言",
+      "en": "Display & Language",
+      "ja": "表示と言語",
+      "ko": "화면 및 언어",
+      "es": "Pantalla e idioma"
+    },
+    "set.cat.general": {
+      "zh-CN": "通用与设备",
+      "zh-TW": "一般與裝置",
+      "en": "General & Device",
+      "ja": "一般・デバイス",
+      "ko": "일반 및 기기",
+      "es": "General y dispositivo"
+    },
+    "set.cat.about": {
+      "zh-CN": "关于",
+      "zh-TW": "關於",
+      "en": "About",
+      "ja": "このアプリについて",
+      "ko": "정보",
+      "es": "Acerca de"
+    },
+    "set.dev_rename_btn": {
+      "zh-CN": "重命名备注",
+      "zh-TW": "重新命名備註",
+      "en": "Rename",
+      "ja": "名前を変更",
+      "ko": "이름 변경",
+      "es": "Renombrar"
+    },
+    "set.dev_delete_btn": {
+      "zh-CN": "移除此电脑",
+      "zh-TW": "移除此電腦",
+      "en": "Remove Computer",
+      "ja": "このPCを削除",
+      "ko": "이 PC 제거",
+      "es": "Eliminar equipo"
+    },
+    "set.del_modal_title": {
+      "zh-CN": "移除这台电脑？",
+      "zh-TW": "移除這台電腦？",
+      "en": "Remove this computer?",
+      "ja": "このPCを削除しますか？",
+      "ko": "이 PC를 제거할까요?",
+      "es": "¿Eliminar este equipo?"
+    },
+    "set.del_modal_ok": {
+      "zh-CN": "确认移除",
+      "zh-TW": "確認移除",
+      "en": "Remove",
+      "ja": "削除する",
+      "ko": "제거 확인",
+      "es": "Eliminar"
+    },
+    "set.input_mode_label": {
+      "zh-CN": "会话输入模式",
+      "zh-TW": "對話輸入模式",
+      "en": "Chat Input Mode",
+      "ja": "チャット入力モード",
+      "ko": "채팅 입력 모드",
+      "es": "Modo de entrada"
+    },
+    "set.input_mode_sub": {
+      "zh-CN": "全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送",
+      "zh-TW": "全螢幕對話（預設）：點選對話直接全螢幕聊天，列表保持清爽 · 列表直輸：在列表原地展開快速發送",
+      "en": "Full-Screen Chat (Default): tap any session for clean full-screen chat · Inline List: expand and reply directly in the list",
+      "ja": "全画面チャット（既定）：タップで全画面チャット · リスト直入力：一覧内で展開して送信",
+      "ko": "전체 화면 채팅(기본): 세션 탭 시 전체 화면 채팅 · 목록 바로 입력: 목록에서 펼쳐 바로 전송",
+      "es": "Chat a pantalla completa (predeterminado): toca para chatear · Lista directa: responde en la lista"
+    },
+    "set.input_mode_immersive": {
+      "zh-CN": "全屏对话",
+      "zh-TW": "全螢幕對話",
+      "en": "Full-Screen Chat",
+      "ja": "全画面チャット",
+      "ko": "전체 화면 채팅",
+      "es": "Pantalla completa"
+    },
+    "set.input_mode_compact": {
+      "zh-CN": "列表直输",
+      "zh-TW": "列表直輸",
+      "en": "Inline List",
+      "ja": "リスト直入力",
+      "ko": "목록 바로 입력",
+      "es": "Lista directa"
+    },
+    "about.star_title": {
+      "zh-CN": "喜欢 VoPort AI？送我们一颗 ★ Star",
+      "zh-TW": "喜歡 VoPort AI？送我們一顆 ★ Star",
+      "en": "Enjoying VoPort AI? Give us a ★ Star",
+      "ja": "VoPort AI が気に入ったら ★ Star を贈ろう",
+      "ko": "VoPort AI가 마음에 드셨나요? ★ Star를 눌러주세요",
+      "es": "¿Te gusta VoPort AI? Danos una ★ Star"
+    },
+    "about.star_sub": {
+      "zh-CN": "VoPort AI 完全开源免费。如果它让你的 AI 工作流更顺手，欢迎去 GitHub 点一颗 Star，这是我们持续更新的最大动力！",
+      "zh-TW": "VoPort AI 完全開源免費。如果它讓你的 AI 工作流更順手，歡迎到 GitHub 點一顆 Star，這是我們持續更新的最大動力！",
+      "en": "VoPort AI is 100% open-source and free. If it powers up your AI workflow, starring us on GitHub keeps us building!",
+      "ja": "VoPort AI は完全オープンソース・無料です。GitHub での Star が継続開発の大きな励みになります！",
+      "ko": "VoPort AI는 완전한 오픈소스 무료 앱입니다. GitHub에서 Star를 눌러주시면 지속적인 업데이트에 큰 힘이 됩니다!",
+      "es": "VoPort AI es 100% código abierto y gratis. ¡Tu Star en GitHub nos impulsa a seguir mejorando!"
+    },
+    "about.star_btn": {
+      "zh-CN": "去 GitHub 点 Star 支持 ↗",
+      "zh-TW": "前往 GitHub 點 Star 支持 ↗",
+      "en": "Star on GitHub ↗",
+      "ja": "GitHub で Star する ↗",
+      "ko": "GitHub에서 Star 누르기 ↗",
+      "es": "Dar Star en GitHub ↗"
     }
   }
 }

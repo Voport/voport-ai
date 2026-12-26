@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoPort AI — __VOPORT_NAME_ESC__</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --sidebar-bg: #f3f4f6;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --surface-subtle: #f5f6f8;
+    --surface-inset: #f0f2f5;
+    --ink: #111318;
+    --ink-2: #4b5262;
+    --ink-3: #7a8394;
+    --muted: #7a8394;
+    --line: rgba(17, 19, 24, 0.08);
+    --line-strong: rgba(17, 19, 24, 0.14);
+    --accent: #0284c7;
+    --accent-hover: #0369a1;
+    --accent-soft: rgba(2, 132, 199, 0.10);
+    --ok: #15803d;
+    --ok-ink: #15803d;
+    --ok-dot: #22c55e;
+    --ok-soft: rgba(21, 128, 61, 0.10);
+    --warn: #b45309;
+    --warn-soft: rgba(180, 83, 9, 0.10);
+    --danger: #be123c;
+    --danger-soft: rgba(190, 18, 60, 0.09);
+    --card-shadow: 0 0 0 1px rgba(17, 19, 24, 0.07), 0 1px 2px rgba(17, 19, 24, 0.04);
+    --seg-shadow: 0 1px 2px rgba(17, 19, 24, 0.08), 0 0 0 1px rgba(17, 19, 24, 0.04);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --sidebar-bg: #0f1218;
+      --canvas: #141820;
+      --surface: #1a1f29;
+      --surface-subtle: #1f2532;
+      --surface-inset: #10131a;
+      --ink: #f2f4f8;
+      --ink-2: #9aa3b2;
+      --ink-3: #6c7585;
+      --muted: #6c7585;
+      --line: rgba(255, 255, 255, 0.07);
+      --line-strong: rgba(255, 255, 255, 0.14);
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #4ade80;
+      --ok-ink: #4ade80;
+      --ok-dot: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.12);
+      --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --seg-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --sidebar-bg: #0f1218;
+    --canvas: #141820;
+    --surface: #1a1f29;
+    --surface-subtle: #1f2532;
+    --surface-inset: #10131a;
+    --ink: #f2f4f8;
+    --ink-2: #9aa3b2;
+    --ink-3: #6c7585;
+    --muted: #6c7585;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+    --ok: #4ade80;
+    --ok-ink: #4ade80;
+    --ok-dot: #4ade80;
+    --ok-soft: rgba(74, 222, 128, 0.12);
+    --warn: #fbbf24;
+    --warn-soft: rgba(251, 191, 36, 0.12);
+    --danger: #fb7185;
+    --danger-soft: rgba(251, 113, 133, 0.12);
+    --card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --seg-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    background: var(--canvas);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app-layout { display: flex; flex-direction: column; min-height: 100vh; }
+  .app-body { flex: 1; display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 0; }
+  .sidebar {
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--line);
+    padding: 20px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: calc(100vh - 46px);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 20px; }
+  .brand-svg { width: 26px; height: 26px; color: var(--ink); flex-shrink: 0; display: block; }
+  .brand-meta { min-width: 0; }
+  .brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
+  .live-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--ok-dot); flex-shrink: 0; }
+  .brand-host { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .side-nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+  .side-nav .nav-item {
+    width: 100%; border: none; background: transparent; color: var(--ink-2);
+    font-family: inherit; font-size: 13.5px; font-weight: 500;
+    padding: 9px 12px; border-radius: 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .side-nav .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; opacity: 0.72; }
+  .side-nav .nav-item:hover { background: rgba(128, 138, 156, 0.09); color: var(--ink); }
+  .side-nav .nav-item.active { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--seg-shadow); }
+  .side-nav .nav-item.active svg { opacity: 1; color: var(--accent); }
+  .nav-pill-badge {
+    margin-left: auto; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+    padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    line-height: 1.35;
+  }
+  .lang-btn {
+    min-width: 32px; height: 28px; padding: 0 7px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2); font-family: var(--mono); font-size: 11px; font-weight: 700;
+    display: inline-grid; place-items: center; cursor: pointer;
+  }
+  .lang-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+  .console-item-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 10px; background: var(--surface-subtle); border: 1px solid var(--line);
+  }
+  .app-statusbar {
+    position: sticky; bottom: 0; z-index: 20;
+    background: var(--sidebar-bg); border-top: 1px solid var(--line);
+    padding: 8px 18px; min-height: 46px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .status-ready-group {
+    display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;
+  }
+  .ready-label {
+    font-size: 11.5px; font-weight: 600; color: var(--ink-3);
+    white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .agent-chips {
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
+    overflow-x: auto; scrollbar-width: none; padding: 1px 0;
+  }
+  .agent-chips::-webkit-scrollbar { display: none; }
+  .agent-icon-pill {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--surface);
+    border: 1px solid var(--line); display: grid; place-items: center; flex-shrink: 0;
+  }
+  .agent-icon-pill img { width: 16px; height: 16px; object-fit: contain; display: block; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .agent-icon-pill img.mono-icon { filter: invert(1) brightness(1.15); }
+  }
+  :root[data-theme="dark"] .agent-icon-pill img.mono-icon { filter: invert(1) brightness(1.15); }
+  .status-meta-group { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .ver-btn { border: none; background: transparent; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+  .ver-btn:hover { background: rgba(128, 138, 156, 0.1); color: var(--ink); }
+  .star-mini-link {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; text-decoration: none;
+    color: #d97706; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.28);
+    transition: background 140ms ease, transform 120ms ease;
+  }
+  .star-mini-link:hover { background: rgba(245, 158, 11, 0.22); }
+  .star-cta-btn {
+    border: 1px solid rgba(245, 158, 11, 0.42); background: rgba(245, 158, 11, 0.14); color: #d97706;
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 8px;
+    cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .star-cta-btn:hover { background: rgba(245, 158, 11, 0.24); }
+  html[data-theme="dark"] .star-mini-link,
+  html[data-theme="dark"] .star-cta-btn { color: #fbbf24; }
+  .theme-btn { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+  .theme-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+
+  .main-stage { padding: 36px 40px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .main-stage.top-align { justify-content: flex-start; }
+  .view { display: none; width: 100%; max-width: 680px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  .connect-shell { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+  .mode-pill { display: inline-grid; grid-template-columns: 1fr 1fr; background: var(--surface-subtle); padding: 3px; border-radius: 10px; gap: 3px; margin-bottom: 22px; }
+  .mode-btn {
+    border: none; background: transparent; color: var(--ink-2); font-family: inherit;
+    font-size: 13px; font-weight: 600; padding: 7px 18px; border-radius: 7px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .mode-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--seg-shadow); }
+  .mode-rec { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+  .qr-stage {
+    background: var(--surface); border-radius: 22px; box-shadow: var(--card-shadow);
+    padding: 20px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 340px;
+  }
+  .qr-mat { background: #ffffff; border-radius: 14px; padding: 8px; border: 1px solid rgba(17, 19, 24, 0.06); width: 240px; height: 240px; display: grid; place-items: center; }
+  #qr-box, #qr-box svg { width: 100%; height: 100%; display: block; }
+  .qr-hint { margin-top: 14px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.5; }
+  .qr-hint strong { color: var(--ink); font-weight: 600; }
+  .uri-box {
+    margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 6px;
+    background: var(--surface-inset); border: 1px solid var(--line); border-radius: 9px; padding: 4px 4px 4px 10px;
+  }
+  .uri-input {
+    flex: 1; min-width: 0; border: none; background: transparent; color: var(--ink-3);
+    font-family: var(--mono); font-size: 11.5px; outline: none;
+  }
+
+  .apk-install-bar {
+    margin-top: 18px; width: 100%; max-width: 340px; background: var(--surface-subtle);
+    border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .apk-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .apk-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); color: var(--ok); display: grid; place-items: center; flex-shrink: 0; }
+  .apk-title { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.25; }
+  .apk-sub { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .apk-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .apk-qr-panel {
+    display: none; margin-top: 10px; width: 100%; max-width: 340px; background: var(--surface);
+    border-radius: 16px; box-shadow: var(--card-shadow); padding: 14px; align-items: center; gap: 12px;
+  }
+  .apk-qr-panel.open { display: flex; }
+  .apk-qr-box { width: 104px; height: 104px; flex: 0 0 104px; background: #fff; border-radius: 10px; padding: 5px; border: 1px solid rgba(2, 132, 199, 0.22); }
+  .apk-qr-box svg { width: 100%; height: 100%; display: block; }
+  .apk-qr-info { flex: 1; min-width: 0; }
+  .apk-qr-info h4 { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .apk-qr-info p { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; line-height: 1.45; }
+
+  .page-heading { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 20px; }
+  .section-group { margin-bottom: 24px; }
+  .group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px 8px; }
+  .group-title { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+  .list-card { background: var(--surface); border-radius: 14px; box-shadow: var(--card-shadow); overflow: hidden; }
+  .list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .list-row:last-child { border-bottom: none; }
+  .row-main { min-width: 0; flex: 1; }
+  .row-title { font-size: 13.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row-desc { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .list-body-pad { padding: 12px 16px 14px; }
+
+  button, .btn, .link-btn {
+    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+    font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 7px;
+    cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+  }
+  button:hover, .btn:hover { background: var(--surface-subtle); }
+  button.primary, .btn-primary { border-color: transparent; background: var(--accent); color: #fff; }
+  button.primary:hover, .btn-primary:hover { background: var(--accent-hover); }
+  button.danger { border-color: transparent; background: var(--danger-soft); color: var(--danger); }
+  select.mirror-select {
+    font-family: inherit; font-size: 12px; color: var(--ink); background: var(--surface-inset);
+    border: 1px solid var(--line-strong); border-radius: 7px; padding: 5px 9px;
+  }
+  .badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-2); }
+  .badge-ok { background: var(--ok-soft); color: var(--ok); }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); }
+  .host-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .host-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-subtle); font-size: 12px;
+  }
+  .host-row code { font-family: var(--mono); color: var(--ink); }
+  .tag { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); }
+  .tag-lan { color: var(--ok); }
+  .tag-ts { color: var(--accent); }
+  .progress-wrap { width: 100%; margin-top: 8px; }
+  .progress-track { height: 6px; border-radius: 99px; background: var(--surface-inset); overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); margin-top: 4px; }
+  .toast {
+    position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--surface); padding: 7px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  }
+  .toast.is-error { background: var(--danger); color: #ffffff; }
+  .toast:not(:empty) { opacity: 1; }
+  @media (max-width: 760px) {
+    .app-body { grid-template-columns: 1fr; }
+    .sidebar { height: auto; position: static; border-right: none; border-bottom: 1px solid var(--line); padding: 14px; }
+    .side-nav { flex-direction: row; }
+    .side-nav .nav-item { justify-content: center; }
+    .app-statusbar { padding: 8px 12px; }
+    .ready-label { display: none; }
+    .main-stage { padding: 24px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app-layout">
+  <div class="app-body">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <rect x="3" y="15" width="4" height="10" rx="2" fill="currentColor"/>
+        <rect x="9" y="10" width="4" height="18" rx="2" fill="currentColor"/>
+        <rect x="15" y="7" width="4" height="24" rx="2" fill="currentColor"/>
+        <rect x="21" y="11" width="4" height="17" rx="2" fill="currentColor"/>
+        <rect x="27" y="17" width="4" height="10" rx="2" fill="currentColor"/>
+        <path d="M34 3L22 8.5L27.6 10.7L29.8 16L34 3Z" fill="currentColor"/>
+      </svg>
+      <div class="brand-meta">
+        <div class="brand-name"><span>VoPort AI</span><span class="live-dot" title="运行中"></span></div>
+        <div class="brand-host" id="host-name">__VOPORT_NAME_ESC__ · :__VOPORT_PORT_INT__</div>
+      </div>
+    </div>
+
+    <nav class="side-nav" role="tablist" aria-orientation="vertical">
+      <button type="button" class="nav-item active" data-pair-nav="connect" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/>
+        </svg>
+        <span data-i18n="nav_connect">连接手机</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="balances" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M16 14h2"/>
+        </svg>
+        <span data-i18n="nav_balances">余额与中转</span>
+        <span class="nav-pill-badge" id="nav-badge-balances" style="display:none;">0</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="devices" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>
+        </svg>
+        <span data-i18n="nav_devices">设备与队列</span>
+        <span class="nav-pill-badge" id="nav-badge-devices" style="display:none;">0</span>
+      </button>
+      <button type="button" class="nav-item" data-pair-nav="settings" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span data-i18n="nav_settings">本机设置</span>
+      </button>
+    </nav>
+  </aside>
+
+  <main class="main-stage" id="pair-main-stage">
+    <section id="view-connect" class="view active" aria-label="扫码配对">
+      <div class="connect-shell">
+        <div class="mode-pill" role="tablist">
+          <button type="button" id="qr-tab-web" class="mode-btn"><span>浏览器直连</span><span class="mode-rec">iOS</span></button>
+          <button type="button" id="qr-tab-app" class="mode-btn active"><span>App 扫码</span></button>
+        </div>
+        <div class="qr-stage">
+          <div class="qr-mat"><div id="qr-box">__VOPORT_SVG_RAW__</div></div>
+          <div class="qr-hint" id="qr-hint">打开手机 <strong>VoPort App</strong> → 扫码连接电脑</div>
+          <div class="uri-box">
+            <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_URI_ESC__" aria-label="配对链接">
+            <button type="button" id="copy-btn">复制</button>
+          </div>
+        </div>
+
+        <div class="apk-install-bar">
+          <div class="apk-left">
+            <div class="apk-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="apk-title">Android 客户端</div>
+              <div class="apk-sub">GitHub Latest · v__VOPORT_APP_VERSION_ESC__</div>
+            </div>
+          </div>
+          <div class="apk-actions">
+            <a class="btn" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener">下载</a>
+            <button type="button" class="btn primary" id="apk-qr-toggle-btn">扫码装</button>
+          </div>
+        </div>
+        <div class="apk-qr-panel" id="apk-qr-panel">
+          <div class="apk-qr-box" id="apk-qr-box">__VOPORT_APK_SVG_BLUE__</div>
+          <div class="apk-qr-info">
+            <h4>扫码获取最新 APK</h4>
+            <p>安卓浏览器扫此蓝色码，直达 GitHub Releases 下载安装。</p>
+            <button type="button" id="copy-apk-url-btn" data-url="__VOPORT_APK_URL_ESC__">复制链接</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-balances" class="view" aria-label="余额与中转">
+      <h1 class="page-heading" data-i18n="h_balances">余额与中转</h1>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title" data-i18n="g_balances">自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）</span>
+          <span id="qp-count-badge" class="badge">0 个已配置</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="qp-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);" data-i18n="qp_empty">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>
+          </div>
+          <div class="list-row" style="border-top:1px solid var(--line);flex-direction:column;align-items:stretch;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select id="qp-template" class="mirror-select" aria-label="选择模板">
+                <option value="deepseek">DeepSeek 官方 (CNY)</option>
+                <option value="openrouter">OpenRouter (USD)</option>
+                <option value="siliconflow">硅基流动 SiliconFlow (CNY)</option>
+                <option value="newapi">One API / New API 中转站</option>
+                <option value="custom">自定义 HTTP JSON 接口</option>
+              </select>
+              <input id="qp-name" type="text" placeholder="显示名称（如 DeepSeek / 我的中转站）" style="font-family:inherit;font-size:12px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input id="qp-url" type="text" placeholder="接口地址（官方模板可留空）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-key" type="password" placeholder="API Key / Token（仅存本机）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div id="qp-custom-row" style="display:none;grid-template-columns:1fr 90px;gap:8px;">
+              <input id="qp-jpath" type="text" placeholder="JSON 取值路径（如 data.balance）" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+              <input id="qp-currency" type="text" value="USD" placeholder="币种" style="font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:7px;border:1px solid var(--line-strong);background:var(--surface-inset);color:var(--ink);">
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span id="qp-hint" style="font-size:11.5px;color:var(--ink-3);" data-i18n="qp_hint">填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="qp-test-btn" data-i18n="qp_test">测试连接</button>
+                <button type="button" class="primary" id="qp-save-btn" data-i18n="qp_save">保存并启用</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-devices" class="view" aria-label="设备与队列">
+      <h1 class="page-heading" data-i18n="h_devices">设备与队列</h1>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title">已关联手机</span>
+          <span id="local-clients-badge" class="badge">0 台在线</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="local-clients-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);">暂无手机连接记录</span>
+          </div>
+        </div>
+      </div>
+      <div class="section-group">
+        <div class="group-head">
+          <span class="group-title">待发任务队列</span>
+          <span id="local-queue-badge" class="badge">0 条待发</span>
+        </div>
+        <div class="list-card">
+          <div class="list-body-pad" id="local-queue-list" style="display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:12px;color:var(--ink-3);">当前没有待发队列</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view" aria-label="本机设置">
+      <h1 class="page-heading">本机设置</h1>
+      <div class="section-group">
+        <div class="group-head"><span class="group-title">语音与存储</span></div>
+        <div class="list-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>离线语音识别</span><span id="voice-badge" class="badge badge-warn">检测中…</span></div>
+              <div id="voice-desc" class="row-desc">约 230 MB 离线模型，手机语音本机转写，零云端上传。</div>
+            </div>
+            <div id="voice-controls" class="row-actions">
+              <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
+                <option value="cn" selected>国内镜像优先</option>
+                <option value="auto">自动选源</option>
+                <option value="github">GitHub 官方源</option>
+              </select>
+              <button type="button" class="primary" id="download-models-btn">一键下载</button>
+            </div>
+            <div id="voice-progress" class="progress-wrap" style="display:none;">
+              <div class="progress-track"><div id="voice-progress-fill" class="progress-fill"></div></div>
+              <div class="progress-meta"><span id="voice-progress-msg">正在准备下载…</span><span id="voice-progress-pct">0%</span></div>
+            </div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span></div>
+              <div id="upload-cleanup-desc" class="row-desc">自动清理 uploads 目录过期图片与文件。</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="upload-cleanup-toggle">关闭自动清理</button>
+              <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理天数">
+                <option value="7" selected>超过 7 天</option>
+                <option value="30">超过 30 天</option>
+              </select>
+              <button type="button" id="upload-cleanup-now">立即清理</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-group">
+        <div class="group-head"><span class="group-title">网络与安全（点击地址可切换网页直连码 IP）</span></div>
+        <div class="list-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title">本机监听地址</div>
+              <div class="host-list" id="host-list">__VOPORT_HOSTS_HTML__</div>
+            </div>
+            <div class="row-actions"><button type="button" id="refresh-btn">刷新</button></div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span>访问令牌认证</span><span id="auth-badge" class="badge __VOPORT_STATUS_CLASS__">__VOPORT_STATUS_TEXT__</span></div>
+              <div class="row-desc">Token：<code id="token-val" style="font-family:var(--mono)">__VOPORT_TOKEN_DISPLAY__</code></div>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌">轮换令牌</button>
+              <button type="button" class="danger" id="disable-btn" title="关闭令牌认证">关闭认证</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-group">
+        <div class="group-head"><span class="group-title" data-i18n="g_system">系统与版本</span></div>
+        <div class="list-card" id="update-card">
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title"><span data-i18n="sys_ver_title">VoPort 桌面端版本</span><span id="update-ver-badge" class="badge">v__VOPORT_APP_VERSION_ESC__</span></div>
+              <div class="row-desc" id="update-status-desc">当前运行 VoPort AI v__VOPORT_APP_VERSION_ESC__，从 GitHub Releases 自动校验 SHA-256。</div>
+              <div id="update-progress-wrap" class="progress-wrap" style="display:none;">
+                <div class="progress-track"><div id="update-progress-bar" class="progress-fill"></div></div>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="check-update-btn" data-i18n="btn_check_update">检查更新</button>
+              <button type="button" class="primary" id="apply-update-btn" style="display:none;" data-i18n="btn_apply_update">升级到最新版本</button>
+              <a id="release-page-link" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener" class="link-btn">Releases ↗</a>
+            </div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title" data-i18n="sys_env_title">系统权限与日志</div>
+              <div class="row-desc">__VOPORT_OS_ESC__ · :__VOPORT_PORT_INT__</div>
+            </div>
+            <div class="row-actions">
+              <button type="button" id="open-logs-btn" data-i18n="btn_open_logs">打开日志目录</button>
+              <button type="button" id="sys-fix-btn">__VOPORT_SYS_FIX_LABEL__</button>
+            </div>
+          </div>
+          <div class="list-row">
+            <div class="row-main">
+              <div class="row-title">喜欢 VoPort AI？送我们一颗 ★ Star</div>
+              <div class="row-desc">开源免费，每一颗 GitHub Star 都是持续打磨与适配新 Agent 的最大动力。</div>
+            </div>
+            <div class="row-actions">
+              <a id="pair-star-btn" href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-cta-btn">★ 去 GitHub 点赞 ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  </div>
+  <footer class="app-statusbar" aria-label="本机就绪状态与版本">
+    <div class="status-ready-group">
+      <span class="ready-label"><span class="live-dot" aria-hidden="true"></span><span>本机已就绪</span></span>
+      <div class="agent-chips" id="installed-agents-bar"></div>
+    </div>
+    <div class="status-meta-group">
+      <a href="https://github.com/Voport/voport-ai" target="_blank" rel="noopener" class="star-mini-link" title="在 GitHub 上给 VoPort AI 点颗 Star">★ Star</a>
+      <button type="button" class="ver-btn" id="side-ver-btn">v__VOPORT_APP_VERSION_ESC__</button>
+      <button type="button" class="lang-btn" id="pair-lang-btn" title="Switch Chinese / English" aria-label="Switch language">EN</button>
+      <button type="button" class="theme-btn" id="pair-theme-btn" title="切换浅色 / 深色" aria-label="切换浅色或深色">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </footer>
+</div>
+<span class="toast" id="toast" role="status" aria-live="polite"></span>
+<script>
+(function() {
+  const qrBox = document.getElementById('qr-box');
+  const qrHint = document.getElementById('qr-hint');
+  const qrTabApp = document.getElementById('qr-tab-app');
+  const qrTabWeb = document.getElementById('qr-tab-web');
+  const uriInput = document.getElementById('pair-uri');
+  let qrMode = 'app';
+  let latestPairData = {
+    svg: __VOPORT_SVG_RAW_JSON__,
+    uri: __VOPORT_URI_JSON__,
+    web_svg: __VOPORT_WEB_SVG_RAW_JSON__,
+    web_url: __VOPORT_WEB_URL_JSON__,
+    selected_host: __VOPORT_SELECTED_HOST_JSON__,
+  };
+  function bindHostRowClicks() {
+    if (!hostList) return;
+    hostList.querySelectorAll('[data-select-host]').forEach(function(row) {
+      row.onclick = function() {
+        const chosen = row.getAttribute('data-select-host') || '';
+        if (!chosen) return;
+        fetch('/api/pair-info?host=' + encodeURIComponent(chosen))
+          .then(function(r) { return r.json(); })
+          .then(function(d) {
+            if (d && d.ok) {
+              latestPairData.svg = d.svg || latestPairData.svg;
+              latestPairData.uri = d.uri || latestPairData.uri;
+              latestPairData.web_svg = d.web_svg || latestPairData.web_svg;
+              latestPairData.web_url = d.web_url || latestPairData.web_url;
+              latestPairData.selected_host = d.selected_host || chosen;
+              if (qrMode === 'web') renderQrMode();
+              hostList.querySelectorAll('[data-select-host]').forEach(function(el) {
+                const h = el.getAttribute('data-select-host') || '';
+                const active = (h === latestPairData.selected_host);
+                el.style.borderColor = active ? '#0284c7' : '';
+                el.style.background = active ? 'rgba(2,132,199,0.08)' : '';
+              });
+              showToast('已切换网页直连地址：' + latestPairData.selected_host);
+            }
+          })
+          .catch(function() { showToast('切换地址失败'); });
+      };
+    });
+  }
+  function renderQrMode() {
+    const isWeb = qrMode === 'web';
+    qrBox.innerHTML = isWeb ? (latestPairData.web_svg || latestPairData.svg || '') : (latestPairData.svg || '');
+    uriInput.value = isWeb ? (latestPairData.web_url || latestPairData.uri || '') : (latestPairData.uri || '');
+    if (qrHint) {
+      qrHint.innerHTML = isWeb
+        ? '用 <strong>iPhone 相机 / Safari</strong> 扫码直达网页版<br>点击分享 → <strong>添加到主屏幕</strong> 即像 App 运行'
+        : '打开手机 <strong>VoPort AI</strong><br>点击首页 <strong>扫码连接电脑</strong>（或设置 → 扫码配对）';
+    }
+    if (qrTabApp && qrTabWeb) {
+      qrTabApp.classList.toggle('active', !isWeb);
+      qrTabWeb.classList.toggle('active', isWeb);
+    }
+  }
+  const copyApkBtn = document.getElementById('copy-apk-url-btn');
+  if (copyApkBtn) {
+    copyApkBtn.addEventListener('click', function() {
+      const u = copyApkBtn.getAttribute('data-url') || '';
+      if (u && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(function() { showToast('已复制最新版 APK 下载地址'); }).catch(function() { showToast('复制失败，请手动打开链接'); });
+      }
+    });
+  }
+  document.querySelectorAll('[data-pair-nav]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const id = btn.getAttribute('data-pair-nav') || 'connect';
+      document.querySelectorAll('.view').forEach(function(v) { v.classList.remove('active'); });
+      const target = document.getElementById('view-' + id);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('[data-pair-nav]').forEach(function(b) {
+        const on = (b === btn);
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      const stage = document.getElementById('pair-main-stage');
+      if (stage) stage.classList.toggle('top-align', id !== 'connect');
+    });
+  });
+  const sideVerBtn = document.getElementById('side-ver-btn');
+  if (sideVerBtn) sideVerBtn.addEventListener('click', function() {
+    const s = document.querySelector('[data-pair-nav="settings"]');
+    if (s) s.click();
+  });
+  const themeBtn = document.getElementById('pair-theme-btn');
+  if (themeBtn) themeBtn.addEventListener('click', function() {
+    const r = document.documentElement;
+    const isDark = r.getAttribute('data-theme') === 'dark' || (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    r.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  });
+
+  const PAIR_I18N = {
+    zh: {
+      nav_connect: '连接手机',
+      nav_balances: '余额与中转',
+      nav_devices: '设备与队列',
+      nav_settings: '本机设置',
+      h_balances: '余额与中转',
+      g_balances: '自定义余额与 API 中转站（本地 SQLite · 密钥仅存本机）',
+      qp_empty: '暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站',
+      qp_hint: '填好 Key 后可先点「测试连接」验证余额，保存后将自动收敛到手机首页「余额账本」展示。',
+      qp_test: '测试连接',
+      qp_save: '保存并启用',
+      h_devices: '设备与队列',
+      g_system: '系统与版本',
+      sys_ver_title: 'VoPort 桌面端版本',
+      btn_check_update: '检查更新',
+      btn_apply_update: '升级到最新版本',
+      sys_env_title: '系统权限与日志',
+      btn_open_logs: '打开日志目录',
+    },
+    en: {
+      nav_connect: 'Connect',
+      nav_balances: 'Balances',
+      nav_devices: 'Devices & Queue',
+      nav_settings: 'Settings',
+      h_balances: 'Balances & Relays',
+      g_balances: 'Custom API Balances & Relays (Local SQLite · Keys stay on this PC)',
+      qp_empty: 'No custom balance sources yet. Add DeepSeek, OpenRouter, SiliconFlow, or any One API / New API relay.',
+      qp_hint: 'Click Test Connection to verify balance; saved accounts appear in the mobile Home Balance Ledger.',
+      qp_test: 'Test Connection',
+      qp_save: 'Save & Enable',
+      h_devices: 'Devices & Queue',
+      g_system: 'System & Version',
+      sys_ver_title: 'VoPort Desktop Version',
+      btn_check_update: 'Check Updates',
+      btn_apply_update: 'Install Update',
+      sys_env_title: 'Permissions & Logs',
+      btn_open_logs: 'Open Logs Folder',
+    }
+  };
+  let pairLang = (function() {
+    try {
+      const saved = localStorage.getItem('voport_pair_lang');
+      if (saved === 'en' || saved === 'zh') return saved;
+    } catch (_) {}
+    return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  })();
+  const pairLangBtn = document.getElementById('pair-lang-btn');
+  function applyPairLang(lang) {
+    pairLang = (lang === 'en') ? 'en' : 'zh';
+    try { localStorage.setItem('voport_pair_lang', pairLang); } catch (_) {}
+    const dict = PAIR_I18N[pairLang];
+    document.querySelectorAll('[data-i18n]').forEach(function(el) {
+      const k = el.getAttribute('data-i18n');
+      if (dict && dict[k]) el.textContent = dict[k];
+    });
+    if (pairLangBtn) pairLangBtn.textContent = pairLang === 'en' ? '中文' : 'EN';
+    fetchLocalQueues();
+    fetchLocalClients();
+    fetchQuotaProviders();
+  }
+  if (pairLangBtn) pairLangBtn.addEventListener('click', function() {
+    applyPairLang(pairLang === 'zh' ? 'en' : 'zh');
+  });
+  const openLogsBtn = document.getElementById('open-logs-btn');
+  if (openLogsBtn) openLogsBtn.addEventListener('click', async function() {
+    try {
+      const r = await fetch('/api/open-logs', { method: 'POST' });
+      const d = await r.json();
+      if (r.ok && d.ok) showToast(pairLang === 'en' ? 'Opened logs folder: ' + (d.path || '') : '已打开日志目录：' + (d.path || ''), false);
+      else showToast(pairLang === 'en' ? 'Failed to open logs folder' : '打开日志目录失败', true);
+    } catch (_) {
+      showToast(pairLang === 'en' ? 'Failed to open logs folder' : '打开日志目录失败', true);
+    }
+  });
+  const apkToggleBtn = document.getElementById('apk-qr-toggle-btn');
+  const apkPanel = document.getElementById('apk-qr-panel');
+  if (apkToggleBtn && apkPanel) apkToggleBtn.addEventListener('click', function() {
+    const open = apkPanel.classList.toggle('open');
+    apkToggleBtn.textContent = open ? '收起' : '扫码装';
+  });
+  if (qrTabApp) qrTabApp.addEventListener('click', function() { qrMode = 'app'; renderQrMode(); });
+  if (qrTabWeb) qrTabWeb.addEventListener('click', function() { qrMode = 'web'; renderQrMode(); });
+  const tokenVal = document.getElementById('token-val');
+  const authBadge = document.getElementById('auth-badge');
+  const hostList = document.getElementById('host-list');
+  bindHostRowClicks();
+  const toast = document.getElementById('toast');
+  const rotateBtn = document.getElementById('rotate-btn');
+  const disableBtn = document.getElementById('disable-btn');
+  const refreshBtn = document.getElementById('refresh-btn');
+  const copyBtn = document.getElementById('copy-btn');
+  const voiceBadge = document.getElementById('voice-badge');
+  const voiceDesc = document.getElementById('voice-desc');
+  const voiceControls = document.getElementById('voice-controls');
+  const mirrorSelect = document.getElementById('mirror-select');
+  const downloadBtn = document.getElementById('download-models-btn');
+  const voiceProgress = document.getElementById('voice-progress');
+  const voiceProgressFill = document.getElementById('voice-progress-fill');
+  const voiceProgressMsg = document.getElementById('voice-progress-msg');
+  const voiceProgressPct = document.getElementById('voice-progress-pct');
+  const agentsBar = document.getElementById('installed-agents-bar');
+  const sysFixBtn = document.getElementById('sys-fix-btn');
+  const uploadCleanupBadge = document.getElementById('upload-cleanup-badge');
+  const uploadCleanupDesc = document.getElementById('upload-cleanup-desc');
+  const uploadCleanupToggle = document.getElementById('upload-cleanup-toggle');
+  const uploadCleanupDays = document.getElementById('upload-cleanup-days');
+  const uploadCleanupNow = document.getElementById('upload-cleanup-now');
+  const localQueueBadge = document.getElementById('local-queue-badge');
+  const localQueueList = document.getElementById('local-queue-list');
+  const localClientsBadge = document.getElementById('local-clients-badge');
+  const localClientsList = document.getElementById('local-clients-list');
+  let uploadCleanupEnabled = true;
+  let pollTimer = null;
+
+  function renderInstalledAgents(items, fallbackNames) {
+    agentsBar.innerHTML = '';
+    const list = (items && items.length)
+      ? items
+      : (fallbackNames || []).map(function(n) { return { name: n, icon_file: '', mono: false }; });
+    if (!list.length) {
+      const lbl = document.createElement('span');
+      lbl.style.fontSize = '11.5px';
+      lbl.style.color = 'var(--ink-3)';
+      lbl.textContent = '关闭窗口将最小化到系统托盘';
+      agentsBar.appendChild(lbl);
+      return;
+    }
+    list.slice(0, 16).forEach(function(item) {
+      const pill = document.createElement('span');
+      pill.className = 'agent-icon-pill';
+      pill.title = item.name || '';
+      if (item.icon_file) {
+        const img = document.createElement('img');
+        img.src = '/api/agent-icon/' + encodeURIComponent(item.icon_file);
+        img.alt = item.name || '';
+        if (item.mono) img.className = 'mono-icon';
+        pill.appendChild(img);
+      } else {
+        pill.textContent = (item.name || '?').slice(0, 1);
+      }
+      agentsBar.appendChild(pill);
+    });
+  }
+
+  function applyModelsStatus(st) {
+    if (!st) return;
+    const dl = st.download || {};
+    if (st.asr_ready) {
+      voiceBadge.className = 'badge badge-ok';
+      voiceBadge.textContent = '离线语音已就绪';
+      voiceDesc.textContent = 'SenseVoice + Silero VAD 已加载完成，手机按住说话将完全在本机离线识别，数据不上传云端。';
+      voiceControls.style.display = 'none';
+      voiceProgress.style.display = 'none';
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      return;
+    }
+    if (dl.downloading || dl.stage === 'loading' || dl.stage === 'downloading' || dl.stage === 'extracting') {
+      const pct = Math.max(0, Math.min(100, Number(dl.percent || 0)));
+      voiceBadge.className = 'badge badge-warn';
+      voiceBadge.textContent = dl.stage === 'loading' ? '正在热加载语音引擎…' : ('下载中 ' + pct + '%');
+      voiceControls.style.display = 'none';
+      voiceProgress.style.display = 'flex';
+      voiceProgressFill.style.width = (dl.stage === 'loading' ? 100 : pct) + '%';
+      voiceProgressMsg.textContent = dl.message || '正在下载离线语音模型…';
+      voiceProgressPct.textContent = (dl.stage === 'loading' ? '加载中' : (pct + '%'));
+      if (!pollTimer) {
+        pollTimer = setInterval(fetchModelsStatus, 700);
+      }
+      return;
+    }
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    voiceProgress.style.display = 'none';
+    voiceControls.style.display = 'flex';
+    downloadBtn.disabled = false;
+    if (dl.stage === 'error' && dl.error) {
+      voiceBadge.className = 'badge badge-warn';
+      voiceBadge.textContent = '下载未完成（可重试）';
+      voiceDesc.textContent = '上次下载失败：' + dl.error + '。可切换下载源后重试。';
+      downloadBtn.textContent = '重新下载离线语音模型';
+    } else if (st.ready && !st.asr_ready) {
+      voiceBadge.className = 'badge badge-warn';
+      voiceBadge.textContent = '模型已下载 · 待启用';
+      voiceDesc.textContent = '检测到本机已有离线语音模型，点击下方按钮立即热加载启用。';
+      downloadBtn.textContent = '立即启用离线语音';
+    } else {
+      voiceBadge.className = 'badge badge-warn';
+      voiceBadge.textContent = '轻量模式 · 未下载模型';
+      voiceDesc.textContent = '当前已支持查看额度与手机文字发送；如需手机按住说话由本机免费离线转写，点击下方一键下载（约 230 MB，下完自动生效无需重启）。';
+      downloadBtn.textContent = '一键下载离线语音模型（约 230 MB）';
+    }
+  }
+
+  async function fetchModelsStatus() {
+    try {
+      const res = await fetch('/api/models-status');
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        applyModelsStatus(data);
+        if (data.installed_agent_items || data.installed_agents) {
+          renderInstalledAgents(data.installed_agent_items, data.installed_agents);
+        }
+      }
+    } catch (_) {}
+  }
+
+  downloadBtn.addEventListener('click', async function() {
+    downloadBtn.disabled = true;
+    try {
+      const res = await fetch('/api/models-download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mirror: mirrorSelect.value || 'cn' })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      applyModelsStatus(data);
+      if (!pollTimer) pollTimer = setInterval(fetchModelsStatus, 700);
+    } catch (err) {
+      downloadBtn.disabled = false;
+      showToast('启动下载失败：' + (err && err.message ? err.message : err), true);
+    }
+  });
+
+  sysFixBtn.addEventListener('click', async function() {
+    sysFixBtn.disabled = true;
+    try {
+      const res = await fetch('/api/system-fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const data = await res.json();
+      showToast(data.message || (data.ok ? '操作已触发' : '操作失败'), !data.ok);
+    } catch (err) {
+      showToast('操作失败：' + (err && err.message ? err.message : err), true);
+    } finally {
+      sysFixBtn.disabled = false;
+    }
+  });
+
+  function formatBytes(n) {
+    const v = Number(n || 0);
+    if (v >= 1024 * 1024) return (v / (1024 * 1024)).toFixed(1) + ' MB';
+    if (v >= 1024) return (v / 1024).toFixed(1) + ' KB';
+    return v + ' B';
+  }
+
+  function applyUploadCleanupStatus(data) {
+    if (!data) return;
+    uploadCleanupEnabled = !!data.enabled;
+    const days = Number(data.days || 7) === 30 ? 30 : 7;
+    if (uploadCleanupEnabled) {
+      uploadCleanupBadge.className = 'badge badge-ok';
+      uploadCleanupBadge.textContent = '已开启 · 超过 ' + days + ' 天清理';
+      uploadCleanupToggle.textContent = '关闭自动清理';
+    } else {
+      uploadCleanupBadge.className = 'badge badge-warn';
+      uploadCleanupBadge.textContent = '已关闭自动清理';
+      uploadCleanupToggle.textContent = '开启自动清理';
+    }
+    uploadCleanupDays.value = String(days);
+    uploadCleanupDays.disabled = !uploadCleanupEnabled;
+    const cnt = Number(data.file_count || 0);
+    const sz = formatBytes(data.total_bytes || 0);
+    const exp = Number(data.expired_count || 0);
+    uploadCleanupDesc.textContent = '当前暂存 ' + cnt + ' 个附件（共 ' + sz + '）' +
+      (exp > 0 ? '，其中 ' + exp + ' 个已超过 ' + days + ' 天' : '') +
+      '；保存位置：' + (data.upload_dir || '~/.voport/uploads');
+  }
+
+  async function fetchUploadCleanupStatus() {
+    try {
+      const res = await fetch('/api/uploads-cleanup');
+      const data = await res.json();
+      if (res.ok && data.ok) applyUploadCleanupStatus(data);
+    } catch (_) {}
+  }
+
+  async function postUploadCleanup(payload, okMsg) {
+    uploadCleanupToggle.disabled = true;
+    uploadCleanupDays.disabled = true;
+    uploadCleanupNow.disabled = true;
+    try {
+      const res = await fetch('/api/uploads-cleanup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload || {})
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      applyUploadCleanupStatus(data);
+      const removed = Number(data.removed_count || 0);
+      const msg = typeof okMsg === 'function' ? okMsg(data, removed) : okMsg;
+      if (msg) showToast(msg, false);
+    } catch (err) {
+      showToast('附件清理设置失败：' + (err && err.message ? err.message : err), true);
+    } finally {
+      uploadCleanupToggle.disabled = false;
+      uploadCleanupNow.disabled = false;
+      uploadCleanupDays.disabled = !uploadCleanupEnabled;
+    }
+  }
+
+  uploadCleanupToggle.addEventListener('click', function() {
+    const nextEnabled = !uploadCleanupEnabled;
+    postUploadCleanup(
+      { enabled: nextEnabled, days: Number(uploadCleanupDays.value || 7) },
+      function(d, removed) {
+        if (nextEnabled) {
+          return '已开启附件自动清理（超过 ' + d.days + ' 天）' + (removed > 0 ? '，已顺手清理 ' + removed + ' 个过期附件。' : '。');
+        }
+        return '已关闭手机上传附件自动清理。';
+      }
+    );
+  });
+
+  uploadCleanupDays.addEventListener('change', function() {
+    const days = Number(uploadCleanupDays.value || 7) === 30 ? 30 : 7;
+    postUploadCleanup(
+      { enabled: uploadCleanupEnabled, days: days },
+      function(_d, removed) {
+        return '已更新为超过 ' + days + ' 天自动清理' + (removed > 0 ? '，已清理 ' + removed + ' 个过期附件。' : '。');
+      }
+    );
+  });
+
+  uploadCleanupNow.addEventListener('click', function() {
+    postUploadCleanup(
+      { run_now: true, days: Number(uploadCleanupDays.value || 7) },
+      function(d, removed) {
+        return removed > 0
+          ? ('已清理 ' + removed + ' 个超过 ' + d.days + ' 天的过期附件（释放 ' + formatBytes(d.removed_bytes || 0) + '）。')
+          : ('当前没有超过 ' + d.days + ' 天的过期附件。');
+      }
+    );
+  });
+
+  const qpList = document.getElementById('qp-list');
+  const qpCountBadge = document.getElementById('qp-count-badge');
+  const qpTemplate = document.getElementById('qp-template');
+  const qpName = document.getElementById('qp-name');
+  const qpUrl = document.getElementById('qp-url');
+  const qpKey = document.getElementById('qp-key');
+  const qpCustomRow = document.getElementById('qp-custom-row');
+  const qpJpath = document.getElementById('qp-jpath');
+  const qpCurrency = document.getElementById('qp-currency');
+  const qpTestBtn = document.getElementById('qp-test-btn');
+  const qpSaveBtn = document.getElementById('qp-save-btn');
+
+  function syncQpTemplateFields() {
+    if (!qpTemplate || !qpCustomRow) return;
+    const tpl = qpTemplate.value || 'deepseek';
+    qpCustomRow.style.display = (tpl === 'custom') ? 'grid' : 'none';
+    if (qpUrl) {
+      if (tpl === 'deepseek') qpUrl.placeholder = 'https://api.deepseek.com（可留空）';
+      else if (tpl === 'openrouter') qpUrl.placeholder = 'https://openrouter.ai（可留空）';
+      else if (tpl === 'siliconflow') qpUrl.placeholder = 'https://api.siliconflow.cn（可留空）';
+      else if (tpl === 'newapi') qpUrl.placeholder = 'https://your-relay.example.com（必填）';
+      else qpUrl.placeholder = 'https://api.example.com/v1/balance（必填）';
+    }
+  }
+  if (qpTemplate) {
+    qpTemplate.addEventListener('change', syncQpTemplateFields);
+    syncQpTemplateFields();
+  }
+
+  function buildQpPayload() {
+    const tpl = qpTemplate ? qpTemplate.value : 'deepseek';
+    const extra = {};
+    if (tpl === 'custom') {
+      if (qpJpath && qpJpath.value.trim()) extra.json_path = qpJpath.value.trim();
+      if (qpCurrency && qpCurrency.value.trim()) extra.currency = qpCurrency.value.trim().toUpperCase();
+    }
+    return {
+      template: tpl,
+      name: qpName ? qpName.value.trim() : '',
+      base_url: qpUrl ? qpUrl.value.trim() : '',
+      api_key: qpKey ? qpKey.value.trim() : '',
+      extra: extra,
+      enabled: true
+    };
+  }
+
+  async function fetchQuotaProviders() {
+    if (!qpList) return;
+    try {
+      const res = await fetch('/api/quota-providers');
+      const data = await res.json();
+      if (!res.ok || !data.ok) return;
+      const items = data.providers || [];
+      if (qpCountBadge) qpCountBadge.textContent = items.length + (pairLang === 'en' ? ' configured' : ' 个已配置');
+      const navBalBadge = document.getElementById('nav-badge-balances');
+      if (navBalBadge) {
+        navBalBadge.textContent = String(items.length);
+        navBalBadge.style.display = items.length > 0 ? 'inline-block' : 'none';
+      }
+      qpList.innerHTML = '';
+      if (!items.length) {
+        qpList.innerHTML = '<span style="font-size:12px;color:var(--ink-3);">暂未配置自定义余额源，可添加 DeepSeek、OpenRouter、硅基流动或任意 One API / New API 中转站</span>';
+        return;
+      }
+      items.forEach(function(it) {
+        const row = document.createElement('div');
+        row.className = 'host-row';
+        const left = document.createElement('div');
+        left.style.minWidth = '0';
+        left.innerHTML = '<strong style="color:var(--ink)">' + (it.name || it.template).replace(/</g, '&lt;') + '</strong> <span class="tag">' + (it.template || '').replace(/</g, '&lt;') + '</span><div style="font-size:11px;color:var(--ink-3);margin-top:2px;font-family:var(--mono)">' + (it.api_key_masked || '无密钥').replace(/</g, '&lt;') + (it.base_url ? ' · ' + it.base_url.replace(/</g, '&lt;') : '') + '</div>';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger';
+        del.textContent = '删除';
+        del.onclick = async function() {
+          del.disabled = true;
+          try {
+            const r = await fetch('/api/quota-providers/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: it.id })
+            });
+            const d = await r.json();
+            if (r.ok && d.ok) {
+              showToast('已删除：' + (it.name || it.id));
+              fetchQuotaProviders();
+            } else showToast('删除失败', true);
+          } catch (_) { showToast('删除失败', true); }
+        };
+        row.appendChild(left);
+        row.appendChild(del);
+        qpList.appendChild(row);
+      });
+    } catch (_) {}
+  }
+
+  if (qpTestBtn) {
+    qpTestBtn.addEventListener('click', async function() {
+      qpTestBtn.disabled = true;
+      try {
+        const r = await fetch('/api/quota-providers/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildQpPayload())
+        });
+        const d = await r.json();
+        const b = d && d.balance;
+        if (b && b.ok) {
+          showToast('连接成功：余额 ' + (b.currency_symbol || '') + Number(b.credits || 0).toFixed(2) + ' ' + (b.currency || ''));
+        } else {
+          showToast('测试失败：' + ((b && b.error) || (d && d.error) || '未知错误'), true);
+        }
+      } catch (err) {
+        showToast('测试失败：' + err, true);
+      } finally {
+        qpTestBtn.disabled = false;
+      }
+    });
+  }
+
+  if (qpSaveBtn) {
+    qpSaveBtn.addEventListener('click', async function() {
+      qpSaveBtn.disabled = true;
+      try {
+        const r = await fetch('/api/quota-providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(buildQpPayload())
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          if (qpName) qpName.value = '';
+          if (qpUrl) qpUrl.value = '';
+          if (qpKey) qpKey.value = '';
+          const b = d.balance;
+          if (b && b.ok) {
+            showToast('已保存 · 当前余额 ' + (b.currency_symbol || '') + Number(b.credits || 0).toFixed(2));
+          } else {
+            showToast('已保存到本地 SQLite');
+          }
+          fetchQuotaProviders();
+        } else {
+          showToast('保存失败：' + ((d && d.error) || 'HTTP ' + r.status), true);
+        }
+      } catch (err) {
+        showToast('保存失败：' + err, true);
+      } finally {
+        qpSaveBtn.disabled = false;
+      }
+    });
+  }
+
+  fetchModelsStatus();
+  fetchUploadCleanupStatus();
+  fetchQuotaProviders();
+
+  let toastTimer = null;
+  function showToast(msg, isError) {
+    if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+    toast.classList.toggle('is-error', !!isError);
+    toast.textContent = msg || '';
+    if (msg) {
+      toastTimer = setTimeout(function() {
+        toast.textContent = '';
+        toast.classList.remove('is-error');
+        toastTimer = null;
+      }, 3200);
+    }
+  }
+
+  function renderHosts(hosts, port) {
+    hostList.innerHTML = '';
+    if (!hosts || !hosts.length) {
+      const empty = document.createElement('div');
+      empty.className = 'muted';
+      empty.textContent = '未检测到局域网 IP';
+      hostList.appendChild(empty);
+      return;
+    }
+    hosts.forEach(function(ip) {
+      const row = document.createElement('div');
+      row.className = 'host-row';
+      const code = document.createElement('code');
+      code.textContent = ip + ':' + port;
+      const tag = document.createElement('span');
+      const parts = ip.split('.').map(Number);
+      if (parts.length === 4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) {
+        tag.className = 'tag tag-ts';
+        tag.textContent = 'Tailscale';
+      } else if (
+        parts.length === 4 && (
+          parts[0] === 10 ||
+          (parts[0] === 192 && parts[1] === 168) ||
+          (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)
+        )
+      ) {
+        tag.className = 'tag tag-lan';
+        tag.textContent = '局域网';
+      } else {
+        tag.className = 'tag';
+        tag.textContent = '网络';
+      }
+      row.appendChild(code);
+      row.appendChild(tag);
+      hostList.appendChild(row);
+    });
+  }
+
+  function applyInfo(data) {
+    latestPairData = {
+      svg: data.svg || '',
+      uri: data.uri || '',
+      web_svg: data.web_svg || '',
+      web_url: data.web_url || '',
+    };
+    renderQrMode();
+    if (data.auth_required && data.token) {
+      authBadge.className = 'badge badge-ok';
+      authBadge.textContent = '已开启访问令牌认证';
+      tokenVal.textContent = data.token;
+    } else {
+      authBadge.className = 'badge badge-warn';
+      authBadge.textContent = '未开启令牌（兼容模式）';
+      tokenVal.textContent = '（未启用，局域网设备可直接连接）';
+    }
+    renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
+  }
+
+  async function callApi(path, method, successMsg) {
+    rotateBtn.disabled = true;
+    disableBtn.disabled = true;
+    refreshBtn.disabled = true;
+    try {
+      const res = await fetch(path, { method: method, headers: { 'Content-Type': 'application/json' } });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || ('HTTP ' + res.status));
+      }
+      applyInfo(data);
+      showToast(successMsg, false);
+    } catch (err) {
+      showToast('操作失败：' + (err && err.message ? err.message : err), true);
+    } finally {
+      rotateBtn.disabled = false;
+      disableBtn.disabled = false;
+      refreshBtn.disabled = false;
+    }
+  }
+
+  let lastOnlineClientsCount = 0;
+  let lastQueuedItemsCount = 0;
+  function syncDevicesNavBadge() {
+    const el = document.getElementById('nav-badge-devices');
+    if (!el) return;
+    const total = lastOnlineClientsCount + lastQueuedItemsCount;
+    el.textContent = lastQueuedItemsCount > 0 ? (lastOnlineClientsCount + ' · ' + lastQueuedItemsCount) : String(lastOnlineClientsCount);
+    el.style.display = total > 0 ? 'inline-block' : 'none';
+  }
+
+  function renderLocalQueues(items) {
+    if (!localQueueList || !localQueueBadge) return;
+    const arr = Array.isArray(items) ? items : [];
+    lastQueuedItemsCount = arr.length;
+    syncDevicesNavBadge();
+    localQueueBadge.textContent = arr.length + (pairLang === 'en' ? ' queued' : ' 条待发');
+    localQueueBadge.className = arr.length > 0 ? 'badge badge-ok' : 'badge';
+    localQueueList.innerHTML = '';
+    if (!arr.length) {
+      const empty = document.createElement('span');
+      empty.style.cssText = 'font-size:12px;color:var(--ink-3);';
+      empty.textContent = pairLang === 'en' ? 'No queued prompts' : '当前没有待发队列';
+      localQueueList.appendChild(empty);
+      return;
+    }
+    arr.forEach(function(it, idx) {
+      const row = document.createElement('div');
+      row.className = 'console-item-row';
+      const left = document.createElement('div');
+      left.style.cssText = 'min-width:0;flex:1;';
+      const meta = document.createElement('div');
+      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      meta.textContent = '#' + (idx + 1) + ' · ' + (it.agent_name || it.agent || '') + (it.session_title ? ' · ' + it.session_title : '') + (it.sent_at ? ' (' + it.sent_at + ')' : '');
+      const txt = document.createElement('div');
+      txt.style.cssText = 'font-size:13px;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      txt.textContent = it.text || '';
+      txt.title = it.text || '';
+      left.appendChild(meta);
+      left.appendChild(txt);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = pairLang === 'en' ? 'Cancel' : '取消';
+      btn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;';
+      btn.addEventListener('click', async function() {
+        btn.disabled = true;
+        try {
+          await fetch('/api/local-queues/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agent: it.agent, session_id: it.session_id, queue_id: it.id })
+          });
+          showToast(pairLang === 'en' ? 'Queued message cancelled.' : '已取消该条待发消息，不会再发送到桌面端。', false);
+          fetchLocalQueues();
+        } catch (_) {
+          btn.disabled = false;
+        }
+      });
+      row.appendChild(left);
+      row.appendChild(btn);
+      localQueueList.appendChild(row);
+    });
+  }
+
+  async function fetchLocalQueues() {
+    try {
+      const res = await fetch('/api/local-queues');
+      const data = await res.json();
+      if (res.ok && data.ok) renderLocalQueues(data.items || []);
+    } catch (_) {}
+  }
+  fetchLocalQueues();
+  setInterval(fetchLocalQueues, 2500);
+
+  function renderLocalClients(clients) {
+    if (!localClientsList || !localClientsBadge) return;
+    const arr = Array.isArray(clients) ? clients : [];
+    const onlineCnt = arr.filter(function(c) { return c.online; }).length;
+    lastOnlineClientsCount = onlineCnt;
+    syncDevicesNavBadge();
+    localClientsBadge.textContent = pairLang === 'en'
+      ? (onlineCnt + ' online' + (arr.length > onlineCnt ? ' · ' + arr.length + ' total' : ''))
+      : (onlineCnt + ' 台在线' + (arr.length > onlineCnt ? ' · 共 ' + arr.length + ' 台' : ''));
+    localClientsBadge.className = onlineCnt > 0 ? 'badge badge-ok' : 'badge';
+    localClientsList.innerHTML = '';
+    if (!arr.length) {
+      const empty = document.createElement('span');
+      empty.style.cssText = 'font-size:12px;color:var(--ink-3);';
+      empty.textContent = pairLang === 'en' ? 'No paired phones yet' : '暂无手机连接记录';
+      localClientsList.appendChild(empty);
+      return;
+    }
+    arr.forEach(function(c) {
+      const row = document.createElement('div');
+      row.className = 'console-item-row';
+      const left = document.createElement('div');
+      left.style.cssText = 'min-width:0;flex:1;';
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      title.textContent = (c.online ? '● ' : '○ ') + (c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机'));
+      const meta = document.createElement('div');
+      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;';
+      meta.textContent = (c.ip || '--') + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
+      left.appendChild(title);
+      left.appendChild(meta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'danger';
+      btn.textContent = pairLang === 'en' ? 'Revoke' : '踢下线';
+      btn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;';
+      btn.addEventListener('click', async function() {
+        btn.disabled = true;
+        try {
+          await fetch('/api/local-clients/revoke', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ client_id: c.client_id })
+          });
+          showToast(pairLang === 'en' ? 'Device revoked.' : '已取消「' + (c.client_name || c.client_id) + '」的关联并踢下线。', false);
+          fetchLocalClients();
+        } catch (_) {
+          btn.disabled = false;
+        }
+      });
+      row.appendChild(left);
+      row.appendChild(btn);
+      localClientsList.appendChild(row);
+    });
+  }
+
+  async function fetchLocalClients() {
+    try {
+      const res = await fetch('/api/local-clients');
+      const data = await res.json();
+      if (res.ok && data.ok) renderLocalClients(data.clients || []);
+    } catch (_) {}
+  }
+  fetchLocalClients();
+  setInterval(fetchLocalClients, 3000);
+  if (pairLang === 'en') applyPairLang('en');
+
+  const updateVerBadge = document.getElementById('update-ver-badge');
+  const updateStatusDesc = document.getElementById('update-status-desc');
+  const updateProgressWrap = document.getElementById('update-progress-wrap');
+  const updateProgressBar = document.getElementById('update-progress-bar');
+  const checkUpdateBtn = document.getElementById('check-update-btn');
+  const applyUpdateBtn = document.getElementById('apply-update-btn');
+  const releasePageLink = document.getElementById('release-page-link');
+  let updatePollTimer = null;
+
+  function renderUpdateState(data) {
+    if (!data) return;
+    if (data.release_url && releasePageLink) releasePageLink.href = data.release_url;
+    const st = data.apply_state || {};
+    if (st.status && st.status !== 'idle') {
+      const pct = Math.max(0, Math.min(100, Number(st.progress || 0)));
+      if (updateProgressWrap) updateProgressWrap.style.display = (st.status === 'downloading' || st.status === 'verifying' || st.status === 'installing') ? 'block' : 'none';
+      if (updateProgressBar) updateProgressBar.style.width = pct + '%';
+      if (updateStatusDesc && st.message) updateStatusDesc.textContent = st.message;
+      if (st.status === 'ready' || st.status === 'error') {
+        if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
+        if (applyUpdateBtn) applyUpdateBtn.disabled = false;
+      }
+      return;
+    }
+    if (!data.ok) {
+      if (updateStatusDesc) updateStatusDesc.textContent = '检查更新失败：' + (data.error || '网络不可用');
+      return;
+    }
+    if (data.has_update) {
+      if (updateVerBadge) {
+        updateVerBadge.textContent = 'v' + data.current_version + ' → ' + data.latest_tag;
+        updateVerBadge.style.background = '#dbeafe';
+        updateVerBadge.style.color = '#1d4ed8';
+      }
+      if (updateStatusDesc) updateStatusDesc.textContent = '发现新版本 ' + data.latest_tag + '（当前 v' + data.current_version + '），点击下方按钮直接从 GitHub 拉取并校验升级。';
+      if (applyUpdateBtn) {
+        applyUpdateBtn.style.display = 'inline-flex';
+        applyUpdateBtn.textContent = '立即升级到 ' + data.latest_tag;
+      }
+    } else {
+      if (updateVerBadge) updateVerBadge.textContent = 'v' + data.current_version + ' · 最新';
+      if (updateStatusDesc) updateStatusDesc.textContent = '当前已是最新版本（' + (data.latest_tag || ('v' + data.current_version)) + '）。';
+      if (applyUpdateBtn) applyUpdateBtn.style.display = 'none';
+    }
+  }
+
+  async function checkUpdates(force) {
+    if (checkUpdateBtn) checkUpdateBtn.disabled = true;
+    try {
+      const res = await fetch('/api/update/check' + (force ? '?force=1' : ''));
+      const data = await res.json();
+      renderUpdateState(data);
+    } catch (err) {
+      if (updateStatusDesc) updateStatusDesc.textContent = '检查更新失败，请检查网络连接。';
+    } finally {
+      if (checkUpdateBtn) checkUpdateBtn.disabled = false;
+    }
+  }
+
+  if (checkUpdateBtn) {
+    checkUpdateBtn.addEventListener('click', function() { checkUpdates(true); });
+  }
+  if (applyUpdateBtn) {
+    applyUpdateBtn.addEventListener('click', async function() {
+      applyUpdateBtn.disabled = true;
+      try {
+        const res = await fetch('/api/local-update/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        const data = await res.json();
+        renderUpdateState({ ok: true, apply_state: data.apply_state });
+        if (!updatePollTimer) {
+          updatePollTimer = setInterval(function() { checkUpdates(false); }, 900);
+        }
+      } catch (err) {
+        applyUpdateBtn.disabled = false;
+        showToast('启动升级失败：' + err, true);
+      }
+    });
+  }
+  checkUpdates(false);
+
+  rotateBtn.addEventListener('click', function() {
+    callApi('/api/pair-rotate', 'POST', '已生成并启用新访问令牌，请重新扫码更新手机端配置。');
+  });
+  disableBtn.addEventListener('click', function() {
+    callApi('/api/pair-disable', 'POST', '已关闭访问令牌认证（兼容模式）。');
+  });
+  refreshBtn.addEventListener('click', function() {
+    callApi('/api/pair-info', 'GET', '已刷新本机 IP 与二维码。');
+  });
+  copyBtn.addEventListener('click', async function() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(uriInput.value);
+      } else {
+        uriInput.select();
+        document.execCommand('copy');
+      }
+      showToast('已复制配对链接到剪贴板。', false);
+    } catch (err) {
+      showToast('复制失败，请手动选中复制。', true);
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -104,6 +104,7 @@ for rel_src, dest_dir in (
     (REPO_ROOT / "locales" / "voport_i18n.json", "locales"),
     (HOST_DIR / "hotwords.json", "host"),
     (HOST_DIR / "agents.example.json", "host"),
+    (HOST_DIR / "pair_console.html", "host"),
 ):
     if rel_src.is_file():
         datas.append((str(rel_src), dest_dir))

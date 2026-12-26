@@ -19,7 +19,7 @@ AGENT_NAMES={AGENT_CODEX:'Codex',AGENT_ANTIGRAVITY:'Antigravity'}
 def local_lan_ips():
  ips=[]
  try:
-  out=subprocess.check_output(['ifconfig'],text=True,timeout=2)
+  out=subprocess.check_output(['ifconfig'],stdin=subprocess.DEVNULL,text=True,timeout=2)
   for line in out.splitlines():
    s=line.strip()
    if s.startswith('inet '):

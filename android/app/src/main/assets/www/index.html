@@ -366,7 +366,7 @@
             <!-- Section 1: My Computers (Device-as-Object) -->
             <div class="settings-sec-head first">
               <span class="settings-sec-title" data-i18n="set.devices_title">我的电脑</span>
-              <span class="settings-sec-pill">独立皮肤与 Agent</span>
+              <span class="settings-sec-pill" data-i18n="set.scope_device_pill">独立皮肤与 Agent</span>
             </div>
             <article class="settings-card settings-computers-card">
               <span class="settings-sub" data-i18n="set.devices_sub">点左侧切换当前电脑，点右侧「皮肤与 Agent」管理该电脑的专属设置</span>
@@ -423,15 +423,15 @@
 
             <!-- Section 2: Global Preferences -->
             <div class="settings-sec-head">
-              <span class="settings-sec-title">全局偏好设置</span>
-              <span class="settings-sec-pill is-global">所有电脑共用</span>
+              <span class="settings-sec-title" data-i18n="set.scope_global_title">全局偏好设置</span>
+              <span class="settings-sec-pill is-global" data-i18n="set.scope_global_pill">所有电脑共用</span>
             </div>
             <div id="settingsNav" class="settings-dir-card" role="tablist" aria-label="设置分类">
               <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="display">
                 <span class="settings-dir-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M2 12h20"></path><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"></path></svg>
                 </span>
-                <span class="settings-dir-label">显示与语言</span>
+                <span class="settings-dir-label" data-i18n="set.cat.display">显示与语言</span>
                 <span class="settings-dir-summary" id="sumSetDisplay">--</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
@@ -455,7 +455,7 @@
                 <span class="settings-dir-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 </span>
-                <span class="settings-dir-label">通用与设备</span>
+                <span class="settings-dir-label" data-i18n="set.cat.general">通用与设备</span>
                 <span class="settings-dir-summary" id="sumSetGeneral">--</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
@@ -463,7 +463,7 @@
 
             <!-- Section 3: About & Updates -->
             <div class="settings-sec-head">
-              <span class="settings-sec-title">关于</span>
+              <span class="settings-sec-title" data-i18n="set.cat.about">关于</span>
             </div>
             <div class="settings-dir-card">
               <button type="button" class="settings-dir-row" role="tab" aria-selected="false" data-settings-cat="about">
@@ -472,12 +472,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.4 · b259</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.4 · b260</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.4 <span class="mono">(Build 259)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.4 <span class="mono">(Build 260)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -485,7 +485,7 @@
             <div class="settings-detail-topbar">
               <button type="button" class="settings-back-btn" id="settingsBackBtn" aria-label="返回设置目录">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
-                <span>返回</span>
+                <span data-i18n="common.back">返回</span>
               </button>
               <div class="settings-detail-head">
                 <h2 class="settings-detail-title" id="settingsDetailTitle">当前电脑配置</h2>
@@ -509,8 +509,8 @@
                   <span class="kv-k" data-i18n="set.kv_perm">系统控制权限</span><span id="sheetPerm" class="kv-v">--</span>
                 </div>
                 <div class="device-detail-actions" id="deviceDetailActions">
-                  <button type="button" class="btn-tonal" id="deviceDetailRenameBtn">重命名备注</button>
-                  <button type="button" class="btn-danger-tonal" id="deviceDetailDeleteBtn">移除此电脑</button>
+                  <button type="button" class="btn-tonal" id="deviceDetailRenameBtn" data-i18n="set.dev_rename_btn">重命名备注</button>
+                  <button type="button" class="btn-danger-tonal" id="deviceDetailDeleteBtn" data-i18n="set.dev_delete_btn">移除此电脑</button>
                 </div>
               </article>
 
@@ -700,11 +700,11 @@
                   <h2 class="settings-heading">对话与输入</h2>
                 </div>
                 <div class="settings-row-group">
-                  <span class="field-label">会话输入模式</span>
-                  <span class="settings-sub">全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送</span>
+                  <span class="field-label" data-i18n="set.input_mode_label">会话输入模式</span>
+                  <span class="settings-sub" data-i18n="set.input_mode_sub">全屏对话（默认）：点选会话直接全屏聊天，列表保持清爽 · 列表直输：在列表原地展开快速发送</span>
                   <div class="seg-2" role="group" aria-label="会话输入模式">
-                    <button type="button" data-input-mode="immersive" class="active">全屏对话</button>
-                    <button type="button" data-input-mode="compact">列表直输</button>
+                    <button type="button" data-input-mode="immersive" class="active" data-i18n="set.input_mode_immersive">全屏对话</button>
+                    <button type="button" data-input-mode="compact" data-i18n="set.input_mode_compact">列表直输</button>
                   </div>
                 </div>
                 <div class="settings-switch-row">
@@ -875,7 +875,7 @@
                 <div class="settings-card-head">
                   <div class="settings-title-bar">
                     <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
-                    <span class="settings-count-badge mono" id="appUpdateVerPill">v1.4.3</span>
+                    <span class="settings-count-badge mono" id="appUpdateVerPill">v1.4.4</span>
                   </div>
                   <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）检查最新版本并校验 SHA-256</span>
                 </div>
@@ -891,13 +891,13 @@
 
               <article class="settings-card github-star-card" id="githubStarCard">
                 <div class="settings-card-head">
-                  <h2 class="settings-heading">喜欢 VoPort AI？送我们一颗 ★ Star</h2>
-                  <span class="settings-sub">VoPort AI 完全开源免费。如果它让你的 AI 工作流更顺手，欢迎去 GitHub 点一颗 Star，这是我们持续更新的最大动力！</span>
+                  <h2 class="settings-heading" data-i18n="about.star_title">喜欢 VoPort AI？送我们一颗 ★ Star</h2>
+                  <span class="settings-sub" data-i18n="about.star_sub">VoPort AI 完全开源免费。如果它让你的 AI 工作流更顺手，欢迎去 GitHub 点一颗 Star，这是我们持续更新的最大动力！</span>
                 </div>
                 <div class="update-actions-row">
                   <button type="button" class="btn-github-star" id="btnStarGithub">
                     <span aria-hidden="true">★</span>
-                    <span>去 GitHub 点 Star 支持 ↗</span>
+                    <span data-i18n="about.star_btn">去 GitHub 点 Star 支持 ↗</span>
                   </button>
                 </div>
               </article>
@@ -1033,11 +1033,11 @@
   <!-- Center Modal: Confirm Delete Computer -->
   <div id="confirmDeleteDeviceModal" class="center-modal" role="dialog" aria-modal="true" aria-labelledby="confirmDelTitle" hidden>
     <div class="center-modal-card">
-      <h2 id="confirmDelTitle" class="modal-title">移除这台电脑？</h2>
+      <h2 id="confirmDelTitle" class="modal-title" data-i18n="set.del_modal_title">移除这台电脑？</h2>
       <p id="confirmDelDesc" class="modal-subtitle">确定要移除这台电脑吗？移除后可随时重新扫码配对。</p>
       <div class="modal-actions-row">
-        <button id="confirmDelCancelBtn" class="btn-tonal" type="button">取消</button>
-        <button id="confirmDelOkBtn" class="btn-danger-filled" type="button">确认移除</button>
+        <button id="confirmDelCancelBtn" class="btn-tonal" type="button" data-i18n="common.cancel">取消</button>
+        <button id="confirmDelOkBtn" class="btn-danger-filled" type="button" data-i18n="set.del_modal_ok">确认移除</button>
       </div>
     </div>
   </div>
@@ -1262,6 +1262,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=259"></script>
+  <script src="app.js?v=260"></script>
 </body>
 </html>

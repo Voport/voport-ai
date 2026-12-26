@@ -374,6 +374,7 @@ class WhisperASR:
                     '-nt', '-np',
                     '-t', '4',
                 ],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=120,
