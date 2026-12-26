@@ -1331,6 +1331,8 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
             height=win_h,
             min_size=(MIN_UI_WIDTH, MIN_UI_HEIGHT),
             resizable=True,
+            frameless=(sys.platform == "darwin"),
+            easy_drag=False,
             js_api=_ConsoleWindowApi(),
         )
 
@@ -1342,7 +1344,35 @@ def _dispatch_internal_ui_window(argv: list[str]) -> int:
         except Exception:
             pass
 
-        webview.start(gui="cocoa" if sys.platform == "darwin" else None)
+        def _restore_mac_traffic_lights() -> None:
+            if sys.platform != "darwin":
+                return
+            try:
+                import AppKit  # type: ignore
+                from PyObjCTools import AppHelper  # type: ignore
+
+                def _unhide() -> None:
+                    try:
+                        for w in AppKit.NSApplication.sharedApplication().windows():
+                            for btn_id in (
+                                AppKit.NSWindowCloseButton,
+                                AppKit.NSWindowMiniaturizeButton,
+                                AppKit.NSWindowZoomButton,
+                            ):
+                                b = w.standardWindowButton_(btn_id)
+                                if b is not None:
+                                    b.setHidden_(False)
+                    except Exception:
+                        pass
+
+                AppHelper.callAfter(_unhide)
+            except Exception:
+                pass
+
+        webview.start(
+            _restore_mac_traffic_lights,
+            gui="cocoa" if sys.platform == "darwin" else None,
+        )
         return 0
     except Exception:
         open_standalone_app_window(url)
