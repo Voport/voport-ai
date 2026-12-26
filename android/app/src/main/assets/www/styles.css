@@ -4248,10 +4248,13 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .sess-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   font-size: 0.85rem;
   font-weight: 800;
   color: var(--ink);
@@ -5065,10 +5068,13 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .mini-sess-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--ink);

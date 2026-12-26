@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=262">
+  <link rel="stylesheet" href="styles.css?v=268">
   <link rel="stylesheet" href="styles-compose.css?v=237">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -472,12 +472,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b267</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b268</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 267)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 268)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -877,7 +877,7 @@
                     <h2 class="settings-heading" data-i18n="update.title">软件版本与更新</h2>
                     <span class="settings-count-badge mono" id="appUpdateVerPill">v1.4.5</span>
                   </div>
-                  <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">从 GitHub Releases（Voport/voport-ai）检查最新版本并校验 SHA-256</span>
+                  <span class="settings-sub" id="appUpdateSub" data-i18n="update.sub">检查并获取最新客户端版本</span>
                 </div>
                 <div class="update-progress-wrap" id="appUpdateProgressWrap" hidden>
                   <div class="update-progress-track"><div class="update-progress-bar" id="appUpdateProgressBar"></div></div>
@@ -1030,6 +1030,20 @@
     </form>
   </div>
 
+  <!-- Center Modal: Rename Session (Local VoPort Alias) -->
+  <div id="renameSessionModal" class="center-modal rename-session-modal" role="dialog" aria-modal="true" aria-labelledby="renameSessModalTitle" hidden>
+    <form id="renameSessionForm" class="center-modal-card">
+      <h2 id="renameSessModalTitle" class="modal-title" data-i18n="reader.rename_title">会话备注</h2>
+      <p id="renameSessModalOrig" class="modal-subtitle">原标题：--（仅在 VoPort 内显示）</p>
+      <input id="renameSessionInput" class="host-input" type="text" maxlength="64" placeholder="输入会话备注（留空恢复原标题）" data-i18n-placeholder="reader.rename_placeholder" autocomplete="off">
+      <div class="modal-actions-row">
+        <button id="renameSessResetBtn" class="btn-tonal" type="button" data-i18n="modal.rename_reset">恢复默认</button>
+        <button id="renameSessCancelBtn" class="btn-tonal" type="button" data-i18n="input.cancel">取消</button>
+        <button id="renameSessSaveBtn" class="btn-filled" type="submit" data-i18n="modal.save">保存</button>
+      </div>
+    </form>
+  </div>
+
   <!-- Center Modal: Confirm Delete Computer -->
   <div id="confirmDeleteDeviceModal" class="center-modal" role="dialog" aria-modal="true" aria-labelledby="confirmDelTitle" hidden>
     <div class="center-modal-card">
@@ -1066,12 +1080,21 @@
             </button>
             <div id="readerMoreMenu" class="reader-more-menu" hidden>
               <div class="reader-more-row">
-                <span class="reader-more-label">字体大小</span>
+                <span class="reader-more-label" data-i18n="set.read_scale_label">阅读字号</span>
                 <div class="reader-font-stepper" role="group" aria-label="调整阅读字号">
                   <button id="readerFontDecBtn" class="reader-font-btn" type="button" aria-label="缩小字号">A-</button>
                   <button id="readerFontIncBtn" class="reader-font-btn" type="button" aria-label="放大字号">A+</button>
                 </div>
               </div>
+              <div class="reader-more-sep" aria-hidden="true"></div>
+              <button id="readerRenameSessBtn" class="reader-more-action" type="button">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg>
+                <span data-i18n="reader.rename_sess">会话备注</span>
+              </button>
+              <button id="readerMarkUnreadBtn" class="reader-more-action" type="button">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"></circle></svg>
+                <span data-i18n="reader.mark_unread">标记为未读</span>
+              </button>
             </div>
           </div>
           <button id="closeReplyReaderBtn" class="sheet-close-btn" type="button" aria-label="关闭完整回复">×</button>
