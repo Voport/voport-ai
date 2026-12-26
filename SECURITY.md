@@ -8,9 +8,9 @@ VoPort AI interacts directly with local desktop environments and AI coding agent
 
 1. **Local-First & Offline Speech Recognition**
    - Offline speech recognition (`SenseVoiceSmall` + `Silero VAD` / `whisper.cpp`) runs 100% locally on your machine. Audio is never uploaded to any third-party or official server, and temporary audio buffers are deleted immediately after transcription.
-2. **Loopback-Only Pairing, DNS Rebinding Defense & Token Auth**
-   - The local pairing page (`/pair`) and host-management endpoints (`/api/pair-info`, `/api/pair-rotate`, `/api/pair-disable`, `/api/local-*`) strictly verify loopback origin (`127.0.0.1` / `::1`), reject `X-Forwarded-For` proxied requests, and strictly validate the HTTP `Host` header against `localhost` / `127.0.0.1` / `[::1]` (rejecting missing or external `Host` headers to prevent DNS rebinding).
-   - Persistent authentication tokens (`--auto-token`) are enabled by default and can be rotated or revoked per client at any time.
+2. **Loopback-Only Pairing, DNS Rebinding Defense & Always-On Token Auth**
+   - The local pairing page (`/pair`) and host-management endpoints (`/api/pair-info`, `/api/pair-rotate`, `/api/local-*`) strictly verify loopback origin (`127.0.0.1` / `::1`), reject `X-Forwarded-For` proxied requests, and strictly validate the HTTP `Host` header against `localhost` / `127.0.0.1` / `[::1]` (rejecting missing or external `Host` headers to prevent DNS rebinding).
+   - Persistent authentication tokens are **always enabled by default** (auto-generated on first launch, embedded automatically into the Single Universal QR / pairing link) and can be rotated at any time via `/api/pair-rotate`; disabling token authentication via `/api/pair-disable` is permanently rejected (`403`).
    - `/api/reply-media` enforces token authentication even from loopback, restricts readable paths to the local uploads directory and images explicitly referenced by recent session replies (returning `403` for arbitrary disk paths), and omits wildcard `Access-Control-Allow-Origin: *`.
    - All JSON POST bodies are capped at 256 KB (`413` on overflow); local API keys in `~/.voport/voport.db` are stored with `0600` file permissions and returned masked; responses include `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY` on HTML consoles.
 3. **Zero-Knowledge E2EE Cloud Relay (Planned)**

@@ -945,8 +945,8 @@ def _check_model_files_ready() -> bool:
     return (sv_ok and vad_ok) or whisper_ok
 
 
-def resolve_startup_token(cli_token: str = "", auto_token: bool = False) -> str:
-    """Resolve auth token: explicit CLI/env > persisted file > auto-create when requested."""
+def resolve_startup_token(cli_token: str = "", auto_token: bool = True) -> str:
+    """Resolve auth token: explicit CLI/env > persisted file > auto-create (default True)."""
     explicit = (cli_token or "").strip()
     if explicit:
         return explicit
@@ -5222,10 +5222,17 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     return
                 if length > 0:
                     self.rfile.read(length)
-                if parsed.path == "/api/pair-rotate":
-                    state.rotate_auth_token()
-                else:
-                    state.disable_auth_token()
+                if parsed.path == "/api/pair-disable":
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "error": "Access token authentication is always enabled for security; use /api/pair-rotate instead.",
+                        },
+                        status=403,
+                        allow_cors=False,
+                    )
+                    return
+                state.rotate_auth_token()
                 self._send_json(state.pair_info(http_port), allow_cors=False)
                 return
 
@@ -5478,7 +5485,7 @@ def main() -> None:
     )
     args = p.parse_args()
 
-    effective_token = resolve_startup_token(cli_token=args.token, auto_token=args.auto_token)
+    effective_token = resolve_startup_token(cli_token=args.token, auto_token=True)
     # Raise soft open-file limit above macOS launchd's tiny default (256) to prevent EMFILE stalls
     try:
         import resource as _resource

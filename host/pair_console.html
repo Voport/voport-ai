@@ -538,7 +538,6 @@
             </div>
             <div class="row-actions">
               <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌">轮换令牌</button>
-              <button type="button" class="danger" id="disable-btn" title="关闭令牌认证">关闭认证</button>
             </div>
           </div>
         </div>
@@ -778,7 +777,6 @@
   bindHostRowClicks();
   const toast = document.getElementById('toast');
   const rotateBtn = document.getElementById('rotate-btn');
-  const disableBtn = document.getElementById('disable-btn');
   const refreshBtn = document.getElementById('refresh-btn');
   const copyBtn = document.getElementById('copy-btn');
   const voiceBadge = document.getElementById('voice-badge');
@@ -1253,7 +1251,6 @@
 
   async function callApi(path, method, successMsg) {
     rotateBtn.disabled = true;
-    disableBtn.disabled = true;
     refreshBtn.disabled = true;
     try {
       const res = await fetch(path, { method: method, headers: { 'Content-Type': 'application/json' } });
@@ -1267,7 +1264,6 @@
       showToast('操作失败：' + (err && err.message ? err.message : err), true);
     } finally {
       rotateBtn.disabled = false;
-      disableBtn.disabled = false;
       refreshBtn.disabled = false;
     }
   }
@@ -1587,9 +1583,6 @@
 
   rotateBtn.addEventListener('click', function() {
     callApi('/api/pair-rotate', 'POST', '已生成并启用新访问令牌，请重新扫码更新手机端配置。');
-  });
-  disableBtn.addEventListener('click', function() {
-    callApi('/api/pair-disable', 'POST', '已关闭访问令牌认证（兼容模式）。');
   });
   refreshBtn.addEventListener('click', function() {
     callApi('/api/pair-info', 'GET', '已刷新本机 IP 与二维码。');

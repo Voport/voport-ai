@@ -287,8 +287,9 @@ class TestPairingUriAndTokens(unittest.TestCase):
                 self.assertIsNone(pairing.load_or_create_token(auto_create=False))
                 self.assertEqual(ms.resolve_startup_token(cli_token="", auto_token=False), "")
 
-                t1 = pairing.load_or_create_token(auto_create=True)
-                self.assertIsNotNone(t1)
+                # Default resolve_startup_token() always auto-creates a persistent token
+                t1 = ms.resolve_startup_token(cli_token="")
+                self.assertTrue(len(t1) >= 16)
                 self.assertTrue((Path(td) / "pair_token.json").is_file())
                 self.assertEqual(pairing.load_or_create_token(auto_create=False), t1)
                 self.assertEqual(ms.resolve_startup_token(cli_token="", auto_token=False), t1)
@@ -351,7 +352,7 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertIn("<svg ", html_text)
         self.assertIn("voport://pair?", html_text)
         self.assertIn("开启/轮换访问令牌", html_text)
-        self.assertIn("关闭令牌认证", html_text)
+        self.assertNotIn("关闭令牌认证", html_text)
 
         status, headers, raw = self._req("GET", "/api/pair-info")
         self.assertEqual(status, 200)
@@ -422,16 +423,17 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw.decode("utf-8"))["token"], new_token)
 
-        # Disable token live
+        # Disabling token authentication is permanently rejected with 403
         st, _, raw = self._req("POST", "/api/pair-disable")
-        self.assertEqual(st, 200)
+        self.assertEqual(st, 403)
         disabled = json.loads(raw.decode("utf-8"))
-        self.assertFalse(disabled["auth_required"])
-        self.assertEqual(disabled["token"], "")
-        self.assertIsNone(pairing.load_token())
+        self.assertFalse(disabled["ok"])
+        self.assertEqual(pairing.load_token(), new_token)
 
-        # /api/health accessible without token again
+        # /api/health still requires the active token
         st, _, _ = self._req("GET", "/api/health")
+        self.assertEqual(st, 401)
+        st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": new_token})
         self.assertEqual(st, 200)
 
     def test_lightweight_mode_asr_disabled_response(self):
