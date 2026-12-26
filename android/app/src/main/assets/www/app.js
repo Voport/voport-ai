@@ -11422,10 +11422,15 @@
         haptic("click");
         try {
           if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
-            const clip = await navigator.clipboard.readText();
-            if (tryFillAddDeviceFromPairingLink(clip)) return;
+            const clip = String(await navigator.clipboard.readText() || "").trim();
+            if (clip && (/^(voport|aipassport):\/\//i.test(clip) || /^https?:\/\/.*(?:#|\/m\b|token=)/i.test(clip))) {
+              await handleQrPairing(clip);
+              return;
+            }
           }
         } catch (_) {}
+        const form = $("addDeviceForm");
+        if (form) form.hidden = false;
         showSnack(t("pair.paste_link_empty"), 3200);
         if ($("devHostInput")) $("devHostInput").focus();
       });
@@ -11470,15 +11475,11 @@
       showPairResultModal(dev, ok);
     });
 
-    $("discoverBtn").addEventListener("click", async () => {
-      haptic("click");
-      showSnack("正在扫描局域网电脑…");
-      const list = await nativeDiscoverLan();
-      state.discoveredHosts = list;
-      renderDiscoveredHosts();
-      if (!list.length) showSnack("未扫描到新电脑，可点右上角「+ 添加电脑」手动填入");
-      else showSnack(`发现 ${list.length} 个主机地址`);
-    });
+    if ($("discoverBtn")) {
+      $("discoverBtn").addEventListener("click", async () => {
+        haptic("click");
+      });
+    }
 
     // Discord-style push-to-talk: slide-left to trash (cancel), slide-up to lock hands-free
     const micBtn = $("micBtn");

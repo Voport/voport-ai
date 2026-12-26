@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=278">
+  <link rel="stylesheet" href="styles.css?v=280">
   <link rel="stylesheet" href="styles-compose.css?v=279">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -370,6 +370,9 @@
         <div class="settings-split-shell" id="settingsSplitShell">
           <!-- Level 1: Scoped Settings Directory (Phone home / Wide left rail) -->
           <div class="settings-dir-pane" id="settingsDirPane">
+            <div class="settings-page-header">
+              <h1 class="settings-page-title" data-i18n="nav.settings">设置</h1>
+            </div>
             <!-- Section 1: My Computers (Device-as-Object) -->
             <div class="settings-sec-head first">
               <span class="settings-sec-title" data-i18n="set.devices_title">我的电脑</span>
@@ -379,11 +382,6 @@
               <span class="settings-sub" data-i18n="set.devices_sub">点左侧切换当前电脑，点右侧「皮肤与 Agent」管理该电脑的专属设置</span>
 
               <div id="deviceList" class="device-list"></div>
-
-              <div id="discoveredBox" class="discovered-box" hidden>
-                <span class="field-label" data-i18n="settings.lan_discovered">局域网新发现的电脑</span>
-                <div id="discoveredList" class="device-list"></div>
-              </div>
 
               <form id="addDeviceForm" class="add-device-form" hidden>
                 <div class="form-row">
@@ -407,7 +405,6 @@
                   <input id="devTokenInput" class="host-input mono" type="password" placeholder="如服务端未设 VOPORT_TOKEN 请留空" data-i18n-placeholder="settings.dev_token_ph" autocomplete="off">
                 </div>
                 <div class="form-actions">
-                  <button id="pastePairLinkBtn" class="btn-tonal" type="button" data-i18n="pair.paste_link_btn">粘贴配对链接</button>
                   <button id="cancelAddDeviceBtn" class="btn-tonal" type="button" data-i18n="common.cancel">取消</button>
                   <button id="confirmAddDeviceBtn" class="btn-filled" type="submit" data-i18n="settings.save_connect">保存并连接</button>
                 </div>
@@ -426,8 +423,16 @@
                   </svg>
                   <span data-i18n="set.scan_qr">扫码配对</span>
                 </button>
-                <button id="toggleAddDeviceBtn" class="btn-mini btn-mini-tonal" type="button" data-i18n="set.add_device">+ 添加电脑</button>
-                <button id="discoverBtn" class="btn-mini btn-mini-tonal" type="button" data-i18n="set.discover_btn">扫描局域网</button>
+                <button id="pastePairLinkBtn" class="btn-mini btn-mini-tonal" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                  </svg>
+                  <span data-i18n="pair.paste_link_btn">粘贴配对链接</span>
+                </button>
+              </div>
+              <div class="settings-manual-row">
+                <button id="toggleAddDeviceBtn" class="settings-manual-link" type="button" data-i18n="set.manual_toggle">高级：手动输入地址</button>
               </div>
             </article>
 
@@ -482,12 +487,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b279</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.5 · b280</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 279)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.5 <span class="mono">(Build 280)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1349,6 +1354,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=279"></script>
+  <script src="app.js?v=280"></script>
 </body>
 </html>

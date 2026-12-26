@@ -782,6 +782,8 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 :root[data-skin="taste"][data-tab="voice"] .main-content { padding: 6px 10px calc(76px + var(--inset-bottom)); }
 :root[data-tab="voice"][data-ime="open"] .main-content,
 :root[data-skin="taste"][data-tab="voice"][data-ime="open"] .main-content { padding: 6px 10px 8px; }
+:root[data-tab="settings"] .top-bar { display: none; }
+:root[data-tab="settings"] .main-content { padding-top: calc(var(--inset-top) + 12px); }
 
 .view-panel { display: none; flex-direction: column; gap: 11px; }
 .view-panel.active { display: flex; }
@@ -6522,14 +6524,67 @@ body.desk-mode-active .app-shell {
   color: var(--ink-2);
 }
 
+.settings-page-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 2px 2px 4px;
+}
+.settings-page-title {
+  margin: 0;
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+:root[data-skin="agentpager"] .settings-page-title {
+  font-family: var(--font-pixel);
+  font-size: 1.08rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+:root[data-skin="impeccable"] .settings-page-title {
+  font-family: var(--font-serif);
+  font-size: 1.58rem;
+  font-weight: 700;
+}
+:root[data-skin="classic"] .settings-page-title {
+  font-family: var(--font-condensed);
+  font-size: 1.52rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
 .settings-computers-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 8px;
   padding-top: 2px;
 }
 .settings-computers-actions .btn-mini {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.settings-manual-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+.settings-manual-link {
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  opacity: 0.78;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.settings-manual-link:active {
+  opacity: 1;
 }
 
 /* Per-computer Configure button inside device-row */

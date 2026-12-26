@@ -506,3 +506,12 @@ test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day A
   assert.match(appJs, /function mergeBattleRecords\(/, "Cross-device account merger must exist");
   assert.match(appJs, /br-acct-badge has-icon/, "Battle Record cross-device list must render real Agent icons");
 });
+
+test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing and no LAN blind-add", () => {
+  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.top-bar\s*\{\s*display:\s*none;/, "Settings tab must hide topbar");
+  assert.match(stylesCss, /:root\[data-tab="settings"\]\s+\.main-content\s*\{[^}]*--inset-top/, "Settings tab must preserve top safe-area inset");
+  assert.match(indexHtml, /class="settings-page-title"/, "Settings Level 1 must render clean page title");
+  assert.doesNotMatch(indexHtml, /id="discoverBtn"/, "Insecure LAN blind-scan button must be removed");
+  assert.doesNotMatch(indexHtml, /id="discoveredBox"/, "Insecure LAN blind-add list must be removed");
+  assert.match(indexHtml, /id="toggleAddDeviceBtn"\s+class="settings-manual-link"/, "Manual add form toggle must be demoted to subtle text link");
+});

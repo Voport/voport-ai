@@ -410,6 +410,14 @@
       "ko": "+ 기기 추가",
       "es": "+ Añadir"
     },
+    "set.manual_toggle": {
+      "en": "Advanced: Enter address manually",
+      "zh-CN": "高级：手动输入地址",
+      "zh-TW": "進階：手動輸入位址",
+      "ja": "詳細：アドレスを手動入力",
+      "ko": "고급: 주소 수동 입력",
+      "es": "Avanzado: introducir dirección manualmente"
+    },
     "set.agents_title": {
       "en": "Agent Roster",
       "zh-CN": "Agent 入口管理",
