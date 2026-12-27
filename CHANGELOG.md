@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.9] - 2026-12-28
+
+### Security
+- **Localhost CSRF, SVG CSP & Android WebView Hardening**: Hardened local-only endpoints against cross-site request forgery, added strict CSP headers for served SVG media, and tightened Android WebView security settings in `MainActivity.java`.
+
 ### Fixed
-- **Non-Destructive Immediate Steer Across All Agents**: Changed `AgentAdapter.steer_submit_shortcut()` default to `"enter"` (with explicit `"enter"` on `CodexAdapter` and `"alt+enter"` on `AntigravityAdapter`) and recorded `steer_enter` strategy in `host/macos_injector.swift`, so clicking **Send Now** on queued messages in Codex, WorkBuddy, WorkBuddy AI, CodeBuddy, Claude Desktop, and Antigravity sends immediately without cancelling the active turn first.
-- **Zero-Risk Codex Single-Account Cleanup & Docs Sync**: Removed unreachable `_refresh_codex_custom_profiles`, disabled `/api/codex-accounts` routes, `/api/quotas` legacy `accounts` exposure, and ~170 lines of dead JS in `host/pair_console.html`; updated `README.md` / `README.zh-CN.md` to reflect always-on access tokens, synced `PRODUCT.md` and `docs/E2E_TEST_CASES.md`, tracked `docs/` in Git, and skipped missing-font / missing-ASR-model tests cleanly on Linux runners.
-- **Claude / Claude Desktop Auto-Compaction Filtering (Per-Agent Adapter)**: Added `ClaudeCodeAdapter` alongside `ClaudeDesktopAdapter` in `host/adapters/claude.py` and a unified `AgentAdapter.is_internal_user_event()` hook so Claude's internal auto-compaction summaries (`isCompactSummary`, `isMeta`, `isReplay`, `isVisibleInTranscriptOnly`, and `"This session is being continued from a previous conversation that ran out of context."`) are filtered cleanly in both Full-Screen Chat (`host/reply_reader.py`) and session previews (`host/session_monitor.py`) without polluting shared code with agent-specific rules.
+- **Non-Destructive Immediate Steer Across All Agents**: Changed `AgentAdapter.steer_submit_shortcut()` default to `"enter"` (with explicit `"enter"` on `CodexAdapter` and `"alt+enter"` on `AntigravityAdapter`), added timer-wait `Option+Return` steer handling, and recorded `steer_enter` strategy in `host/macos_injector.swift`, so clicking **Send Now** on queued messages in Codex, WorkBuddy, WorkBuddy AI, CodeBuddy, Claude Desktop, and Antigravity sends immediately without cancelling the active turn first.
+- **Claude / Claude Desktop Auto-Compaction & OpenCode Reader**: Added `ClaudeCodeAdapter` alongside `ClaudeDesktopAdapter` in `host/adapters/claude.py` and a unified `AgentAdapter.is_internal_user_event()` hook to filter Claude's internal auto-compaction summaries in Full-Screen Chat and session previews; hardened OpenCode full-reply reading in `host/reply_reader.py`.
+- **Single-Account Codex Cleanup & Docs Sync**: Removed unreachable `_refresh_codex_custom_profiles`, legacy `/api/codex-accounts` routes, and dead JS in `host/pair_console.html`; updated `README.md` / `README.zh-CN.md` for always-on access tokens and skipped missing-font / missing-ASR-model tests cleanly on Linux runners.
 
 ## [1.4.8] - 2026-12-27
 
