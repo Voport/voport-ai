@@ -218,6 +218,26 @@ _CODEX_HEARTBEAT_BLOCK_RE = re.compile(
     r"\n*<heartbeat\b[^>]*>[\s\S]*?</heartbeat>\s*",
     re.IGNORECASE,
 )
+_CODEX_MEM_CITATION_BLOCK_RE = re.compile(
+    r"\n*<oai-mem-citation\b[^>]*>[\s\S]*?</oai-mem-citation>\s*",
+    re.IGNORECASE,
+)
+_CODEX_MEM_CITATION_TAIL_RE = re.compile(
+    r"\n*<oai-mem-citation\b[^>]*>[\s\S]*$",
+    re.IGNORECASE,
+)
+
+
+def _strip_codex_mem_citations(text: str) -> str:
+    """Strip Codex internal `<oai-mem-citation>` metadata blocks outside fenced code blocks."""
+    if not text or "<oai-mem-citation" not in text.lower():
+        return text
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        seg = _CODEX_MEM_CITATION_BLOCK_RE.sub("\n", parts[i])
+        seg = _CODEX_MEM_CITATION_TAIL_RE.sub("", seg)
+        parts[i] = seg
+    return "".join(parts).strip()
 _CODEX_HEARTBEAT_INSTRUCTIONS_RE = re.compile(
     r"<instructions\b[^>]*>([\s\S]*?)</instructions>",
     re.IGNORECASE,
@@ -434,4 +454,5 @@ class CodexAdapter(AgentAdapter):
         if not raw:
             return ""
         cleaned = _CODEX_HEARTBEAT_BLOCK_RE.sub("", raw).strip()
+        cleaned = _strip_codex_mem_citations(cleaned)
         return _clean_codex_directives(_strip_commonmark_hardbreaks(cleaned))

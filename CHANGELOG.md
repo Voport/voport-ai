@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-12-27
+
+### Fixed
+- **Codex Memory Citation Cleanup**: Stripped Codex internal `<oai-mem-citation>...</oai-mem-citation>` metadata blocks (including unclosed trailing tags during streaming) from assistant replies across live rollout reads (`host/adapters/codex.py`) and SQLite thread history fallbacks (`host/reply_reader.py`) while keeping fenced code blocks intact.
+- **Resilient Self-Updater Downloads**: Added `Content-Length` completeness checks and automatic retries with backoff in `host/updater.py` (`download_verified_asset`) so truncated GitHub Release downloads retry cleanly and surface clear incomplete-download errors instead of misleading SHA-256 mismatches.
+- **Full-Screen Chat Markdown Fenced Code & Inline Backtick Parsing**: Replaced naive `split(/```/)` in `renderSimpleMarkdown()` with CommonMark line-start fenced code block parsing (supporting 3+ backticks) and exact-length multi-backtick inline code spans in `formatInlineMd()`, preventing inline triple backticks from swallowing the rest of a reply into a code block.
+
 ## [1.4.6] - 2026-12-26
 
 ### Added

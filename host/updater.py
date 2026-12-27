@@ -14,6 +14,7 @@ Supports:
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -239,8 +240,10 @@ def download_verified_asset(
     dest_dir: Path | None = None,
     progress_cb=None,
     timeout: float = 60.0,
+    max_attempts: int = 3,
+    retry_delay: float = 0.5,
 ) -> Path:
-    """Download a GitHub Release asset atomically and verify SHA-256 when provided."""
+    """Download a GitHub Release asset atomically and verify length + SHA-256 with retries."""
     if asset_name not in ALLOWED_PROXY_ASSETS:
         raise ValueError(f"Unsupported asset: {asset_name}")
     clean_tag = str(tag or "").strip()
@@ -263,38 +266,68 @@ def download_verified_asset(
             return final_path
 
     url = f"{RELEASES_DOWNLOAD_BASE}/{clean_tag}/{asset_name}"
-    req = urllib.request.Request(url, headers=_http_headers())
-    tmp_path = target_dir / f".{asset_name}.{os.getpid()}.part"
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            total = int(resp.headers.get("Content-Length") or 0)
-            downloaded = 0
-            h = hashlib.sha256()
-            with tmp_path.open("wb") as out:
-                while True:
-                    chunk = resp.read(256 * 1024)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-                    h.update(chunk)
-                    downloaded += len(chunk)
-                    if progress_cb and total > 0:
-                        pct = min(99, int(downloaded * 100 / total))
-                        progress_cb(pct)
-        actual_sha = h.hexdigest().lower()
-        if exp and actual_sha != exp:
-            raise ValueError(f"SHA-256 mismatch for {asset_name}: expected {exp[:12]}, got {actual_sha[:12]}")
-        os.replace(tmp_path, final_path)
-        if progress_cb:
-            progress_cb(100)
-        return final_path
-    except Exception:
+    attempts = max(1, int(max_attempts))
+    last_err: Exception | None = None
+
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(url, headers=_http_headers())
+        tmp_path = target_dir / f".{asset_name}.{os.getpid()}.part"
         try:
-            if tmp_path.exists():
-                tmp_path.unlink()
-        except OSError:
-            pass
-        raise
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                total = int(resp.headers.get("Content-Length") or 0)
+                downloaded = 0
+                h = hashlib.sha256()
+                with tmp_path.open("wb") as out:
+                    while True:
+                        chunk = resp.read(256 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        h.update(chunk)
+                        downloaded += len(chunk)
+                        if progress_cb and total > 0:
+                            pct = min(99, int(downloaded * 100 / total))
+                            progress_cb(pct)
+            if total > 0 and downloaded != total:
+                raise OSError(
+                    f"Incomplete download for {asset_name}: received {downloaded} of {total} bytes"
+                )
+            actual_sha = h.hexdigest().lower()
+            if exp and actual_sha != exp:
+                if total == 0 and attempt < attempts:
+                    raise OSError(
+                        f"Incomplete or mismatched stream for {asset_name}: "
+                        f"expected {exp[:12]}, got {actual_sha[:12]}"
+                    )
+                raise ValueError(
+                    f"SHA-256 mismatch for {asset_name}: expected {exp[:12]}, got {actual_sha[:12]}"
+                )
+            os.replace(tmp_path, final_path)
+            if progress_cb:
+                progress_cb(100)
+            return final_path
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+            last_err = exc
+            try:
+                if tmp_path.exists():
+                    tmp_path.unlink()
+            except OSError:
+                pass
+            if attempt < attempts:
+                if retry_delay > 0:
+                    time.sleep(min(3.0, retry_delay * attempt))
+                continue
+            raise OSError(f"{exc} (after {attempts} attempts)") from exc
+        except Exception:
+            try:
+                if tmp_path.exists():
+                    tmp_path.unlink()
+            except OSError:
+                pass
+            raise
+
+    assert last_err is not None
+    raise last_err
 
 
 def _install_windows_exe(exe_path: Path) -> str:

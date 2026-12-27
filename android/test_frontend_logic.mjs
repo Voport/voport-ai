@@ -277,6 +277,24 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   assert.match(out, /data-copy-code="1"/);
   assert.match(out, /md-diff-add[\s\S]*\+new line/);
   assert.match(out, /md-diff-del[\s\S]*-old line/);
+
+  // Regression: inline triple backticks (e.g. ` ``` ` or `` ``` ``) must NOT open a fenced code block
+  const inlineTicksMd = [
+    "1. 第一项：同时保留围栏代码块（` ``` `）和双反引号（`` ``` ``）内的示例。",
+    "2. **第二项**：继续正常渲染列表与 [链接](https://example.com)。",
+    "",
+    "````markdown",
+    "```js",
+    "console.log(1);",
+    "```",
+    "````",
+  ].join("\n");
+  const inlineOut = sandbox.renderSimpleMarkdown(inlineTicksMd);
+  assert.match(inlineOut, /<code class="md-code-inline">```<\/code>/, "Inline triple backticks must render as inline code");
+  assert.match(inlineOut, /<strong>第二项<\/strong>/, "Subsequent list items must not be swallowed into a code block");
+  assert.match(inlineOut, /href="https:\/\/example\.com"/, "Subsequent links must still render normally");
+  assert.match(inlineOut, /<span class="md-code-lang">markdown<\/span>/, "4-backtick outer fence must wrap inner 3-backtick fence");
+  assert.match(inlineOut, /console\.log\(1\);/, "Nested code inside 4-backtick fence must remain intact");
 });
 
 test("Codex dual-window (5h+7d) renders symmetric dials & WorkBuddy/WorkBuddy AI promote to Hero Cards", () => {

@@ -1802,8 +1802,50 @@
     };
 
     let s = escaped;
-    // 1. Protect inline code first so links/tags inside `...` remain literal
-    s = s.replace(/`([^`\n]+)`/g, (_m, code) => stash(`<code class="md-code-inline">${code}</code>`));
+    // 1. Protect inline code first using CommonMark exact-length backtick spans
+    //    (handles `` ``` ``, ` ``` `, and single-backtick spans without backtracking)
+    if (s.includes("`")) {
+      let out = "";
+      let pos = 0;
+      while (pos < s.length) {
+        const tickStart = s.indexOf("`", pos);
+        if (tickStart < 0) {
+          out += s.slice(pos);
+          break;
+        }
+        out += s.slice(pos, tickStart);
+        let tickEnd = tickStart;
+        while (tickEnd < s.length && s.charAt(tickEnd) === "`") tickEnd++;
+        const tickLen = tickEnd - tickStart;
+        // Find matching closing run of exact length `tickLen` on the same line
+        let search = tickEnd;
+        let closeStart = -1;
+        while (search < s.length) {
+          const nl = s.indexOf("\n", search);
+          const nextTick = s.indexOf("`", search);
+          if (nextTick < 0 || (nl >= 0 && nl < nextTick)) break;
+          let runEnd = nextTick;
+          while (runEnd < s.length && s.charAt(runEnd) === "`") runEnd++;
+          if (runEnd - nextTick === tickLen) {
+            closeStart = nextTick;
+            break;
+          }
+          search = runEnd;
+        }
+        if (closeStart > tickEnd) {
+          let code = s.slice(tickEnd, closeStart);
+          if (code.length >= 2 && code.startsWith(" ") && code.endsWith(" ") && code.trim().length > 0) {
+            code = code.slice(1, -1);
+          }
+          out += stash(`<code class="md-code-inline">${code}</code>`);
+          pos = closeStart + tickLen;
+        } else {
+          out += s.slice(tickStart, tickEnd);
+          pos = tickEnd;
+        }
+      }
+      s = out;
+    }
 
     // 2. Markdown images: ![alt](src)
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (full, alt, rawUrl) => {
@@ -1926,15 +1968,17 @@
     return aligns;
   }
 
-  function renderCodeBlockHtml(rawBlock) {
+  function renderCodeBlockHtml(rawBlock, explicitLang) {
     let code = String(rawBlock || "");
-    let lang = "";
-    const firstNl = code.indexOf("\n");
-    if (firstNl >= 0 && firstNl < 28) {
-      const cand = code.slice(0, firstNl).trim();
-      if (/^[a-zA-Z0-9_+#.-]+$/.test(cand)) {
-        lang = cand;
-        code = code.slice(firstNl + 1);
+    let lang = typeof explicitLang === "string" ? explicitLang.trim() : "";
+    if (explicitLang === undefined) {
+      const firstNl = code.indexOf("\n");
+      if (firstNl >= 0 && firstNl < 28) {
+        const cand = code.slice(0, firstNl).trim();
+        if (/^[a-zA-Z0-9_+#.-]+$/.test(cand)) {
+          lang = cand;
+          code = code.slice(firstNl + 1);
+        }
       }
     }
     const cleanCode = code.replace(/\n$/, "");
@@ -1958,14 +2002,53 @@
   function renderSimpleMarkdown(rawText) {
     const src = String(rawText || "").replace(/\r\n/g, "\n").trim();
     if (!src) return `<p class="draft-empty">暂无回复内容</p>`;
-    const parts = src.split(/```/);
+    // Parse CommonMark line-start fenced code blocks (3+ backticks) so inline ``` never opens a block
+    const segments = [];
+    const allLines = src.split("\n");
+    let textBuf = [];
+    let codeBuf = [];
+    let fenceLen = 0;
+    let fenceLang = "";
+    for (let idx = 0; idx < allLines.length; idx++) {
+      const ln = allLines[idx];
+      if (!fenceLen) {
+        const openMatch = /^[ \t]*(`{3,})([^`]*)$/.exec(ln);
+        if (openMatch) {
+          if (textBuf.length) {
+            segments.push({ type: "text", content: textBuf.join("\n") });
+            textBuf = [];
+          }
+          fenceLen = openMatch[1].length;
+          fenceLang = (openMatch[2] || "").trim();
+          codeBuf = [];
+          continue;
+        }
+        textBuf.push(ln);
+      } else {
+        const closeMatch = /^[ \t]*(`{3,})[ \t]*$/.exec(ln);
+        if (closeMatch && closeMatch[1].length >= fenceLen) {
+          segments.push({ type: "code", lang: fenceLang, content: codeBuf.join("\n") });
+          fenceLen = 0;
+          fenceLang = "";
+          codeBuf = [];
+          continue;
+        }
+        codeBuf.push(ln);
+      }
+    }
+    if (fenceLen) {
+      segments.push({ type: "code", lang: fenceLang, content: codeBuf.join("\n") });
+    } else if (textBuf.length) {
+      segments.push({ type: "text", content: textBuf.join("\n") });
+    }
+
     const html = [];
-    for (let i = 0; i < parts.length; i++) {
-      if (i % 2 === 1) {
-        html.push(renderCodeBlockHtml(parts[i]));
+    for (let i = 0; i < segments.length; i++) {
+      if (segments[i].type === "code") {
+        html.push(renderCodeBlockHtml(segments[i].content, segments[i].lang));
         continue;
       }
-      const lines = parts[i].split("\n");
+      const lines = segments[i].content.split("\n");
       let listTag = "";
       let paraBuf = [];
       let quoteBuf = [];

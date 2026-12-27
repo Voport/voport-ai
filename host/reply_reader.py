@@ -270,7 +270,7 @@ def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str
                 continue
             role = "user"
         elif itype == "agentMessage":
-            txt = str(obj.get("text") or "").strip()
+            txt = _get_agent_adapter("codex").clean_assistant_text(str(obj.get("text") or ""))
             if not txt:
                 continue
             role = "assistant"

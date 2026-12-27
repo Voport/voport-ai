@@ -96,6 +96,34 @@ class TestAgentAdapters(unittest.TestCase):
         self.assertIn("✓ 已确认嵌入式滑块验证", cleaned)
         self.assertIn("::after{content:''}", cleaned)
 
+    def test_codex_clean_assistant_text_strips_oai_mem_citation_outside_code(self) -> None:
+        raw = (
+            "本轮清理完成。\n\n"
+            "<oai-mem-citation>\n"
+            "<citation_entries>\n"
+            "MEMORY.md:131-141|note=[archive recovery verification]\n"
+            "</citation_entries>\n"
+            "<rollout_ids>\n"
+            "01a1cfa3-1b61-7aa1-8b30-7386301c0b79\n"
+            "</rollout_ids>\n"
+            "</oai-mem-citation>\n"
+        )
+        cleaned = get_adapter("codex").clean_assistant_text(raw)
+        self.assertEqual(cleaned, "本轮清理完成。")
+
+        # Streaming unclosed trailing <oai-mem-citation> should also be stripped
+        streaming = "处理完成。\n<oai-mem-citation>\n<citation_entries>\nMEMORY.md:1-5"
+        self.assertEqual(get_adapter("codex").clean_assistant_text(streaming), "处理完成。")
+
+        # Fenced code blocks documenting the tag must be preserved
+        with_code = (
+            "示例：\n```xml\n<oai-mem-citation><rollout_ids>abc</rollout_ids></oai-mem-citation>\n```\n"
+            "<oai-mem-citation><rollout_ids>real-tail</rollout_ids></oai-mem-citation>"
+        )
+        cleaned_code = get_adapter("codex").clean_assistant_text(with_code)
+        self.assertIn("```xml\n<oai-mem-citation><rollout_ids>abc</rollout_ids></oai-mem-citation>\n```", cleaned_code)
+        self.assertNotIn("real-tail", cleaned_code)
+
     def test_antigravity_pending_ask_question_and_full_fallback(self) -> None:
         import json
         import tempfile

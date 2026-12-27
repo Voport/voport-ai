@@ -90,6 +90,61 @@ class UpdaterTests(unittest.TestCase):
                     )
                 self.assertFalse((dest2 / "VoPort-Android.apk").exists())
 
+    def test_download_verified_asset_retries_incomplete_stream(self) -> None:
+        payload = b"VoPort-DMG-Payload-" * 120
+        truncated = payload[: len(payload) // 2]
+        good_sha = hashlib.sha256(payload).hexdigest()
+
+        class _FakeResp(io.BytesIO):
+            def __init__(self, body: bytes, declared_len: int) -> None:
+                super().__init__(body)
+                self.headers = {"Content-Length": str(declared_len)}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        # First attempt truncated, second attempt succeeds
+        responses = [
+            _FakeResp(truncated, len(payload)),
+            _FakeResp(payload, len(payload)),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            with mock.patch("urllib.request.urlopen", side_effect=responses) as m_open:
+                p = updater.download_verified_asset(
+                    "v1.4.6",
+                    "VoPort-macOS.dmg",
+                    expected_sha256=good_sha,
+                    dest_dir=dest,
+                    max_attempts=3,
+                    retry_delay=0,
+                )
+                self.assertTrue(p.is_file())
+                self.assertEqual(updater.sha256_file(p), good_sha)
+                self.assertEqual(m_open.call_count, 2)
+
+            # All attempts truncated -> raises clear Incomplete download error (not SHA-256 mismatch)
+            dest_fail = Path(tmp) / "fail"
+            bad_responses = [
+                _FakeResp(truncated, len(payload)),
+                _FakeResp(truncated, len(payload)),
+            ]
+            with mock.patch("urllib.request.urlopen", side_effect=bad_responses):
+                with self.assertRaises(OSError) as ctx:
+                    updater.download_verified_asset(
+                        "v1.4.6",
+                        "VoPort-macOS.dmg",
+                        expected_sha256=good_sha,
+                        dest_dir=dest_fail,
+                        max_attempts=2,
+                        retry_delay=0,
+                    )
+                self.assertIn("Incomplete download", str(ctx.exception))
+                self.assertFalse((dest_fail / "VoPort-macOS.dmg").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
