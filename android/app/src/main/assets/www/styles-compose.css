@@ -2331,5 +2331,35 @@ body.vp-boot-active {
 }
 :root[data-skin="agentpager"] .br-src-chip { border-radius: 0; }
 
+.dc-prompt-slot:empty {
+  display: none;
+}
+.dc-prompt-slot {
+  padding: 0 12px 6px;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+.dc-prompt-slot .interactive-prompt-card {
+  margin: 0;
+}
+.dc-queue-bar .sess-queue-item {
+  gap: 8px;
+}
+.dc-queue-bar .compose-queue-del {
+  min-width: 30px;
+  min-height: 30px;
+  width: 30px;
+  height: 30px;
+  font-size: 1rem;
+  margin-left: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 
 

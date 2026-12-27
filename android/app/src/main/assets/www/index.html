@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
   <link rel="stylesheet" href="styles.css?v=287">
-  <link rel="stylesheet" href="styles-compose.css?v=279">
+  <link rel="stylesheet" href="styles-compose.css?v=290">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
 <body class="vp-boot-active">
@@ -496,12 +496,12 @@
                 </span>
                 <span class="settings-dir-label" data-i18n="update.title">软件版本与更新</span>
                 <span class="settings-update-dot" id="settingsUpdateDot" hidden aria-label="发现新版本"></span>
-                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.7 · b289</span>
+                <span class="settings-dir-summary mono" id="sumSetAbout">v1.4.7 · b290</span>
                 <span class="settings-dir-chev" aria-hidden="true">›</span>
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.4.7 <span class="mono">(Build 289)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.4.7 <span class="mono">(Build 290)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1154,6 +1154,7 @@
         </button>
       </div>
       <div id="immersiveComposerWrap" class="dc-composer-wrap" hidden>
+        <div id="immersivePromptSlot" class="dc-prompt-slot"></div>
         <div id="immersiveRetryBar" class="dc-retry-bar" hidden>
           <span class="dc-retry-hint" data-i18n="sessions.retry_hint">模型调用报错，可一键点击桌面端重试</span>
           <button id="immersiveRetryBtn" class="dc-retry-btn" type="button">↻ <span data-i18n="sessions.retry_btn">重试</span></button>
@@ -1363,6 +1364,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=287"></script>
+  <script src="app.js?v=290"></script>
 </body>
 </html>

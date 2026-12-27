@@ -547,4 +547,7 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(appJs, /applyDeviceAppearance\(dev\);[\s\S]{0,400}renderQuotas\(null\);/, "Offline device switch must immediately switch appearance and clear previous device quotas/sessions");
   assert.match(appJs, /function stepLightbox\(/, "Image lightbox must support multi-image gallery navigation");
   assert.match(appJs, /img-lightbox-counter/, "Image lightbox must render current/total slide counter");
+  assert.match(indexHtml, /id="immersivePromptSlot"/, "Full-Screen Chat must provide a slot for interactive choice cards");
+  assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,900}data-dismiss-queue/, "Full-Screen Chat queue bar must match data-dismiss-queue attribute");
+  assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,300}data-steer-id/, "Full-Screen Chat queue bar must match data-steer-id attribute");
 });

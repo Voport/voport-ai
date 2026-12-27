@@ -2321,7 +2321,7 @@
       const footHtml = !isUser
         ? `<div class="reply-turn-foot">
              <span class="reply-turn-time mono">${escapeHtml(timeStr)}</span>
-             ${rawText ? `<button type="button" class="reply-turn-copy-btn" data-copy-turn-idx="${idx}" aria-label="复制此条回复">${copyIconSvg}<span>复制</span></button>` : ""}
+             ${rawText ? `<button type="button" class="reply-turn-copy-btn" data-copy-turn-idx="${idx}" aria-label="${escapeHtml(t("common.copy"))}">${copyIconSvg}<span>${escapeHtml(t("common.copy"))}</span></button>` : ""}
            </div>`
         : "";
       return `
@@ -2804,15 +2804,25 @@
     const tray = $("composeTray");
     const slot = $("immersiveTraySlot");
     const box = $("composeBox");
-    if (!tray) return;
-    if (inImmersive && slot) {
-      if (tray.parentNode !== slot) slot.appendChild(tray);
-    } else if (box) {
-      const inputWrap = box.querySelector(".compose-input-wrap");
-      if (inputWrap && tray.nextSibling !== inputWrap) {
-        box.insertBefore(tray, inputWrap);
-      } else if (tray.parentNode !== box) {
-        box.appendChild(tray);
+    if (tray) {
+      if (inImmersive && slot) {
+        if (tray.parentNode !== slot) slot.appendChild(tray);
+      } else if (box) {
+        const inputWrap = box.querySelector(".compose-input-wrap");
+        if (inputWrap && tray.nextSibling !== inputWrap) {
+          box.insertBefore(tray, inputWrap);
+        } else if (tray.parentNode !== box) {
+          box.appendChild(tray);
+        }
+      }
+    }
+    const promptCard = $("interactivePromptCard");
+    const promptSlot = $("immersivePromptSlot");
+    if (promptCard) {
+      if (inImmersive && promptSlot) {
+        if (promptCard.parentNode !== promptSlot) promptSlot.appendChild(promptCard);
+      } else if (box && box.parentNode && promptCard.nextSibling !== box) {
+        box.parentNode.insertBefore(promptCard, box);
       }
     }
   }
@@ -3021,6 +3031,7 @@
       $("immersiveDraftInput").value = $("manualText") ? $("manualText").value : "";
       syncImmersiveComposerUi();
       renderImmersiveQueueBar();
+      fetchInteractivePrompt();
       setTimeout(syncImmersiveViewport, 30);
     } else {
       resetImmersiveViewport();
@@ -11149,29 +11160,30 @@
     }
     if ($("immersiveQueueBar")) {
       $("immersiveQueueBar").addEventListener("click", (e) => {
-        const steerBtn = e.target && e.target.closest ? e.target.closest("[data-queue-steer]") : null;
+        const steerBtn = e.target && e.target.closest ? e.target.closest("[data-steer-id]") : null;
         if (steerBtn) {
           e.preventDefault();
           e.stopPropagation();
           steerQueuedMessage(
-            steerBtn.dataset.queueSteer || "",
-            steerBtn.dataset.queueText || "",
-            steerBtn.dataset.queueSess || "",
-            steerBtn.dataset.queueTitle || "",
-            steerBtn.dataset.queueAgent || state.agent
+            steerBtn.dataset.steerId || "",
+            steerBtn.dataset.steerText || "",
+            steerBtn.dataset.steerSess || "",
+            steerBtn.dataset.steerTitle || "",
+            steerBtn.dataset.steerAgent || state.agent
           );
           setTimeout(renderImmersiveQueueBar, 250);
           return;
         }
-        const dismissBtn = e.target && e.target.closest ? e.target.closest("[data-queue-dismiss]") : null;
+        const dismissBtn = e.target && e.target.closest ? e.target.closest("[data-dismiss-queue]") : null;
         if (dismissBtn) {
           e.preventDefault();
           e.stopPropagation();
           dismissQueuedMessage(
-            dismissBtn.dataset.queueDismiss || "",
-            dismissBtn.dataset.queueSess || "",
-            dismissBtn.dataset.queueAgent || state.agent
+            dismissBtn.dataset.dismissQueue || "",
+            dismissBtn.dataset.dismissSess || "",
+            dismissBtn.dataset.dismissAgent || state.agent
           );
+          setTimeout(renderImmersiveQueueBar, 120);
         }
       });
     }

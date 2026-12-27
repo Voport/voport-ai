@@ -366,21 +366,83 @@ class CodexAdapter(AgentAdapter):
     def extract_question_for_user(text: str) -> list[dict[str, Any]]:
         return _extract_codex_questions(text)
 
+    @staticmethod
+    def extract_bullet_question(text: str) -> list[dict[str, Any]]:
+        """Parse Codex native `request_user_input` AgentMessage (`question\\n- opt1\\n- opt2`)."""
+        raw = str(text or "").strip()
+        if not raw:
+            return []
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        if len(lines) < 3:
+            return []
+        q_lines: list[str] = []
+        opts: list[dict[str, Any]] = []
+        for ln in lines:
+            m = re.match(r"^(?:[-*•]|\d+[.)、])\s+(.+)$", ln)
+            if m:
+                label = m.group(1).strip()
+                if label:
+                    opts.append({
+                        "index": len(opts),
+                        "label": label,
+                        "recommended": bool(re.search(r"推荐|recommended", label, re.IGNORECASE)),
+                    })
+            elif not opts:
+                q_lines.append(ln)
+        if len(opts) < 2 or not q_lines:
+            return []
+        return [{
+            "question": " ".join(q_lines).strip(),
+            "options": opts,
+            "is_multi_select": False,
+        }]
+
     def parse_pending_question_file(self, rollout_path: Path) -> dict[str, Any] | None:
         objs = _read_codex_tail_objs(rollout_path)
         if not objs:
             return None
+        answered_call_ids: set[str] = set()
         for obj in reversed(objs):
             otype = str(obj.get("type") or "")
             pl = obj.get("payload")
             if not isinstance(pl, dict):
                 continue
             ptype = str(pl.get("type") or "")
+            if otype == "response_item" and ptype in ("function_call_output", "custom_tool_call_output"):
+                cid = str(pl.get("call_id") or "").strip()
+                if cid:
+                    answered_call_ids.add(cid)
+                continue
             # If user has already replied or turn was aborted after the question, no longer pending
             if (otype == "event_msg" and ptype in ("user_message", "turn_aborted", "task_started")) or (
                 otype == "response_item" and ptype == "message" and str(pl.get("role") or "") == "user"
             ):
                 return None
+            if otype == "event_msg" and ptype == "item_completed":
+                item = pl.get("item")
+                if isinstance(item, dict) and str(item.get("type") or "") == "AgentMessage":
+                    call_id = str(item.get("id") or "").strip()
+                    if call_id.startswith("call_") and call_id not in answered_call_ids:
+                        parts = item.get("content") or []
+                        txt = "\n".join(
+                            str(p.get("text") or "")
+                            for p in parts
+                            if isinstance(p, dict) and p.get("text")
+                        ).strip()
+                        qs = self.extract_bullet_question(txt)
+                        if qs:
+                            q0 = qs[0]
+                            return {
+                                "found": True,
+                                "source": "transcript",
+                                "kind": "choice",
+                                "created_at": str(obj.get("timestamp") or ""),
+                                "title": q0["question"],
+                                "is_multi_select": bool(q0["is_multi_select"]),
+                                "options": list(q0["options"]),
+                                "questions": qs,
+                                "actions": [{"id": "submit", "label": "Submit"}],
+                            }
             if otype == "event_msg" and ptype == "task_complete":
                 qs = self.extract_question_for_user(str(pl.get("last_agent_message") or ""))
                 if not qs:

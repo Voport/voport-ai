@@ -1000,6 +1000,32 @@ def _parse_codex_file(
                     else:
                         tot = int(usage.get("total_tokens") or (inp + outp))
                     token_usage = {"input": inp, "cached": cached, "output": outp, "total": tot}
+            elif ptype == "item_completed":
+                item = payload.get("item")
+                if isinstance(item, dict) and str(item.get("type") or "") == "AgentMessage":
+                    item_id = str(item.get("id") or "").strip()
+                    if item_id.startswith("call_"):
+                        parts = item.get("content") or []
+                        raw_txt = "\n".join(
+                            str(p.get("text") or "")
+                            for p in parts
+                            if isinstance(p, dict) and p.get("text")
+                        ).strip()
+                        codex_adapter = _get_agent_adapter("codex")
+                        pending_qs = (
+                            codex_adapter.extract_bullet_question(raw_txt)
+                            if hasattr(codex_adapter, "extract_bullet_question")
+                            else []
+                        )
+                        if pending_qs:
+                            lifecycle = "waiting_answer"
+                            activity = "waiting_answer"
+                            q0_title = str(pending_qs[0].get("question") or "").strip()
+                            latest_step = f"待你选择：{q0_title}" if q0_title else "待你选择"
+                            msg = _clean_line(raw_txt, 120)
+                            if msg:
+                                reply_preview = msg
+                                reply_raw = raw_txt
             elif ptype == "task_complete":
                 raw_last = str(payload.get("last_agent_message") or "")
                 codex_adapter = _get_agent_adapter("codex")

@@ -4234,6 +4234,14 @@
       "ko": "취소",
       "es": "Cancelar"
     },
+    "common.copy": {
+      "zh-CN": "复制",
+      "zh-TW": "複製",
+      "en": "Copy",
+      "ja": "コピー",
+      "ko": "복사",
+      "es": "Copiar"
+    },
     "common.back": {
       "zh-CN": "返回",
       "zh-TW": "返回",
