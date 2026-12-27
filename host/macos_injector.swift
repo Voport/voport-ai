@@ -1087,11 +1087,15 @@ func isStopGenerationLabel(_ raw: String) -> Bool {
     let low = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
     if low.isEmpty || low.count > 48 { return false }
     if low == "stop" || low == "cancel" || low == "abort" || low == "interrupt" { return true }
-    if low.hasPrefix("cancel (") || low.hasPrefix("stop ") || low.hasPrefix("stop(") { return true }
+    if low.hasPrefix("cancel (") || low.hasPrefix("cancel(") || low.hasPrefix("stop ") || low.hasPrefix("stop(") { return true }
     if low.contains("stop generating") || low.contains("stop response") || low.contains("cancel generation") { return true }
-    let zh = ["停止", "停止生成", "停止回复", "中断", "终止", "取消生成", "打断"]
+    let zh = ["停止", "停止生成", "停止回复", "停止回覆", "中断", "中斷", "终止", "終止", "取消生成", "打断", "打斷", "取消"]
     for z in zh {
         if low == z || low.hasPrefix(z) { return true }
+    }
+    let intl = ["キャンセル", "生成を停止", "취소", "중지", "detener", "cancelar"]
+    for k in intl {
+        if low == k || low.hasPrefix(k) { return true }
     }
     return false
 }
@@ -3018,12 +3022,23 @@ if interruptFirst, let w = win {
     }
     if let sb = stopBtn {
         _ = pressElementOrClick(sb)
-        for _ in 0..<10 {
+        var stopped = false
+        for attempt in 0..<12 {
             usleep(150_000)
-            if inspectComposer(win: w)?.stopButton == nil { break }
+            let curStop = inspectComposer(win: w)?.stopButton
+            if curStop == nil {
+                stopped = true
+                break
+            }
+            if attempt == 2, let f = axFrame(curStop!), f.width > 4, f.height > 4 {
+                // Backup real mouse click in case Electron ignored AXPress
+                syntheticClick(at: CGPoint(x: f.midX, y: f.midY))
+            }
         }
-        usleep(120_000)
+        usleep(160_000)
         forceRefocusComposer = true
+        let tag = stopped ? "interrupt_stopped" : "interrupt_clicked"
+        switchPrefix = switchPrefix.isEmpty ? tag : "\(switchPrefix):\(tag)"
     }
 }
 
