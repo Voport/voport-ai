@@ -242,6 +242,32 @@ _CODEX_HEARTBEAT_INSTRUCTIONS_RE = re.compile(
     r"<instructions\b[^>]*>([\s\S]*?)</instructions>",
     re.IGNORECASE,
 )
+_CODEX_HEARTBEAT_DECISION_RE = re.compile(
+    r"<decision\b[^>]*>([\s\S]*?)</decision>",
+    re.IGNORECASE,
+)
+_CODEX_HEARTBEAT_MESSAGE_RE = re.compile(
+    r"<message\b[^>]*>([\s\S]*?)</message>",
+    re.IGNORECASE,
+)
+
+
+def _extract_heartbeat_assistant_message(raw: str) -> str:
+    """When a Codex scheduled automation reply lives solely inside `<heartbeat>`, extract its `<message>`."""
+    if not raw or "<heartbeat" not in raw.lower():
+        return ""
+    blocks = _CODEX_HEARTBEAT_BLOCK_RE.findall(raw)
+    messages: list[str] = []
+    for blk in blocks:
+        dm = _CODEX_HEARTBEAT_DECISION_RE.search(blk)
+        decision = (dm.group(1) if dm else "").strip().upper()
+        if decision in ("SKIP", "NOOP", "SILENT", "NONE"):
+            continue
+        mm = _CODEX_HEARTBEAT_MESSAGE_RE.search(blk)
+        msg = (mm.group(1) if mm else "").strip()
+        if msg:
+            messages.append(msg)
+    return "\n\n".join(messages).strip()
 
 
 def extract_scheduled_task_prompt(raw_output: str) -> str:
@@ -516,5 +542,9 @@ class CodexAdapter(AgentAdapter):
         if not raw:
             return ""
         cleaned = _CODEX_HEARTBEAT_BLOCK_RE.sub("", raw).strip()
+        if not cleaned:
+            cleaned = _extract_heartbeat_assistant_message(raw)
+        if not cleaned:
+            return ""
         cleaned = _strip_codex_mem_citations(cleaned)
         return _clean_codex_directives(_strip_commonmark_hardbreaks(cleaned))

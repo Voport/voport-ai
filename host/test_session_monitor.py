@@ -1554,6 +1554,47 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(res["turns"][3]["text"], "本次定时发布检查完成。")
             self.assertNotIn("<heartbeat>", res["turns"][3]["text"])
 
+    def test_codex_scheduled_automation_heartbeat_only_notify_reply_is_preserved(self):
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            sid = "01a2a7de-8cad-7863-af0f-957ca8afcd0c"
+            sdir = home / ".codex" / "sessions" / "2026" / "12" / "27"
+            sdir.mkdir(parents=True)
+            rollout = sdir / f"rollout-2026-12-27T19-57-00-{sid}.jsonl"
+            lines = [
+                json.dumps({"timestamp": "2026-12-27T11:57:00Z", "type": "session_meta", "payload": {"id": sid, "cwd": "/tmp/demo"}}),
+                json.dumps({
+                    "timestamp": "2026-12-27T11:57:01Z",
+                    "type": "response_item",
+                    "payload": {
+                        "type": "function_call_output",
+                        "name": "automation_run",
+                        "call_id": "automation_run:f572feaa",
+                        "output": "<heartbeat>\n  <automation_id>f572feaa</automation_id>\n  <instructions>\n只读监测发发鸭自动发布知乎任务。\n  </instructions>\n</heartbeat>",
+                    },
+                }),
+                json.dumps({
+                    "timestamp": "2026-12-27T12:06:43Z",
+                    "type": "response_item",
+                    "payload": {
+                        "type": "message",
+                        "role": "assistant",
+                        "phase": "final_answer",
+                        "content": [{"type": "output_text", "text": "<heartbeat>\n  <automation_id>f572feaa</automation_id>\n  <decision>NOTIFY</decision>\n  <message>知乎第 06 篇自动发布失败。文章未提交、未发布。</message>\n</heartbeat>"}],
+                    },
+                }),
+            ]
+            rollout.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            res = rr.get_session_full_reply(f"codex:{sid}", max_turns=3, home=home)
+            self.assertTrue(res["ok"])
+            self.assertEqual(len(res["turns"]), 2)
+            self.assertEqual(res["turns"][0]["role"], "user")
+            self.assertIn("⏰ 定时任务", res["turns"][0]["text"])
+            self.assertEqual(res["turns"][1]["role"], "assistant")
+            self.assertEqual(res["turns"][1]["text"], "知乎第 06 篇自动发布失败。文章未提交、未发布。")
+            self.assertNotIn("<heartbeat>", res["turns"][1]["text"])
+
     def test_claude_desktop_local_agent_mode_sessions_and_full_reply(self):
         import reply_reader as rr
         with tempfile.TemporaryDirectory() as td:
