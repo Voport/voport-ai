@@ -1185,11 +1185,6 @@ class MobileCompanionState:
             self._auth_token = fresh
         return fresh
 
-    def disable_auth_token(self) -> None:
-        pairing.disable_token()
-        with self._auth_lock:
-            self._auth_token = ""
-
     def pair_info(self, port: int, preferred_host: str | None = None) -> dict[str, Any]:
         hosts = pairing.sort_hosts_for_pairing(local_lan_ips())
         self._ips_cached = list(hosts)

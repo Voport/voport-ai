@@ -548,10 +548,7 @@ class CompanionServerController:
         env["PYTHONUNBUFFERED"] = "1"
         env["VOPORT_MODELS_DIR"] = str(self.models_dir)
 
-        if self.no_auth:
-            env.pop("VOPORT_TOKEN", None)
-            env.pop("AI_PASSPORT_TOKEN", None)
-        elif self.token:
+        if self.token:
             args.extend(["--token", self.token])
         elif not (env.get("VOPORT_TOKEN") or env.get("AI_PASSPORT_TOKEN")):
             args.append("--auto-token")
@@ -1218,7 +1215,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--no-auth",
         action="store_true",
-        help="Disable default --auto-token authentication for trusted local networks",
+        help="Deprecated (ignored): access token authentication is always enforced",
     )
     p.add_argument(
         "--lightweight",

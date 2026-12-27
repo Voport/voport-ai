@@ -3157,21 +3157,6 @@
     renderAgentSessionsPanel();
   }
 
-  function copyReaderFullReply() {
-    const txt = (state.readerFullReplyText || "").trim();
-    if (!txt) { showSnack("暂无可复制的回复内容"); return; }
-    const done = () => { haptic("success"); showSnack(t("reader.copied")); };
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(txt).then(done).catch(() => {
-        fallbackCopyText(txt);
-        done();
-      });
-    } else {
-      fallbackCopyText(txt);
-      done();
-    }
-  }
-
   function fallbackCopyText(txt) {
     try {
       const ta = document.createElement("textarea");
@@ -3739,7 +3724,7 @@
     const sel = getSelectedSession(aid);
     const sid = sessionId || (sel ? sel.id : "");
     const stitle = sessionTitle || (sel ? sel.title : "");
-    showSnack("正在打断并立即发送排队消息…", 2200);
+    showSnack(t("queue.sending_now"), 2200);
     try {
       const res = await apiJson("/api/composer/steer", {
         method: "POST",
@@ -3754,13 +3739,13 @@
       });
       if (res && res.ok) {
         haptic("success");
-        showSnack(res.message || "已立即插队发送");
+        showSnack(res.message || t("queue.sent_now"));
         setTimeout(() => { fetchComposerState(true); fetchSessions(true); }, 600);
       } else {
-        showSnack((res && (res.error || res.message)) || "立即发送失败", 4000);
+        showSnack((res && (res.error || res.message)) || t("queue.send_now_failed", { msg: "" }), 4000);
       }
     } catch (err) {
-      showSnack("立即发送失败：" + err.message, 4000);
+      showSnack(t("queue.send_now_failed", { msg: err.message }), 4000);
     }
   }
 

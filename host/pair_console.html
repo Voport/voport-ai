@@ -1157,7 +1157,7 @@
       const lbl = document.createElement('span');
       lbl.style.fontSize = '11.5px';
       lbl.style.color = 'var(--ink-3)';
-      lbl.textContent = '关闭窗口将最小化到系统托盘';
+      lbl.textContent = pairLang === 'en' ? 'Closing minimizes to the system tray' : '关闭窗口将最小化到系统托盘';
       agentsBar.appendChild(lbl);
       return;
     }
@@ -1283,12 +1283,12 @@
     const days = Number(data.days || 7) === 30 ? 30 : 7;
     if (uploadCleanupEnabled) {
       uploadCleanupBadge.className = 'badge badge-ok';
-      uploadCleanupBadge.textContent = '已开启 · 超过 ' + days + ' 天清理';
-      uploadCleanupToggle.textContent = '关闭自动清理';
+      uploadCleanupBadge.textContent = pairLang === 'en' ? ('On · clean after ' + days + 'd') : ('已开启 · 超过 ' + days + ' 天清理');
+      uploadCleanupToggle.textContent = pairLang === 'en' ? 'Disable Auto-Cleanup' : '关闭自动清理';
     } else {
       uploadCleanupBadge.className = 'badge badge-warn';
-      uploadCleanupBadge.textContent = '已关闭自动清理';
-      uploadCleanupToggle.textContent = '开启自动清理';
+      uploadCleanupBadge.textContent = pairLang === 'en' ? 'Auto-Cleanup Off' : '已关闭自动清理';
+      uploadCleanupToggle.textContent = pairLang === 'en' ? 'Enable Auto-Cleanup' : '开启自动清理';
     }
     uploadCleanupDays.value = String(days);
     uploadCleanupDays.disabled = !uploadCleanupEnabled;
@@ -1815,14 +1815,10 @@
       web_url: data.web_url || '',
     };
     renderQrMode();
-    if (data.auth_required && data.token) {
-      authBadge.className = 'badge badge-ok';
-      authBadge.textContent = '已开启访问令牌认证';
+    authBadge.className = 'badge badge-ok';
+    authBadge.textContent = pairLang === 'en' ? 'Token Auth Enabled' : '已开启访问令牌认证';
+    if (data.token) {
       tokenVal.textContent = data.token;
-    } else {
-      authBadge.className = 'badge badge-warn';
-      authBadge.textContent = '未开启令牌（兼容模式）';
-      tokenVal.textContent = '（未启用，局域网设备可直接连接）';
     }
     renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
   }

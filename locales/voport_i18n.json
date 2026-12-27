@@ -1082,13 +1082,29 @@
       "ko": "시스템 제어 권한",
       "es": "Control del sistema"
     },
-    "set.discover_btn": {
-      "en": "Scan LAN for Computers",
-      "zh-CN": "扫描局域网发现电脑",
-      "zh-TW": "掃描區域網路尋找電腦",
-      "ja": "LAN 内の PC をスキャン",
-      "ko": "LAN에서 컴퓨터 검색",
-      "es": "Buscar equipos en LAN"
+    "queue.sending_now": {
+      "en": "Sending queued message now…",
+      "zh-CN": "正在立即发送排队消息…",
+      "zh-TW": "正在立即傳送排隊訊息…",
+      "ja": "キュー内のメッセージを今すぐ送信中…",
+      "ko": "대기 중인 메시지를 바로 전송 중…",
+      "es": "Enviando mensaje en cola ahora…"
+    },
+    "queue.sent_now": {
+      "en": "Sent immediately",
+      "zh-CN": "已立即发送",
+      "zh-TW": "已立即傳送",
+      "ja": "今すぐ送信しました",
+      "ko": "바로 전송됨",
+      "es": "Enviado inmediatamente"
+    },
+    "queue.send_now_failed": {
+      "en": "Send now failed: {msg}",
+      "zh-CN": "立即发送失败：{msg}",
+      "zh-TW": "立即傳送失敗：{msg}",
+      "ja": "今すぐ送信に失敗しました：{msg}",
+      "ko": "바로 전송 실패: {msg}",
+      "es": "Error al enviar ahora: {msg}"
     },
     "set.agents_sub": {
       "en": "Automatically detects installed Agents per computer; toggle to customize",
