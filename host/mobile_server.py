@@ -3602,6 +3602,32 @@ class MobileCompanionState:
         aid = agent_info["id"]
         sid = (session_id or "").strip() or None
         clean_text = (text or "").strip()
+        # Prevent duplicate injection if the user double-taps "Send Now" while
+        # interrupt+inject is in flight (the first call already popped queue_id).
+        if queue_id:
+            now_ts = time.time()
+            lock = getattr(self, "lock", None)
+            if lock is not None:
+                lock.acquire()
+            try:
+                recent = getattr(self, "_steered_queue_ids", None)
+                if recent is None:
+                    recent = {}
+                    self._steered_queue_ids = recent
+                for k in list(recent.keys()):
+                    if now_ts - recent[k] > 15.0:
+                        recent.pop(k, None)
+                if queue_id in recent:
+                    return {
+                        "ok": True,
+                        "agent": aid,
+                        "deduplicated": True,
+                        "message": "该排队消息已在发送中",
+                    }
+                recent[queue_id] = now_ts
+            finally:
+                if lock is not None:
+                    lock.release()
         # Resolve the stored queue item so we know whether its text is already
         # sitting in the desktop composer (App-queued) or only exists as a preview.
         stored_item = None
