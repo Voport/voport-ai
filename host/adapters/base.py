@@ -98,6 +98,11 @@ class AgentAdapter:
         """
         return False
 
+    def steer_submit_shortcut(self) -> str:
+        """Optional submit shortcut (e.g. 'alt+enter') that steers immediately while busy
+        without cancelling the active agent turn (macOS Option+Return / Windows Alt+Enter)."""
+        return ""
+
     def session_deeplink_url(self, raw_session_id: str) -> str:
         """Return a native desktop deep-link URL to jump straight to a session, if supported."""
         return ""

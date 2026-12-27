@@ -133,6 +133,10 @@ class AntigravityAdapter(AgentAdapter):
         quota_protocol="cli_json",
     )
 
+    def steer_submit_shortcut(self) -> str:
+        # Antigravity native "Send now / 立即发送" shortcut: Option+Return (macOS) / Alt+Enter (Windows)
+        return "alt+enter"
+
     def clean_user_text(self, text: str) -> str | None:
         raw = (text or "").strip()
         if not raw:

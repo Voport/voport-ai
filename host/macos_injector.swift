@@ -2043,7 +2043,21 @@ func clickPromptActionButton(win: AXUIElement, keywords: [String]) -> String? {
     return hit.1
 }
 
-func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoSend: Bool) -> Bool {
+func sendSubmitKey(shortcut: String) {
+    // kVK_Return = 0x24
+    switch shortcut {
+    case "alt+enter":
+        sendKey(keyCode: 0x24, flags: .maskAlternate)
+    case "cmd+enter":
+        sendKey(keyCode: 0x24, flags: .maskCommand)
+    case "ctrl+enter":
+        sendKey(keyCode: 0x24, flags: .maskControl)
+    default:
+        sendKey(keyCode: 0x24, flags: [])
+    }
+}
+
+func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoSend: Bool, submitShortcut: String = "") -> Bool {
     // Allow focus/activation transition to settle BEFORE touching the pasteboard
     // so external clipboard sync tools (e.g. RustDesk / Universal Clipboard) have
     // almost zero window to overwrite the clipboard before Cmd+V lands.
@@ -2082,8 +2096,7 @@ func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoS
 
     if autoSend {
         usleep(120_000)
-        // kVK_Return = 0x24
-        sendKey(keyCode: 0x24, flags: [])
+        sendSubmitKey(shortcut: submitShortcut)
     }
 
     if pb.changeCount == changeAfterSet && pb.string(forType: .string) == text {
@@ -2817,6 +2830,7 @@ if !submitOnly && !switchOnly && text.isEmpty && skillsArg.isEmpty {
 }
 
 let autoSend = args["--auto-send"] == "true"
+let submitShortcutArg = (args["--submit-shortcut"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 let interruptFirst = args["--interrupt-first"] != nil
 let newSessionFlag = args["--new-session"] != nil
 let strictProjectNewSession = args["--strict-project-new-session"] != nil
@@ -3135,13 +3149,23 @@ if !skillsArg.isEmpty {
     injectSkillTokens(skillsArg)
 }
 
+var effectiveSubmitShortcut = submitShortcutArg
+if effectiveSubmitShortcut == "alt+enter", let w = win {
+    // Only use Option+Return when the composer is actually busy; if the turn already
+    // finished, fall back to plain Return so we never insert an unintended newline.
+    if inspectComposer(win: w)?.stopButton != nil {
+        switchPrefix = switchPrefix.isEmpty ? "steer_alt_enter" : "\(switchPrefix):steer_alt_enter"
+    } else {
+        effectiveSubmitShortcut = ""
+    }
+}
+
 var pasteVerified = true
 if !text.isEmpty {
-    pasteVerified = pasteText(text, appEl: appEl, targetEl: resolvedTargetEl ?? focusedElement(appEl), autoSend: autoSend)
+    pasteVerified = pasteText(text, appEl: appEl, targetEl: resolvedTargetEl ?? focusedElement(appEl), autoSend: autoSend, submitShortcut: effectiveSubmitShortcut)
 } else if autoSend {
     usleep(140_000)
-    // kVK_Return = 0x24
-    sendKey(keyCode: 0x24, flags: [])
+    sendSubmitKey(shortcut: effectiveSubmitShortcut)
 }
 
 let finalStrategy = switchPrefix.isEmpty ? strategy : "\(switchPrefix):\(strategy)"

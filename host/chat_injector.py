@@ -210,6 +210,7 @@ class MacChatInjector:
         require_idle=False,
         deeplink_url=None,
         project_hint=None,
+        submit_shortcut=None,
     ):
         clean = (text or '').strip()
         skill_tokens = [str(s).strip() for s in (skills or []) if str(s).strip()]
@@ -221,6 +222,8 @@ class MacChatInjector:
             args.extend(['--skills', ','.join(skill_tokens)])
         if auto_send:
             args.append('--auto-send')
+        if submit_shortcut:
+            args.extend(['--submit-shortcut', str(submit_shortcut)])
         if interrupt_first:
             args.append('--interrupt-first')
         if new_session:

@@ -519,7 +519,7 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
             self.assertTrue(spy.called)
         self.assertTrue(res.get("steered"))
 
-    def test_antigravity_app_queued_steer_falls_back_to_interrupt_inject(self):
+    def test_antigravity_app_queued_steer_uses_alt_enter_without_interrupt(self):
         state = self._state()
         item = state._record_queued_message("antigravity", "antigravity:a1", "立即发送测试")
         fake = mock.Mock()
@@ -530,7 +530,8 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
                 "antigravity", queue_id=item["id"], text="立即发送测试", session_id="antigravity:a1"
             )
             spy.assert_called_once()
-            self.assertTrue(spy.call_args.kwargs.get("interrupt_first"))
+            self.assertFalse(spy.call_args.kwargs.get("interrupt_first"))
+            self.assertEqual(spy.call_args.kwargs.get("submit_shortcut"), "alt+enter")
         self.assertTrue(res["ok"])
         self.assertTrue(res.get("steered"))
 
@@ -727,8 +728,15 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         )
         self.assertTrue(steer_res["ok"] and steer_res.get("steered"))
         fake.inject_target.assert_called_once()
-        self.assertTrue(fake.inject_target.call_args.kwargs.get("interrupt_first"))
+        self.assertFalse(fake.inject_target.call_args.kwargs.get("interrupt_first"))
+        self.assertEqual(fake.inject_target.call_args.kwargs.get("submit_shortcut"), "alt+enter")
         self.assertEqual(state.get_local_queues_summary()["count"], 0)
+        # Double-tap on same queue_id is deduplicated and never injects a second time
+        dup_res = state.steer_queued_message(
+            "antigravity", queue_id=r1["queued_item"]["id"], text="插队消息", session_id="antigravity:a1"
+        )
+        self.assertTrue(dup_res["ok"] and dup_res.get("deduplicated"))
+        fake.inject_target.assert_called_once()
 
     def test_client_tracking_revoke_persistence_and_unrevoke(self):
         import tempfile

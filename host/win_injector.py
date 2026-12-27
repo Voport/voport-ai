@@ -71,6 +71,7 @@ KEYEVENTF_KEYUP = 0x0002
 
 VK_SHIFT = 0x10
 VK_CONTROL = 0x11
+VK_MENU = 0x12
 VK_RETURN = 0x0D
 VK_INSERT = 0x2D
 VK_V = 0x56
@@ -875,6 +876,7 @@ class WindowsChatInjector:
         project_name: str = "",
         deeplink_url: str = "",
         project_hint: str = "",
+        submit_shortcut: str = "",
     ) -> InjectionResult:
         del prompt_permission, session_title, session_id, require_window_match, strict_project_new_session, require_idle
         proj_hint = (project_name or project_hint or window_title or "").strip()
@@ -967,7 +969,14 @@ class WindowsChatInjector:
         self._sleep(0.14)
 
         if auto_send:
-            if not backend.send_key_combo((VK_RETURN,)):
+            sc = (submit_shortcut or "").strip().lower()
+            if sc == "alt+enter":
+                submit_keys: tuple[int, ...] = (VK_MENU, VK_RETURN)
+            elif sc == "ctrl+enter":
+                submit_keys = (VK_CONTROL, VK_RETURN)
+            else:
+                submit_keys = (VK_RETURN,)
+            if not backend.send_key_combo(submit_keys):
                 raise ChatInjectionError(
                     f"文字已粘贴到 {agent_name}，但自动发送回车失败，请手动按 Enter 发送。",
                     code="submit_failed",

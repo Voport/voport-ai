@@ -2012,6 +2012,7 @@ class MobileCompanionState:
         project_name: str | None = None,
         project_cwd: str | None = None,
         bypass_queue: bool = False,
+        submit_shortcut: str = "",
     ) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         if self.lightweight_mode or self.asr is None:
@@ -3646,7 +3647,10 @@ class MobileCompanionState:
                 sid = str(stored_item.get("session_id") or "").strip() or None
 
         # 0. Host-managed queued item: never yet injected into desktop composer.
-        #    Atomically pop it and immediately inject with interrupt_first=True (zero duplicate).
+        #    Atomically pop it and immediately inject. When the agent supports a native
+        #    immediate-send shortcut (e.g. Antigravity Option+Return / Alt+Enter), use it
+        #    so the running turn is NOT cancelled; otherwise interrupt first.
+        steer_shortcut = get_adapter(aid).steer_submit_shortcut()
         if stored_item and stored_item.get("hosted"):
             popped = self._pop_hosted_queue_item(aid, sid, queue_id)
             payload = (popped or stored_item).get("dispatch_payload") or {}
@@ -3660,12 +3664,13 @@ class MobileCompanionState:
                     target_session_id=str(payload.get("target_session_id") or sid or "") or None,
                     target_session_title=str(payload.get("target_session_title") or session_title or "") or None,
                     skills=list(payload.get("skills") or []) or None,
-                    interrupt_first=True,
+                    interrupt_first=not bool(steer_shortcut),
+                    submit_shortcut=steer_shortcut,
                     bypass_queue=True,
                 )
                 if res.get("ok"):
                     res["steered"] = True
-                    res["message"] = "已打断当前任务并立即发送"
+                    res["message"] = "已立即发送" if steer_shortcut else "已打断当前任务并立即发送"
                 return res
 
         # 1. Try native desktop AX Steer / "Send now" button first (atomic, zero duplicate).
@@ -3716,7 +3721,7 @@ class MobileCompanionState:
                 "message": "该消息已在桌面输入框排队，未重复发送",
             }
 
-        # Fallback: interrupt current generation and immediately resend the queued message
+        # Fallback: immediately send the queued message (via native steer shortcut when supported, else interrupt first)
         if clean_text:
             res = self.inject_text(
                 aid,
@@ -3724,12 +3729,13 @@ class MobileCompanionState:
                 auto_send=True,
                 target_session_id=sid,
                 target_session_title=session_title,
-                interrupt_first=True,
+                interrupt_first=not bool(steer_shortcut),
+                submit_shortcut=steer_shortcut,
             )
             if res.get("ok"):
                 self._clear_queued_messages(aid, sid, queue_id=queue_id)
                 res["steered"] = True
-                res["message"] = "已打断当前任务并立即发送"
+                res["message"] = "已立即发送" if steer_shortcut else "已打断当前任务并立即发送"
             return res
 
         return {"ok": False, "agent": aid, "error": "未找到可立即插队发送的排队内容"}
@@ -3771,6 +3777,7 @@ class MobileCompanionState:
         project_name: str | None = None,
         project_cwd: str | None = None,
         bypass_queue: bool = False,
+        submit_shortcut: str = "",
     ) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         skill_tokens, clean = self._split_skills_and_text(text, skills)
@@ -3820,6 +3827,7 @@ class MobileCompanionState:
                 project_name=project_name,
                 project_cwd=project_cwd,
                 bypass_queue=bypass_queue,
+                submit_shortcut=submit_shortcut,
             )
             if msg_id and res.get("ok"):
                 self._recent_msg_ids[msg_id] = (now_mono, dict(res))
@@ -4000,6 +4008,7 @@ class MobileCompanionState:
         project_cwd: str | None = None,
         bypass_queue: bool = False,
         require_idle: bool = False,
+        submit_shortcut: str = "",
     ) -> dict[str, Any]:
         agent_key = agent_info["id"]
         clean_sid = "" if new_session else (target_session_id or "").strip()
@@ -4010,6 +4019,8 @@ class MobileCompanionState:
         skill_kwargs: dict[str, Any] = {"skills": skill_tokens} if skill_tokens else {}
         if interrupt_first:
             skill_kwargs["interrupt_first"] = True
+        if submit_shortcut:
+            skill_kwargs["submit_shortcut"] = submit_shortcut
         if require_idle:
             skill_kwargs["require_idle"] = True
         if new_session:
@@ -4138,7 +4149,7 @@ class MobileCompanionState:
                     if auto_send and clean_sid:
                         self._record_session_send_ts(clean_sid)
                     queued_item = None
-                    if auto_send and interrupt_first:
+                    if auto_send and (interrupt_first or submit_shortcut):
                         self._clear_queued_messages(agent_key, clean_sid or None)
                     elif auto_send and was_busy_before_send:
                         queued_item = self._record_queued_message(agent_key, clean_sid or None, display_text)
@@ -4240,7 +4251,7 @@ class MobileCompanionState:
                     if auto_send and clean_sid:
                         self._record_session_send_ts(clean_sid)
                     queued_item = None
-                    if auto_send and interrupt_first:
+                    if auto_send and (interrupt_first or submit_shortcut):
                         self._clear_queued_messages(agent_key, clean_sid or None)
                     elif auto_send and was_busy_before_send:
                         queued_item = self._record_queued_message(agent_key, clean_sid or None, display_text)
@@ -4361,7 +4372,7 @@ class MobileCompanionState:
             )
             drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
             queued_item = None
-            if auto_send and interrupt_first:
+            if auto_send and (interrupt_first or submit_shortcut):
                 self._clear_queued_messages(agent_key, clean_sid or None)
             elif auto_send and was_busy_before_send:
                 queued_item = self._record_queued_message(agent_key, clean_sid or None, display_text)
