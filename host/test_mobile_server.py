@@ -535,6 +535,28 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertTrue(res.get("steered"))
 
+    def test_all_other_agents_hosted_steer_uses_enter_without_interrupt(self):
+        """Codex, WorkBuddy, WorkBuddy AI, CodeBuddy & Claude Desktop steer immediately via Enter without cancelling."""
+        for aid in ("codex", "workbuddy", "workbuddy-ai", "codebuddy", "claude-desktop"):
+            state = self._state()
+            sid = f"{aid}:s1"
+            item = state._record_queued_message(
+                aid,
+                sid,
+                f"直接发-{aid}",
+                hosted=True,
+                dispatch_payload={"text": f"直接发-{aid}", "target_session_id": sid},
+            )
+            with mock.patch.object(state, "inject_text", return_value={"ok": True}) as spy:
+                res = state.steer_queued_message(
+                    aid, queue_id=item["id"], text=f"直接发-{aid}", session_id=sid
+                )
+                spy.assert_called_once()
+                self.assertFalse(spy.call_args.kwargs.get("interrupt_first"), f"{aid} must not cancel before steering")
+                self.assertEqual(spy.call_args.kwargs.get("submit_shortcut"), "enter")
+            self.assertTrue(res["ok"])
+            self.assertTrue(res.get("steered"))
+
     def test_get_interactive_prompt_uses_adapter_without_name_error(self):
         state = self._state()
         state.injector = None
@@ -983,6 +1005,101 @@ class TestWorkBuddyCredits(unittest.TestCase):
         res_legacy = state.stop_composer_generation("codex", session_id="s1", session_title="t1")
         self.assertTrue(res_legacy["ok"])
         self.assertEqual(len(legacy_calls), 1)
+
+    def test_localhost_csrf_blocks_cross_origin_and_null_origin_mutations(self):
+        # Cross-site browser Origin / null Origin / Sec-Fetch-Site: cross-site must be rejected
+        self.assertFalse(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768", "Origin": "https://evil.example"},
+                require_same_origin=True,
+            )
+        )
+        self.assertFalse(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768", "Origin": "null"},
+                require_same_origin=True,
+            )
+        )
+        self.assertFalse(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768", "Sec-Fetch-Site": "cross-site"},
+                require_same_origin=True,
+            )
+        )
+        self.assertFalse(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768", "Referer": "https://evil.example/attack"},
+                require_same_origin=True,
+            )
+        )
+        # Same-origin desktop console and headerless local CLI/tests still pass
+        self.assertTrue(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768", "Origin": "http://127.0.0.1:8768", "Sec-Fetch-Site": "same-origin"},
+                require_same_origin=True,
+            )
+        )
+        self.assertTrue(
+            ms.is_localhost_request(
+                "127.0.0.1",
+                {"Host": "127.0.0.1:8768"},
+                require_same_origin=True,
+            )
+        )
+
+    def test_reply_media_svg_sets_sandbox_csp_and_upload_mode_0600(self):
+        import http.client
+        import os
+        import stat
+        import threading
+
+        with tempfile.TemporaryDirectory() as td:
+            state = ms.MobileCompanionState(no_asr=True, auth_token="tok-svg-test")
+            state._upload_dir = Path(td) / "uploads"
+            up = state.save_uploaded_bytes("xss.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', mime="image/svg+xml")
+            svg_path = Path(up["path"])
+            if os.name != "nt":
+                self.assertEqual(stat.S_IMODE(svg_path.stat().st_mode), 0o600)
+
+            handler_cls = ms.make_handler(state, 0)
+            srv = ms.VoPortHTTPServer(("127.0.0.1", 0), handler_cls)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", f"/api/reply-media?path={svg_path}", headers={"X-VoPort-Token": "tok-svg-test"})
+                resp = conn.getresponse()
+                resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertIn("sandbox", (resp.getheader("Content-Security-Policy") or "").lower())
+                self.assertIn("attachment", (resp.getheader("Content-Disposition") or "").lower())
+                self.assertEqual(resp.getheader("X-Content-Type-Options"), "nosniff")
+
+                # Live POST CSRF check against /api/pair-rotate
+                conn2 = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn2.request(
+                    "POST",
+                    "/api/pair-rotate",
+                    body=b"{}",
+                    headers={
+                        "Host": f"127.0.0.1:{port}",
+                        "Origin": "https://evil.example",
+                        "Content-Type": "application/json",
+                    },
+                )
+                r2 = conn2.getresponse()
+                r2.read()
+                self.assertEqual(r2.status, 403)
+                self.assertEqual(state.auth_token, "tok-svg-test")
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":

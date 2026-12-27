@@ -1749,6 +1749,35 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(full["turns"][0]["text"], "我如何获得 deepseek 的 apikey")
             self.assertEqual(full["turns"][1]["text"], "打开 DeepSeek 开放平台并创建 API Key。")
 
+    def test_opencode_sqlite_full_reply_reader(self):
+        import sqlite3
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            oc_dir = home / ".local" / "share" / "opencode"
+            oc_dir.mkdir(parents=True)
+            db = oc_dir / "opencode.db"
+            con = sqlite3.connect(str(db))
+            con.execute("CREATE TABLE session (id TEXT, title TEXT, directory TEXT, time_created REAL, time_updated REAL)")
+            con.execute("CREATE TABLE message (id TEXT, session_id TEXT, data TEXT, time_created REAL)")
+            con.execute("CREATE TABLE part (id TEXT, message_id TEXT, session_id TEXT, data TEXT, time_created REAL)")
+            now = time.time()
+            con.execute("INSERT INTO session VALUES (?, ?, ?, ?, ?)", ("oc-s1", "Refactor API", "/tmp/proj", now - 60, now - 5))
+            con.execute("INSERT INTO message VALUES (?, ?, ?, ?)", ("m1", "oc-s1", json.dumps({"role": "user"}), now - 60))
+            con.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?)", ("p1", "m1", "oc-s1", json.dumps({"type": "text", "text": "帮我重构路由"}), now - 60))
+            con.execute("INSERT INTO message VALUES (?, ?, ?, ?)", ("m2", "oc-s1", json.dumps({"role": "assistant"}), now - 10))
+            con.execute("INSERT INTO part VALUES (?, ?, ?, ?, ?)", ("p2", "m2", "oc-s1", json.dumps({"type": "text", "text": "已完成路由拆分并通过单测。"}), now - 10))
+            con.commit()
+            con.close()
+
+            full = rr.get_session_full_reply("opencode:oc-s1", max_turns=3, home=home)
+            self.assertTrue(full["ok"])
+            self.assertEqual(len(full["turns"]), 2)
+            self.assertEqual(full["turns"][0]["role"], "user")
+            self.assertEqual(full["turns"][0]["text"], "帮我重构路由")
+            self.assertEqual(full["turns"][1]["role"], "assistant")
+            self.assertEqual(full["turns"][1]["text"], "已完成路由拆分并通过单测。")
+
 
 if __name__ == "__main__":
     unittest.main()

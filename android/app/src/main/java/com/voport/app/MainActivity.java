@@ -169,7 +169,19 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return false;
+                Uri uri = request != null ? request.getUrl() : null;
+                if (uri == null) return true;
+                String url = uri.toString();
+                if (url.startsWith("file:///android_asset/www/")) {
+                    return false;
+                }
+                String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+                if ("http".equals(scheme) || "https".equals(scheme)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Throwable ignored) {}
+                }
+                return true;
             }
 
             @Override
@@ -1445,6 +1457,11 @@ public class MainActivity extends Activity {
                 java.io.File tmpFile = new java.io.File(updatesDir, "VoPort-Android.apk.part");
 
                 String exp = expectedSha256 != null ? expectedSha256.trim().toLowerCase() : "";
+                if (exp.length() != 64 || !exp.matches("[0-9a-f]{64}")) {
+                    evalJs("window.onAppUpdateProgress && window.onAppUpdateProgress("
+                        + jsQuote("error") + ",0," + jsQuote("Missing valid SHA-256 checksum") + ");");
+                    return;
+                }
                 String[][] attempts = (fallbackUrl != null && !fallbackUrl.trim().isEmpty())
                     ? new String[][] { { primaryUrl, "" }, { fallbackUrl, fallbackToken != null ? fallbackToken : "" } }
                     : new String[][] { { primaryUrl, "" } };

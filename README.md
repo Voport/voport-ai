@@ -58,7 +58,7 @@ Switch your console's entire personality in one tap — **Taste** (watch dials),
 ### 2. Zero-Config QR Pairing & Multi-Host Failover
 - **Scan Once, Connect Anywhere**: Launch the desktop companion and scan the local pairing QR code (`http://127.0.0.1:8768/pair`, strictly loopback-only) to import host metadata, LAN + Tailscale endpoints, and a persistent auth token.
 - **Automatic Multi-Transport Failover**: Seamlessly prefers **USB Direct (`adb reverse`)** → **Wi-Fi LAN** → **Tailscale / Custom Host**, with instant link indicators and silent screen-wake reconnection.
-- **Token Management**: Auto-generates persistent auth tokens (`--auto-token`) with one-click rotation or disablement on the local pairing page.
+- **Token Management**: Always-on persistent access token (`--auto-token`) with one-click rotation on the local pairing page (disabling authentication is permanently blocked).
 
 ### 3. 20 AI Agent Shortcuts, Dual Input Modes & Restart-Safe Queues
 - Built-in support for 20 coding agents with official icons (plus pixel-art variants for AgentPager): **Codex**, **Antigravity**, **Claude Code**, **Claude Desktop**, **Gemini CLI**, **Grok Bot**, **Muse**, **OpenCode**, **OpenClaw**, **Hermes**, **Pi**, **MiniMax Code**, **Kimi Code**, **DeepSeek Harness**, **Oh My Pi**, **Copilot CLI**, **WorkBuddy**, **WorkBuddy AI**, **CodeBuddy**, and **ZCode** — with long-press drag-to-reorder on both mobile apps and web browsers.

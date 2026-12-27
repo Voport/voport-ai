@@ -373,6 +373,11 @@ class CodexAdapter(AgentAdapter):
         quota_protocol="jsonrpc_app_server",
     )
 
+    def steer_submit_shortcut(self) -> str:
+        # Codex Desktop natively steers on plain Return/Enter while a turn is running
+        # without cancelling the active task (Tab queues for after the turn).
+        return "enter"
+
     def clean_user_text(self, text: str) -> str | None:
         raw = (text or "").strip()
         if not raw:

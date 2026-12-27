@@ -896,8 +896,8 @@ def _extract_host_without_port(raw_host: str) -> str:
     return h.split(":", 1)[0]
 
 
-def is_localhost_request(client_ip: str | None, headers: Any) -> bool:
-    """Strictly verify the request originates from localhost without proxy forwarding or DNS rebinding."""
+def is_localhost_request(client_ip: str | None, headers: Any, *, require_same_origin: bool = False) -> bool:
+    """Strictly verify the request originates from localhost without proxy forwarding, DNS rebinding, or cross-site CSRF."""
     if (client_ip or "").strip() not in LOCALHOST_ADDRS:
         return False
     if headers is not None:
@@ -907,6 +907,38 @@ def is_localhost_request(client_ip: str | None, headers: Any) -> bool:
         host_only = _extract_host_without_port(str(raw_host or ""))
         if host_only not in LOCALHOST_HOSTS:
             return False
+        if require_same_origin:
+            sfs = str(headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sfs and sfs not in ("same-origin", "none"):
+                return False
+            raw_origin = headers.get("Origin")
+            if raw_origin is not None:
+                orig = str(raw_origin).strip()
+                if not orig or orig.lower() == "null":
+                    return False
+                try:
+                    op = urlparse(orig)
+                except Exception:
+                    return False
+                if op.scheme not in ("http", "https"):
+                    return False
+                orig_host = _extract_host_without_port(op.netloc)
+                if orig_host not in LOCALHOST_HOSTS:
+                    return False
+                host_str = str(raw_host or "").strip()
+                if ":" in host_str and not host_str.endswith("]"):
+                    expected_port = host_str.rsplit(":", 1)[1]
+                    if expected_port.isdigit() and op.port is not None and str(op.port) != expected_port:
+                        return False
+            else:
+                raw_ref = headers.get("Referer")
+                if raw_ref is not None and str(raw_ref).strip():
+                    try:
+                        rp = urlparse(str(raw_ref).strip())
+                    except Exception:
+                        return False
+                    if _extract_host_without_port(rp.netloc) not in LOCALHOST_HOSTS:
+                        return False
     return True
 
 
@@ -1525,43 +1557,6 @@ class MobileCompanionState:
             except Exception:
                 pass
 
-    def _refresh_codex_custom_profiles(self, force: bool = False) -> None:
-        # Disabled by design: VoPort never concurrently polls multiple Codex
-        # subscription accounts from the same machine to avoid ToS/ban risk.
-        return
-        now_m = time.monotonic()
-        last_m = float(getattr(self, "_codex_profiles_fetched_at", 0.0) or 0.0)
-        if not force and (now_m - last_m) < 60.0:
-            return
-        accounts = self.quota_store.list_codex_accounts()
-        custom = [a for a in accounts if a.get("has_codex_home") and a.get("codex_home")]
-        if not custom:
-            self._codex_profiles_fetched_at = now_m
-            return
-        self._codex_profiles_fetched_at = now_m
-        for prof in custom:
-            ch = str(prof["codex_home"])
-            if not Path(ch).is_dir():
-                continue
-            try:
-                parsed, meta = self._read_codex_profile_once(ch)
-                acc_obj = (meta.get("account") or {}).get("account") or {}
-                email = str(acc_obj.get("email") or "")
-                ws_name = str(acc_obj.get("workspaceName") or "")
-                plan = str(acc_obj.get("planType") or parsed.get("plan_type") or "")
-                self.quota_store.upsert_codex_account_snapshot(
-                    prof["account_key"],
-                    email=email,
-                    plan_type=plan,
-                    workspace_name=ws_name,
-                    codex_home=ch,
-                    label=prof.get("label") or "",
-                    is_active=False,
-                    snapshot=parsed,
-                )
-            except Exception:
-                pass
-
     def _read_codex_live(self) -> dict[str, Any]:
         with self.codex_lock:
             for attempt in range(2):
@@ -1598,11 +1593,6 @@ class MobileCompanionState:
                             snapshot=parsed,
                         )
                         parsed["account_label"] = saved.get("email_masked") or saved.get("label") or ""
-                    try:
-                        self._refresh_codex_custom_profiles(force=False)
-                    except Exception:
-                        pass
-                    parsed["accounts"] = self.quota_store.list_codex_accounts()
                     return parsed
                 except Exception:
                     if self._codex is not None:
@@ -2403,6 +2393,11 @@ class MobileCompanionState:
         stamp = datetime.now(tz=LOCAL_TZ).strftime("%Y%m%d_%H%M%S")
         upload_dir = self._upload_dir
         upload_dir.mkdir(parents=True, exist_ok=True)
+        if os.name != "nt":
+            try:
+                os.chmod(upload_dir, 0o700)
+            except OSError:
+                pass
         digest = hashlib.sha256(raw).hexdigest()
         existing = None
         try:
@@ -2422,6 +2417,11 @@ class MobileCompanionState:
 
         dest = upload_dir / f"{stamp}_{digest[:8]}_{safe_orig}"
         dest.write_bytes(raw)
+        if os.name != "nt":
+            try:
+                os.chmod(dest, 0o600)
+            except OSError:
+                pass
         try:
             self.quota_store.record_upload_hash(digest, str(dest), safe_orig, len(raw), mime or "")
         except Exception:
@@ -4574,15 +4574,16 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     state.record_connected_client(cid, cname, ip)
             return True
 
-        def _is_localhost(self) -> bool:
+        def _is_localhost(self, require_same_origin: bool = False) -> bool:
             client_ip = self.client_address[0] if self.client_address else ""
-            return is_localhost_request(client_ip, self.headers)
+            return is_localhost_request(client_ip, self.headers, require_same_origin=require_same_origin)
 
         def _require_localhost(self) -> bool:
-            if self._is_localhost():
+            need_same_origin = (getattr(self, "command", "GET") or "GET").upper() not in ("GET", "HEAD", "OPTIONS")
+            if self._is_localhost(require_same_origin=need_same_origin):
                 return True
             self._send_json(
-                {"ok": False, "error": "配对接口仅限本机访问（localhost only）"},
+                {"ok": False, "error": "配对接口仅限本机同源访问（localhost same-origin only）"},
                 status=403,
                 allow_cors=False,
             )
@@ -4823,6 +4824,9 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "private, max-age=300")
+                self.send_header("Content-Security-Policy", "default-src 'none'; sandbox")
+                if ext == ".svg":
+                    self.send_header("Content-Disposition", 'attachment; filename="media.svg"')
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Connection", "close")
@@ -4969,11 +4973,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     "ok": True,
                     "templates": quota_store.PROVIDER_TEMPLATES,
                     "providers": state.quota_store.list_providers(include_secret=False),
-                })
-            elif parsed.path == "/api/codex-accounts":
-                self._send_json({
-                    "ok": True,
-                    "accounts": state.quota_store.list_codex_accounts(),
                 })
             elif parsed.path == "/api/attachments/check":
                 sha = str(qs.get("sha256", [""])[0] or "").strip().lower()
@@ -5373,37 +5372,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     fresh = state.refresh_agents_catalog()
                     installed_count = sum(1 for a in fresh if a.get("installed"))
                     self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
-                elif parsed.path == "/api/codex-accounts":
-                    if not is_localhost_request(self.client_address[0], self.headers):
-                        self._send_json({"ok": False, "error": "仅允许本机管理 Codex 多账号"}, status=403, allow_cors=False)
-                        return
-                    try:
-                        saved = state.quota_store.add_codex_profile(
-                            label=str(data.get("label") or ""),
-                            codex_home=str(data.get("codex_home") or ""),
-                        )
-                        state._refresh_codex_custom_profiles(force=True)
-                        state._quota_fetched_at = 0.0
-                        self._send_json({"ok": True, "account": saved, "accounts": state.quota_store.list_codex_accounts()})
-                    except ValueError as exc:
-                        self._send_json({"ok": False, "error": str(exc)}, status=400)
-                elif parsed.path == "/api/codex-accounts/delete":
-                    if not is_localhost_request(self.client_address[0], self.headers):
-                        self._send_json({"ok": False, "error": "仅允许本机管理 Codex 多账号"}, status=403, allow_cors=False)
-                        return
-                    target_id = str(data.get("id") or "")
-                    existing = [a for a in state.quota_store.list_codex_accounts() if a.get("id") == target_id]
-                    deleted = state.quota_store.delete_codex_account(target_id)
-                    if deleted and existing:
-                        ch = str(existing[0].get("codex_home") or "").strip()
-                        try:
-                            managed_root = (Path.home() / ".voport" / "codex_profiles").resolve()
-                            if ch and Path(ch).resolve().parent == managed_root:
-                                shutil.rmtree(Path(ch), ignore_errors=True)
-                        except Exception:
-                            pass
-                    state._quota_fetched_at = 0.0
-                    self._send_json({"ok": deleted, "accounts": state.quota_store.list_codex_accounts()})
                 elif parsed.path == "/api/quota-providers":
                     try:
                         saved = state.quota_store.upsert_provider(data)

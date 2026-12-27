@@ -28,6 +28,9 @@ class WorkBuddyAdapter(AgentAdapter):
     def steer_uses_stop_only(self) -> bool:
         return True
 
+    def steer_submit_shortcut(self) -> str:
+        return "enter"
+
 
 class WorkBuddyAIAdapter(AgentAdapter):
     """International WorkBuddy AI desktop app (com.workbuddy.workbuddy-ai), distinct from China WorkBuddy."""
@@ -55,6 +58,9 @@ class WorkBuddyAIAdapter(AgentAdapter):
     def steer_uses_stop_only(self) -> bool:
         return True
 
+    def steer_submit_shortcut(self) -> str:
+        return "enter"
+
 
 class CodeBuddyAdapter(AgentAdapter):
     agent_id = "codebuddy"
@@ -78,3 +84,6 @@ class CodeBuddyAdapter(AgentAdapter):
 
     def steer_uses_stop_only(self) -> bool:
         return True
+
+    def steer_submit_shortcut(self) -> str:
+        return "enter"

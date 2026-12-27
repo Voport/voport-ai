@@ -124,6 +124,47 @@ class TestAgentAdapters(unittest.TestCase):
         self.assertIn("```xml\n<oai-mem-citation><rollout_ids>abc</rollout_ids></oai-mem-citation>\n```", cleaned_code)
         self.assertNotIn("real-tail", cleaned_code)
 
+    def test_claude_adapters_filter_auto_compaction_and_meta_events(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+        import reply_reader
+
+        for aid in ("claude", "claude-desktop"):
+            ad = get_adapter(aid)
+            self.assertEqual(ad.agent_id, aid)
+            self.assertTrue(ad.is_internal_user_event({"isCompactSummary": True}))
+            self.assertTrue(ad.is_internal_user_event({"isMeta": True}))
+            self.assertTrue(ad.is_internal_user_event({"isReplay": True}))
+            self.assertTrue(ad.is_internal_user_event({"isVisibleInTranscriptOnly": True}))
+            self.assertFalse(ad.is_internal_user_event({"role": "user"}))
+            self.assertIsNone(
+                ad.clean_user_text(
+                    "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Primary Request..."
+                )
+            )
+            self.assertEqual(ad.clean_user_text("继续检查下 voport 项目"), "继续检查下 voport 项目")
+
+        # End-to-end generic JSONL reader check for claude-desktop audit.jsonl
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            sess_dir = home / "Library" / "Application Support" / "Claude" / "local-agent-mode-sessions" / "org1" / "acct1" / "local_abc12345"
+            sess_dir.mkdir(parents=True)
+            audit = sess_dir / "audit.jsonl"
+            records = [
+                {"type": "user", "message": {"role": "user", "content": "继续检查下 voport 项目"}},
+                {"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": "This session is being continued from a previous conversation that ran out of context.\nSummary: ..."}},
+                {"type": "user", "message": {"role": "user", "content": "This session is being continued from a previous conversation that ran out of context.\nSummary without flag"}},
+                {"type": "assistant", "message": {"role": "assistant", "content": "第四轮报告已经生成。"}},
+            ]
+            audit.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n", encoding="utf-8")
+            turns, _ = reply_reader._read_generic_jsonl_full_turns("claude-desktop", "local_abc12345", home)
+            self.assertEqual(len(turns), 2)
+            self.assertEqual(turns[0]["role"], "user")
+            self.assertEqual(turns[0]["text"], "继续检查下 voport 项目")
+            self.assertEqual(turns[1]["role"], "assistant")
+            self.assertEqual(turns[1]["text"], "第四轮报告已经生成。")
+
     def test_antigravity_pending_ask_question_and_full_fallback(self) -> None:
         import json
         import tempfile

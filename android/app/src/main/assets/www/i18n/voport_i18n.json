@@ -1419,12 +1419,12 @@
       "es": "Cambiar modelo"
     },
     "common.encrypted": {
-      "en": "Encrypted",
-      "zh-CN": "已加密",
-      "zh-TW": "已加密",
-      "ja": "暗号化済み",
-      "ko": "암호화됨",
-      "es": "Cifrado"
+      "en": "Token Protected",
+      "zh-CN": "令牌保护",
+      "zh-TW": "權杖保護",
+      "ja": "トークン保護",
+      "ko": "토큰 보호",
+      "es": "Protegido con token"
     },
     "common.active_host": {
       "en": "Active",

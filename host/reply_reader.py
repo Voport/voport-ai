@@ -537,6 +537,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
 
     def _parse(lines: list[str]) -> list[dict[str, str]]:
         turns: list[dict[str, str]] = []
+        adapter = _get_agent_adapter(agent_id)
         # A system notification makes the agent answer "this is not a new
         # instruction". That reply belongs to the notification, not to any
         # real question, so drop the whole request (same conversationRequestId).
@@ -565,9 +566,8 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             txt = _extract_text_blocks(content_val)
             imgs = _extract_image_refs(content_val)
             if role == "user":
-                # Claude Desktop audit.jsonl emits both the desktop_app user event
-                # and a CLI replay event (isReplay=True) for the exact same prompt.
-                if obj.get("isReplay") is True:
+                # Delegate agent-specific synthetic/replay/compaction user records to adapter.
+                if adapter.is_internal_user_event(obj, msg if isinstance(msg, dict) else None):
                     continue
                 # Compaction replays / background-task notifications / continuation
                 # prompts are role=user but are written by the agent. Drop them
@@ -583,6 +583,11 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 # reminder-stripped text; WorkBuddy buries the real query after
                 # ~15k chars of injected context.
                 txt = _extract_user_query(txt)
+                if txt:
+                    cleaned_user = adapter.clean_user_text(txt)
+                    if cleaned_user is None:
+                        continue
+                    txt = cleaned_user
             if not txt and not imgs:
                 continue
             # Only fold successive assistant text blocks (one turn is streamed as
@@ -899,6 +904,105 @@ def _read_hermes_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
     return turns
 
 
+def _read_opencode_full_turns(raw_sid: str, home: Path) -> list[dict[str, Any]]:
+    """Read conversation turns from OpenCode's read-only SQLite opencode.db."""
+    if not raw_sid:
+        return []
+    candidates = [
+        home / ".local" / "share" / "opencode" / "opencode.db",
+        home / ".opencode" / "opencode.db",
+    ]
+    db_path = next((p for p in candidates if p.is_file()), None)
+    if db_path is None:
+        return []
+    conn: sqlite3.Connection | None = None
+    turns: list[dict[str, Any]] = []
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=0.6)
+        conn.row_factory = sqlite3.Row
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        msg_tbl = "message" if "message" in tables else ("messages" if "messages" in tables else "")
+        if not msg_tbl:
+            return []
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({msg_tbl})").fetchall()}
+        if "session_id" not in cols:
+            return []
+        ts_col = "time_created" if "time_created" in cols else ("created_at" if "created_at" in cols else "")
+        order_sql = f"ORDER BY {ts_col} ASC, rowid ASC" if ts_col else "ORDER BY rowid ASC"
+        rows = conn.execute(f"SELECT * FROM {msg_tbl} WHERE session_id = ? {order_sql}", (raw_sid,)).fetchall()
+        part_tbl = "part" if "part" in tables else ("parts" if "parts" in tables else "")
+        parts_by_msg: dict[str, list[str]] = {}
+        if part_tbl and "id" in cols:
+            pcols = {r[1] for r in conn.execute(f"PRAGMA table_info({part_tbl})").fetchall()}
+            if "message_id" in pcols:
+                p_ts = "time_created" if "time_created" in pcols else ("created_at" if "created_at" in pcols else "")
+                p_ord = f"ORDER BY {p_ts} ASC, rowid ASC" if p_ts else "ORDER BY rowid ASC"
+                p_where = "WHERE session_id = ?" if "session_id" in pcols else ""
+                p_params = (raw_sid,) if p_where else ()
+                for pr in conn.execute(f"SELECT * FROM {part_tbl} {p_where} {p_ord}", p_params).fetchall():
+                    mid = str(pr["message_id"] or "")
+                    if not mid:
+                        continue
+                    ptxt = ""
+                    if "text" in pcols and pr["text"]:
+                        ptxt = str(pr["text"]).strip()
+                    elif "content" in pcols and pr["content"]:
+                        ptxt = str(pr["content"]).strip()
+                    elif "data" in pcols and pr["data"]:
+                        try:
+                            pd = json.loads(str(pr["data"]))
+                            if isinstance(pd, dict) and str(pd.get("type") or "text").lower() in ("text", "output_text", "input_text"):
+                                ptxt = str(pd.get("text") or pd.get("content") or "").strip()
+                        except Exception:
+                            pass
+                    if ptxt:
+                        parts_by_msg.setdefault(mid, []).append(ptxt)
+        for r in rows:
+            role_raw = str(r["role"] or "") if "role" in cols else ""
+            txt = ""
+            if "content" in cols and r["content"]:
+                txt = str(r["content"]).strip()
+            elif "text" in cols and r["text"]:
+                txt = str(r["text"]).strip()
+            if "data" in cols and r["data"]:
+                try:
+                    md = json.loads(str(r["data"]))
+                    if isinstance(md, dict):
+                        if not role_raw:
+                            role_raw = str(md.get("role") or "")
+                        if not txt:
+                            txt = str(md.get("text") or md.get("content") or "").strip()
+                except Exception:
+                    pass
+            if not txt and "id" in cols:
+                mid = str(r["id"] or "")
+                if mid in parts_by_msg:
+                    txt = "\n\n".join(parts_by_msg[mid]).strip()
+            if not txt:
+                continue
+            role = "user" if role_raw.lower() == "user" else "assistant"
+            ts = _parse_iso_epoch(r[ts_col]) if ts_col and r[ts_col] is not None else None
+            if turns and turns[-1]["role"] == role:
+                turns[-1]["text"] += "\n\n" + txt
+                if ts is not None:
+                    turns[-1]["ts"] = ts
+            else:
+                entry: dict[str, Any] = {"role": role, "text": txt}
+                if ts is not None:
+                    entry["ts"] = ts
+                    entry["start_ts"] = ts
+                turns.append(entry)
+    except Exception:
+        return []
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return turns
+
+
 def get_session_full_reply(
     session_id: str,
     max_turns: int = 3,
@@ -931,6 +1035,10 @@ def get_session_full_reply(
             turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
     elif agent_id == "dsh":
         turns = _read_dsh_full_turns(raw_sid, h)
+        if not turns:
+            turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
+    elif agent_id == "opencode":
+        turns = _read_opencode_full_turns(raw_sid, h)
         if not turns:
             turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
     else:

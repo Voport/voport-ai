@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from adapters.antigravity import AntigravityAdapter
 from adapters.base import AgentAdapter, AgentCapabilities
-from adapters.claude import ClaudeDesktopAdapter
+from adapters.claude import ClaudeCodeAdapter, ClaudeDesktopAdapter
 from adapters.codex import CodexAdapter
 from adapters.workbuddy import CodeBuddyAdapter, WorkBuddyAIAdapter, WorkBuddyAdapter
 
@@ -15,6 +15,7 @@ _REGISTRY: dict[str, AgentAdapter] = {
     "workbuddy": WorkBuddyAdapter(),
     "workbuddy-ai": WorkBuddyAIAdapter(),
     "codebuddy": CodeBuddyAdapter(),
+    "claude": ClaudeCodeAdapter(),
     "claude-desktop": ClaudeDesktopAdapter(),
 }
 
@@ -32,6 +33,7 @@ __all__ = [
     "AgentAdapter",
     "AgentCapabilities",
     "AntigravityAdapter",
+    "ClaudeCodeAdapter",
     "ClaudeDesktopAdapter",
     "CodeBuddyAdapter",
     "CodexAdapter",

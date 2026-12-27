@@ -99,8 +99,12 @@ class AgentAdapter:
         return False
 
     def steer_submit_shortcut(self) -> str:
-        """Optional submit shortcut (e.g. 'alt+enter') that steers immediately while busy
-        without cancelling the active agent turn (macOS Option+Return / Windows Alt+Enter)."""
+        """Submit shortcut used when steering a queued message while the agent is busy
+        without cancelling the active turn.
+        - Confirmed desktop agents override with ``'enter'`` (Codex, WorkBuddy,
+          WorkBuddy AI, CodeBuddy, Claude Desktop) or ``'alt+enter'`` (Antigravity).
+        - Generic/terminal agents default to ``''`` (interrupt-first before injecting).
+        """
         return ""
 
     def session_deeplink_url(self, raw_session_id: str) -> str:
@@ -115,6 +119,15 @@ class AgentAdapter:
         """
         cleaned = (text or "").strip()
         return cleaned or None
+
+    def is_internal_user_event(
+        self,
+        obj: dict[str, Any],
+        msg: dict[str, Any] | None = None,
+    ) -> bool:
+        """Return True when a role=user transcript record is an Agent-generated
+        synthetic/meta/compaction event that must be hidden from user history."""
+        return False
 
     def clean_assistant_text(self, text: str) -> str:
         """Normalize an Agent-specific serialized assistant message for display."""

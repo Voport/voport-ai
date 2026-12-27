@@ -3149,15 +3149,11 @@ if !skillsArg.isEmpty {
     injectSkillTokens(skillsArg)
 }
 
-var effectiveSubmitShortcut = submitShortcutArg
-if effectiveSubmitShortcut == "alt+enter", let w = win {
-    // Only use Option+Return when the composer is actually busy; if the turn already
-    // finished, fall back to plain Return so we never insert an unintended newline.
-    if inspectComposer(win: w)?.stopButton != nil {
-        switchPrefix = switchPrefix.isEmpty ? "steer_alt_enter" : "\(switchPrefix):steer_alt_enter"
-    } else {
-        effectiveSubmitShortcut = ""
-    }
+let effectiveSubmitShortcut = submitShortcutArg
+if effectiveSubmitShortcut == "alt+enter" {
+    switchPrefix = switchPrefix.isEmpty ? "steer_alt_enter" : "\(switchPrefix):steer_alt_enter"
+} else if effectiveSubmitShortcut == "enter" {
+    switchPrefix = switchPrefix.isEmpty ? "steer_enter" : "\(switchPrefix):steer_enter"
 }
 
 var pasteVerified = true

@@ -2753,6 +2753,7 @@ def _parse_generic_jsonl(
         content = obj.get("content") if "content" in obj else obj.get("text")
         return role, content, obj
 
+    adapter = _get_agent_adapter(agent_id)
     for obj in head_objs:
         ts = _parse_iso_epoch(obj.get("timestamp") or obj.get("created_at") or obj.get("createdAt"))
         if ts and started_at == mtime:
@@ -2763,9 +2764,13 @@ def _parse_generic_jsonl(
             cwd = str(obj.get("cwd") or obj.get("directory"))
         role, content, container = _extract_role_and_content(obj)
         if role in ("user", "human", "user_message") and not first_prompt:
+            if adapter.is_internal_user_event(obj, container):
+                continue
             txt = _user_prompt_from_content(content)
             if txt and not _is_generated_user_event(obj, container):
-                first_prompt = txt
+                cleaned_fp = adapter.clean_user_text(txt)
+                if cleaned_fp:
+                    first_prompt = cleaned_fp
 
     for obj in tail_objs:
         ts = _parse_iso_epoch(obj.get("timestamp") or obj.get("created_at") or obj.get("createdAt"))
@@ -2836,7 +2841,7 @@ def _parse_generic_jsonl(
             continue
 
         if role in ("user", "human", "user_message"):
-            if obj.get("isReplay") is True:
+            if adapter.is_internal_user_event(obj, container):
                 continue
             is_tool_result = isinstance(content, list) and bool(content) and all(
                 isinstance(b, dict) and str(b.get("type") or "").lower() in ("tool_result", "toolresult")
@@ -2846,11 +2851,13 @@ def _parse_generic_jsonl(
             if not is_tool_result:
                 txt = _user_prompt_from_content(content)
                 if txt and not _is_generated_user_event(obj, container):
-                    latest_prompt = txt
-                    turn_started_at = ts or last_event_epoch
-                    lifecycle = "running"
-                    activity = "thinking"
-                    latest_step = "正在思考回复…"
+                    cleaned_u = adapter.clean_user_text(txt)
+                    if cleaned_u:
+                        latest_prompt = cleaned_u
+                        turn_started_at = ts or last_event_epoch
+                        lifecycle = "running"
+                        activity = "thinking"
+                        latest_step = "正在思考回复…"
             else:
                 lifecycle = "running"
                 activity = "thinking"

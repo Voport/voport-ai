@@ -55,7 +55,7 @@ VoPort 将你的手机变成电脑上 AI 编程 Agent 的随身控制台与离�
 ### 2. 零配置扫码配对与多链路自动切换
 - **扫一次，随处连**：启动桌面端伴侣并扫描本地配对二维码（`http://127.0.0.1:8768/pair`，仅限本机回环访问），自动导入主机信息、局域网 + Tailscale 地址及持久化访问令牌。
 - **多传输通道自动故障切换**：按优先级无缝切换 **USB 直连（`adb reverse`）** → **Wi-Fi 局域网** → **Tailscale / 自定义地址**，提供实时链路指示与亮屏静默重连。
-- **令牌管理**：默认自动生成持久化访问令牌（`--auto-token`），支持在本地配对页一键轮换或关闭。
+- **令牌管理**：默认恒开启持久化访问令牌（`--auto-token`），支持在本地配对页一键轮换（永久禁止关闭令牌认证）。
 
 ### 3. 内置 20 款 AI Agent 快捷适配、双输入模式与重启不丢队列
 - 原生内置 20 款主流编程 Agent 及官方/像素双套图标：**Codex**、**Antigravity**、**Claude Code**、**Claude Desktop**、**Gemini CLI**、**Grok Bot**、**Muse**、**OpenCode**、**OpenClaw**、**Hermes**、**Pi**、**MiniMax Code**、**Kimi Code**、**DeepSeek Harness**、**Oh My Pi**、**Copilot CLI**、**WorkBuddy**、**WorkBuddy AI**、**CodeBuddy** 与 **ZCode**，App 与网页版均支持左侧图标长按拖拽排序。
