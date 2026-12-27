@@ -550,4 +550,5 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(indexHtml, /id="immersivePromptSlot"/, "Full-Screen Chat must provide a slot for interactive choice cards");
   assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,900}data-dismiss-queue/, "Full-Screen Chat queue bar must match data-dismiss-queue attribute");
   assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,300}data-steer-id/, "Full-Screen Chat queue bar must match data-steer-id attribute");
+  assert.match(appJs, /if \(!shouldShowCompose && !state\.readerImmersive && state\.composeTrayOpen\)/, "updateComposeMeta must not auto-close the + tray during 3s polls while Full-Screen Chat is open");
 });

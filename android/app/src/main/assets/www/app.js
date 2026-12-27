@@ -989,7 +989,7 @@
       box.dataset.agent = state.agent;
       box.hidden = !shouldShowCompose;
     }
-    if (!shouldShowCompose && state.composeTrayOpen) {
+    if (!shouldShowCompose && !state.readerImmersive && state.composeTrayOpen) {
       closeSkillPicker();
     }
 
