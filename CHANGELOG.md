@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.8] - 2026-12-27
+
+### Added
+- **Non-Destructive Immediate Steer for Antigravity**: Added `Option+Return` (macOS) / `Alt+Enter` (Windows) immediate steer submission for Antigravity so queued prompts can be injected immediately without cancelling the active turn, alongside deduplication for concurrent steer requests on the same `queue_id`.
+- **Full-Screen Chat Interactive Choice Card & Codex `request_user_input` Support**: Mounted and live-polled the interactive choice/approval card directly inside Full-Screen Chat, parsed Codex `request_user_input` tool prompts, and localized running tool step indicators.
+
+### Fixed
+- **Full-Screen Chat `+` Tray & Queue Action Reliability**: Stopped the 3-second live polling loop from auto-closing the open `+` attachment/mode tray in Full-Screen Chat, and fixed click handling for queued message Cancel / Steer actions.
+- **Interrupt-First Steer & Localized Stop Matching**: Improved `--interrupt-first` desktop injection with bottom-half Stop button fallback, idle wait loops, and localized Antigravity Cancel/Stop button matching on macOS.
+- **Codex Scheduled Automation Replies**: Preserved `<heartbeat><message>` replies from Codex scheduled automation runs when no outer prose is present.
+- **Security & Codebase Cleanup + CI Reliability**: Removed legacy no-auth / disable-token remnants and dead code while syncing bilingual desktop UI copy; mocked `ensure_helper_built` in `ChatInjectorTests` for Linux/Windows CI runners and updated the Chromium E2E pairing-link test to target `#pastePairLinkBtn`.
+
 ## [1.4.7] - 2026-12-27
 
 ### Fixed

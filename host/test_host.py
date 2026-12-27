@@ -153,6 +153,14 @@ class WirelessTests(unittest.TestCase):
   finally:t.close()
 
 class ChatInjectorTests(unittest.TestCase):
+ def setUp(self):
+  import chat_injector
+  from pathlib import Path
+  from unittest.mock import patch
+  self._p_helper=patch.object(chat_injector,'ensure_helper_built',return_value=Path('/tmp/fake-voport-injector'))
+  self._p_helper.start()
+ def tearDown(self):
+  self._p_helper.stop()
  def _fake_runner(self,payload,returncode=0):
   calls=[]
   class Proc:

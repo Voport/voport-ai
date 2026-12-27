@@ -713,7 +713,7 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
         ctx, page = self._new_mobile_page()
         try:
             page.click("#navSettings")
-            page.click("#toggleAddDeviceBtn")
+            page.click("#pastePairLinkBtn")
             page.wait_for_selector("#addDeviceForm:not([hidden])", timeout=5000)
             uni_link = "http://192.168.1.99:8768/m/#token=tok99&name=OfficeMac&os=Windows&hosts=192.168.1.99:8768,100.64.0.9:8768"
             page.fill("#devHostInput", uni_link)
