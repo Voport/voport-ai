@@ -339,6 +339,47 @@ class TestAgentAdapters(unittest.TestCase):
         raw_code = "帮我看看这段 XML：\n```xml\n<image name=\"logo\" path=\"a.png\"></image>\n```"
         self.assertEqual(codex.clean_user_text(raw_code), raw_code)
 
+    def test_codex_request_user_input_item_completed_prompt(self):
+        import json, tempfile
+        from pathlib import Path
+
+        codex = get_adapter("codex")
+        with tempfile.TemporaryDirectory() as td:
+            rollout = Path(td) / "rollout-test.jsonl"
+            ev = {
+                "timestamp": "2026-12-27T10:08:20.978Z",
+                "type": "event_msg",
+                "payload": {
+                    "type": "item_completed",
+                    "item": {
+                        "type": "AgentMessage",
+                        "id": "call_9152c8d4",
+                        "content": [{
+                            "type": "Text",
+                            "text": "你希望怎样选定可用版本？\n- 打开抖音官方选曲页\n- 我提供有权使用的曲名",
+                        }],
+                    },
+                },
+            }
+            rollout.write_text(json.dumps(ev, ensure_ascii=False) + "\n", encoding="utf-8")
+            parsed = codex.parse_pending_question_file(rollout)
+            self.assertIsNotNone(parsed)
+            self.assertEqual(parsed["kind"], "choice")
+            self.assertEqual(len(parsed["options"]), 2)
+            self.assertIn("打开抖音官方选曲页", parsed["options"][0]["label"])
+
+            # Once function_call_output for that call_id arrives, it is no longer pending
+            done_ev = {
+                "timestamp": "2026-12-27T10:09:00.000Z",
+                "type": "response_item",
+                "payload": {"type": "function_call_output", "call_id": "call_9152c8d4", "output": "ok"},
+            }
+            rollout.write_text(
+                json.dumps(ev, ensure_ascii=False) + "\n" + json.dumps(done_ev, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            self.assertIsNone(codex.parse_pending_question_file(rollout))
+
 
 if __name__ == "__main__":
     unittest.main()

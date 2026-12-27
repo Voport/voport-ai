@@ -2438,12 +2438,34 @@
     return pool.find((s) => s && s.id === meta.id && (!meta.deviceId || !s._deviceId || s._deviceId === meta.deviceId)) || null;
   }
 
+  function localizeStepText(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const lang = (window.VoPortI18n && typeof window.VoPortI18n.getLang === "function")
+      ? window.VoPortI18n.getLang()
+      : "zh-CN";
+    if (lang.startsWith("zh")) return s;
+    const mCall = s.match(/^调用\s+(.+)$/);
+    if (mCall) {
+      const tool = mCall[1];
+      if (lang === "ja") return `${tool} を実行中`;
+      if (lang === "ko") return `${tool} 실행 중`;
+      if (lang === "es") return `Ejecutando ${tool}`;
+      return `Calling ${tool}`;
+    }
+    const mWait = s.match(/^待你选择[：:]\s*(.*)$/);
+    if (mWait) return mWait[1] ? `Action needed: ${mWait[1]}` : "Action needed";
+    if (s === "待你选择") return "Action needed";
+    if (s === "正在思考" || s === "思考中") return t("reader.live_thinking");
+    return s;
+  }
+
   function buildReaderLiveStatusHtml(sessOverride) {
     const sess = sessOverride || getActiveReaderSession();
     if (!sess) return "";
     const lc = String(sess.lifecycle || sess.state || "").toLowerCase();
     if (lc !== "running") return "";
-    const step = String(sess.latest_step || "").trim();
+    const step = localizeStepText(sess.latest_step);
     return `
       <div class="reader-live-status" id="readerLiveStatus">
         <span class="reader-live-dot" aria-hidden="true"></span>
@@ -2583,6 +2605,7 @@
       state.readerLastSessionSig = sig;
       if (lc === "succeeded") markSessionRead(meta.id);
       fetchReplyTurns(state.readerLoadedTurns || 3, false, { silent: true });
+      if (state.readerImmersive) fetchInteractivePrompt();
     } else if (!state.readerLastSessionSig) {
       state.readerLastSessionSig = sig;
     }
