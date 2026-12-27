@@ -2988,9 +2988,41 @@ if requireIdle && !interruptFirst, let w = win {
 }
 
 if interruptFirst, let w = win {
-    if let match = inspectComposer(win: w), let stopBtn = match.stopButton {
-        _ = pressElementOrClick(stopBtn)
-        usleep(280_000)
+    var stopBtn: AXUIElement? = inspectComposer(win: w)?.stopButton
+    if stopBtn == nil {
+        let wFrame = axFrame(w)
+        var q: [(AXUIElement, Int)] = [(w, 0)]
+        var visited = 0
+        var bestStop: (el: AXUIElement, y: CGFloat)? = nil
+        while !q.isEmpty && visited < 6000 {
+            let (el, depth) = q.removeFirst()
+            visited += 1
+            if depth > 35 { continue }
+            if axString(el, kAXRoleAttribute) == (kAXButtonRole as String) {
+                let frame = axFrame(el) ?? .zero
+                let inBottom = wFrame.map { $0.height <= 0 || frame.midY >= $0.minY + $0.height * 0.50 } ?? true
+                if inBottom && frame.width >= 16 && frame.height >= 16 {
+                    let t = axString(el, kAXTitleAttribute)
+                    let d = axString(el, kAXDescriptionAttribute)
+                    let h = axString(el, kAXHelpAttribute)
+                    if isStopGenerationLabel(t) || isStopGenerationLabel(d) || isStopGenerationLabel(h) {
+                        if bestStop == nil || frame.midY > bestStop!.y {
+                            bestStop = (el, frame.midY)
+                        }
+                    }
+                }
+            }
+            for child in axChildren(el) { q.append((child, depth + 1)) }
+        }
+        stopBtn = bestStop?.el
+    }
+    if let sb = stopBtn {
+        _ = pressElementOrClick(sb)
+        for _ in 0..<10 {
+            usleep(150_000)
+            if inspectComposer(win: w)?.stopButton == nil { break }
+        }
+        usleep(120_000)
         forceRefocusComposer = true
     }
 }
