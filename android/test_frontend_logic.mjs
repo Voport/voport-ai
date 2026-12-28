@@ -613,4 +613,5 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /function renderQuotas\(data\)\s*\{[\s\S]{0,120}if \(!data \|\| typeof data !== "object"\)/, "renderQuotas(null) must guard against null data without throwing");
   assert.match(appJs, /if \(!dev && !hashToken && !hashPairCode\)\s*\{\s*return null;/, "iOS PWA with empty localStorage must not fabricate a tokenless placeholder device");
   assert.match(appJs, /if \(createdPlaceholder && !targetWebDev\.token\)[\s\S]{0,360}dismissBootOverlay\(true\)/, "iOS PWA replaying an expired bookmark #pair_code must dismiss boot overlay and fall back cleanly");
+  assert.match(appJs, /if \(savedDevs\.length <= 1 \|\| !anyOnline\)[\s\S]{0,1600}data-offline-scan="1"[\s\S]{0,1200}launchQrScanner\(\)/, "When single device or all devices are unreachable/expired, Home must show Scan QR reconnect button");
 });

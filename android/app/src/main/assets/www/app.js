@@ -6859,7 +6859,42 @@
       if ($("hostSummary")) $("hostSummary").textContent = state.activeTransport || t("common.disconnected");
       if ($("lastSyncTime")) $("lastSyncTime").textContent = t("conn.synced_at", { time: "--:--:--" });
       const canvas = $("quotaCanvas");
-      if (canvas) canvas.innerHTML = "";
+      if (canvas) {
+        const savedDevs = (state.devices || []).filter((d) => d && !d.builtin);
+        const anyOnline = Array.from(state.hostPool.values()).some((p) => p && p.online);
+        const activeDev = getActiveDevice();
+        if (savedDevs.length <= 1 || !anyOnline) {
+          const titleTxt = (activeDev && activeDev._authFailed)
+            ? `${getDeviceDisplayName(activeDev)} · ${t("auth.re_pair_short")}`
+            : t("net.offline_banner_title");
+          canvas.innerHTML = `
+            <div class="onboard-card" style="margin-top:8px;">
+              <div class="onboard-hero-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                  <path d="M8 20h8M12 16v4"></path>
+                </svg>
+              </div>
+              <h2 class="onboard-title">${escapeHtml(titleTxt)}</h2>
+              <p class="onboard-sub">${escapeHtml(t("net.offline_banner_sub"))}</p>
+              <button type="button" class="onboard-cta" data-offline-scan="1">${escapeHtml(t("onboard.scan_cta"))}</button>
+              <div class="onboard-links" style="margin-top:10px;">
+                <button type="button" class="onboard-link-btn" data-offline-retry="1">${escapeHtml(t("onboard.retry_btn"))}</button>
+                <span class="onboard-link-dot" aria-hidden="true">·</span>
+                <button type="button" class="onboard-link-btn" data-offline-manual="1">${escapeHtml(t("onboard.manual_link"))}</button>
+              </div>
+            </div>
+          `;
+          const scanBtn = canvas.querySelector("[data-offline-scan]");
+          const retryBtn = canvas.querySelector("[data-offline-retry]");
+          const manualBtn = canvas.querySelector("[data-offline-manual]");
+          if (scanBtn) scanBtn.addEventListener("click", () => { haptic("click"); launchQrScanner(); });
+          if (retryBtn) retryBtn.addEventListener("click", () => { haptic("click"); connectAndSync(true); });
+          if (manualBtn) manualBtn.addEventListener("click", () => { haptic("click"); openManualDeviceAdd(); });
+        } else {
+          canvas.innerHTML = "";
+        }
+      }
       return;
     }
     $("hostSummary").textContent = state.activeTransport || t("common.connected");
