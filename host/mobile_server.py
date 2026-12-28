@@ -1524,7 +1524,7 @@ class MobileCompanionState:
             self.asr_error = None
         print(f"[mobile] Offline ASR hot-loaded live: {new_asr.name}", flush=True)
 
-    def start_model_download(self, mirror: str = "cn") -> dict[str, Any]:
+    def start_model_download(self, mirror: str = "auto") -> dict[str, Any]:
         mirror_norm = (mirror or "cn").strip().lower()
         if mirror_norm not in ("auto", "github", "cn"):
             mirror_norm = "cn"
@@ -5398,7 +5398,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
             if parsed.path == "/api/models-download":
                 if not self._require_localhost():
                     return
-                mirror = "cn"
+                mirror = "auto"
                 if length > 0 and length <= 1024 * 64:
                     try:
                         body_obj = json.loads(self.rfile.read(length).decode("utf-8"))

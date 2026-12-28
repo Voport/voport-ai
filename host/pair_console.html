@@ -732,9 +732,9 @@
             </div>
             <div id="voice-controls" class="row-actions">
               <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
-                <option value="cn" selected data-i18n="mirror_cn">国内镜像优先</option>
-                <option value="auto" data-i18n="mirror_auto">自动选源</option>
-                <option value="github" data-i18n="mirror_github">GitHub 官方源</option>
+                <option value="auto" selected data-i18n="mirror_auto">自动（推荐）</option>
+                <option value="github" data-i18n="mirror_github">GitHub 直连</option>
+                <option value="cn" data-i18n="mirror_cn">镜像加速</option>
               </select>
               <button type="button" class="primary" id="download-models-btn" data-i18n="btn_download_asr">一键下载</button>
             </div>
@@ -1007,9 +1007,9 @@
       g_voice_storage: '语音与存储',
       voice_title: '离线语音识别',
       voice_desc: '约 230 MB 离线模型，手机语音本机转写，零云端上传。',
-      mirror_cn: '国内镜像优先',
-      mirror_auto: '自动选源',
-      mirror_github: 'GitHub 官方源',
+      mirror_cn: '镜像加速',
+      mirror_auto: '自动（推荐）',
+      mirror_github: 'GitHub 直连',
       btn_download_asr: '一键下载',
       cleanup_title: '附件自动清理',
       cleanup_desc: '自动清理 uploads 目录过期图片与文件。',
@@ -1076,9 +1076,9 @@
       g_voice_storage: 'Voice & Storage',
       voice_title: 'Offline Speech Recognition',
       voice_desc: '~230 MB offline model — voice is transcribed locally with zero cloud upload.',
-      mirror_cn: 'CN Mirror First',
-      mirror_auto: 'Auto Mirror',
-      mirror_github: 'GitHub Official',
+      mirror_cn: 'Mirror (Asia)',
+      mirror_auto: 'Auto (Recommended)',
+      mirror_github: 'GitHub Direct',
       btn_download_asr: 'Download',
       cleanup_title: 'Auto-Clean Uploads',
       cleanup_desc: 'Automatically remove expired images and files in uploads folder.',
@@ -1321,7 +1321,7 @@
       const res = await fetch('/api/models-download', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mirror: mirrorSelect.value || 'cn' })
+        body: JSON.stringify({ mirror: mirrorSelect.value || 'auto' })
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
