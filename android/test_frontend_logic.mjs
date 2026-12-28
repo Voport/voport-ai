@@ -616,17 +616,25 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /function renderQuotas\(data\)[\s\S]{0,1600}data-offline-scan="1"[\s\S]{0,1200}launchQrScanner\(\)/, "Whenever active device cannot connect, Home must show Scan QR reconnect button");
   assert.doesNotMatch(appJs, /function openManualDeviceAdd\(\)[\s\S]{0,300}hostInput\.focus\(\)/, "openManualDeviceAdd must not auto-focus input and hide bottom tab bar via IME");
 
-  // 9. iOS standalone PWA must pair black-translucent status bar + 100lvh physical height + overflow:hidden
+  // 9. iOS standalone PWA must pair black-translucent status bar + 100lvh physical height + overflow:hidden + theme-color repaint
   assert.match(indexHtml, /name="apple-mobile-web-app-status-bar-style"\s+content="black-translucent"/, "iOS PWA must use black-translucent status bar for seamless splash/header");
   assert.doesNotMatch(stylesCss, /display-mode:\s*standalone[\s\S]{0,260}overflow:\s*visible/, "iOS standalone PWA must keep html/body overflow hidden to prevent lingering document scrollbar");
+  assert.match(stylesCss, /display-mode:\s*standalone[\s\S]{0,260}overscroll-behavior:\s*none/, "iOS standalone PWA must disable document overscroll bounce");
   assert.match(stylesCss, /display-mode:\s*standalone[\s\S]{0,420}height:\s*100lvh/, "iOS standalone PWA with black-translucent must use 100lvh to prevent bottom black bar gap");
+  assert.match(appJs, /function syncThemeColorMeta\(\)[\s\S]{0,520}replaceChild/, "syncThemeColorMeta must replace <meta name=theme-color> node to force iOS Safari status-bar repaint");
+  assert.match(appJs, /function _performDismissBootOverlay\(\)[\s\S]{0,360}syncThemeColorMeta\(\)/, "Dismissing splash overlay must repaint theme-color so iOS status bar never stays stuck blue");
 
   // 10. Compose image thumbnails must be 64x64px, tap-to-preview via lightbox, with separate x remove button
   assert.match(stylesComposeCss, /\.att-thumb-chip\s*\{[\s\S]{0,120}width:\s*64px;[\s\S]{0,40}height:\s*64px;/, "Compose image thumbnail must be enlarged to 64x64px");
   assert.match(appJs, /function previewSelectedAttachment\(/, "Compose image thumbnail must support tap-to-preview via openImageLightbox");
   assert.match(appJs, /data-preview-att="\$\{idx\}"[\s\S]{0,220}<button[^>]+class="att-thumb-x"[^>]+data-rm-att="\$\{idx\}"/, "Thumbnail tap must preview while corner x button removes");
 
-  // 11. Zero-device onboarding must ONLY display on the .active tab panel (never stack all 3 tabs)
+  // 11. Zero-device onboarding must ONLY display on the .active tab panel & Web CTA scans QR directly
   assert.match(stylesCss, /\.view-panel\.active\.is-zero-device\s*\{/, "Zero-device onboarding rule must be scoped to .view-panel.active");
   assert.doesNotMatch(stylesCss, /(?:^|\n)\.view-panel\.is-zero-device\s*\{\s*display:\s*flex;/, "Unscoped .view-panel.is-zero-device must not override display:none on inactive tabs");
+  assert.match(appJs, /function renderOnboardingCardHtml\([\s\S]{0,450}const primaryAction = "scan";[\s\S]{0,80}const primaryLabel = t\("onboard\.scan_cta"\);/, "Web zero-device onboarding CTA must directly invoke QR scan");
+
+  // 12. Android IME breathing cushion above keyboard (Pixel 7 edge-to-edge)
+  assert.match(stylesCss, /:root\[data-ime="open"\] \.app-shell\s*\{\s*bottom:\s*calc\(var\(--ime-bottom\) \+ 12px\);/, "Compact input shell must keep breathing cushion above Android IME");
+  assert.match(stylesCss, /:root\[data-ime="open"\] #replyReaderDrawer\.is-immersive-chat \.dc-composer-wrap\s*\{\s*padding-bottom:\s*calc\(18px \+ var\(--ime-bottom, 0px\)\);/, "Immersive chat composer must keep breathing cushion above Android IME");
 });
