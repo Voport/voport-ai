@@ -549,6 +549,50 @@ class TestModelDownloader(unittest.TestCase):
             payload2 = json.loads(buf2.getvalue())
             self.assertTrue(payload2["ready"])
 
+    def test_workbuddy_app_exe_match_and_clipboard_free_unicode_inject(self):
+        target = wi.resolve_agent_target("com.tencent.workbuddy", "WorkBuddy")
+        self.assertIn("WorkBuddy-app.exe", target.processes)
+
+        windows = [
+            wi.WindowInfo(hwnd=101, pid=5001, process_name="WorkBuddy-app.exe", title="WorkBuddy", z_order=0),
+        ]
+        matched = wi.match_target_window(windows, target)
+        self.assertIsNotNone(matched)
+        self.assertEqual(matched[1], "win32_process_title")
+
+        # Verify KEYEVENTF_UNICODE builder handles Chinese + Shift+Enter newlines
+        events = wi.build_unicode_text_inputs("回复ok\n下一行")
+        self.assertGreater(len(events), 8)
+        unicode_downs = [e for e in events if (e.union.ki.dwFlags & wi.KEYEVENTF_UNICODE) and not (e.union.ki.dwFlags & wi.KEYEVENTF_KEYUP)]
+        self.assertEqual(len(unicode_downs), len("回复ok") + len("下一行"))
+
+        # Verify desktop inject uses send_unicode_text directly without touching clipboard
+        unicode_sent: list[str] = []
+        combos: list[tuple[int, ...]] = []
+
+        class _UnicodeFakeBackend:
+            def enum_windows(self):
+                return windows
+            def focus_window(self, hwnd):
+                return hwnd == 101
+            def get_clipboard_text(self):
+                return "original_clip"
+            def set_clipboard_text(self, text):
+                raise AssertionError(f"Clipboard should not be touched for short desktop unicode inject: {text!r}")
+            def send_key_combo(self, vk_codes):
+                combos.append(tuple(vk_codes))
+                return True
+            def send_unicode_text(self, text):
+                unicode_sent.append(text)
+                return True
+
+        inj = wi.WindowsChatInjector(backend=_UnicodeFakeBackend(), sleep_fn=lambda _: None)
+        res = inj.inject_target("com.tencent.workbuddy", "WorkBuddy", "回复ok", auto_send=True)
+        self.assertEqual(unicode_sent, ["回复ok"])
+        self.assertEqual(combos, [(wi.VK_RETURN,)])
+        self.assertIn("unicode_direct", res.focus_strategy)
+        self.assertTrue(res.paste_verified)
+
 
 if __name__ == "__main__":
     unittest.main()

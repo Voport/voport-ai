@@ -68,6 +68,7 @@ INPUT_KEYBOARD = 1
 INPUT_HARDWARE = 2
 
 KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
 
 VK_SHIFT = 0x10
 VK_CONTROL = 0x11
@@ -262,10 +263,20 @@ WINDOWS_AGENT_TARGETS: tuple[WindowsAgentTarget, ...] = (
         key="workbuddy",
         display_name="WorkBuddy",
         env_key="WORKBUDDY",
-        processes=("WorkBuddy.exe",),
+        processes=("WorkBuddy.exe", "WorkBuddy-app.exe"),
         title_patterns=("workbuddy", "work buddy"),
         bundle_ids=("com.tencent.workbuddy",),
         aliases=("workbuddy", "work buddy"),
+        terminal_fallback=False,
+    ),
+    WindowsAgentTarget(
+        key="workbuddy-ai",
+        display_name="WorkBuddy AI",
+        env_key="WORKBUDDY_AI",
+        processes=("WorkBuddy AI.exe", "WorkBuddyAI.exe", "WorkBuddy-AI.exe", "WorkBuddyAI-app.exe"),
+        title_patterns=("workbuddy ai",),
+        bundle_ids=("com.workbuddy.workbuddy-ai",),
+        aliases=("workbuddy-ai", "workbuddy ai"),
         terminal_fallback=False,
     ),
     WindowsAgentTarget(
@@ -537,6 +548,36 @@ def build_key_combo_inputs(vk_codes: Sequence[int]) -> list[_INPUT]:
     return events
 
 
+def build_unicode_text_inputs(text: str) -> list[_INPUT]:
+    """Build Win32 SendInput KEYEVENTF_UNICODE sequence (clipboard-free; Shift+Enter for newlines)."""
+    normalized = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    events: list[_INPUT] = []
+    for ch in normalized:
+        if ch == "\n":
+            events.extend(build_key_combo_inputs((VK_SHIFT, VK_RETURN)))
+            continue
+        raw = ch.encode("utf-16-le")
+        for i in range(0, len(raw), 2):
+            code_unit = int.from_bytes(raw[i : i + 2], "little")
+            down = _INPUT()
+            down.type = INPUT_KEYBOARD
+            down.union.ki = _KEYBDINPUT(
+                wVk=0, wScan=code_unit, dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0
+            )
+            up = _INPUT()
+            up.type = INPUT_KEYBOARD
+            up.union.ki = _KEYBDINPUT(
+                wVk=0,
+                wScan=code_unit,
+                dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                time=0,
+                dwExtraInfo=0,
+            )
+            events.append(down)
+            events.append(up)
+    return events
+
+
 class Win32Backend:
     """Real Windows Win32 API backend implemented via stdlib ``ctypes``."""
 
@@ -779,6 +820,22 @@ class Win32Backend:
         sent = self._user32.SendInput(len(events), arr, ctypes.sizeof(_INPUT))
         return int(sent) == len(events)
 
+    def send_unicode_text(self, text: str) -> bool:
+        events = build_unicode_text_inputs(text)
+        if not events:
+            return False
+        # Send in batches of 64 inputs so Electron/Chromium processes smoothly without dropping events
+        batch_size = 64
+        for offset in range(0, len(events), batch_size):
+            chunk = events[offset : offset + batch_size]
+            arr = (_INPUT * len(chunk))(*chunk)
+            sent = self._user32.SendInput(len(chunk), arr, ctypes.sizeof(_INPUT))
+            if int(sent) != len(chunk):
+                return False
+            if offset + batch_size < len(events):
+                time.sleep(0.01)
+        return True
+
 
 class WindowsChatInjector:
     """Windows desktop chat-box injector matching ``MacChatInjector``'s interface."""
@@ -950,23 +1007,43 @@ class WindowsChatInjector:
             backend.send_key_combo((VK_ESCAPE,))
             self._sleep(0.24)
 
-        if not backend.set_clipboard_text(clean):
-            raise ChatInjectionError(
-                f"写入 Windows 剪贴板失败，无法粘贴到 {agent_name}。",
-                code="clipboard_failed",
-                copied_to_clipboard=False,
-            )
+        is_term = is_terminal_process(win.process_name)
+        composer_focused = False
+        if not is_term:
+            composer_focused = self._try_uia_focus_composer(win.hwnd)
+            if composer_focused:
+                self._sleep(0.08)
 
-        shortcut_keys, shortcut_label = self._paste_shortcut_for(win)
-        paste_ok = backend.send_key_combo(shortcut_keys)
-        if not paste_ok:
-            raise ChatInjectionError(
-                f"向 {agent_name} 发送粘贴快捷键（{shortcut_label}）失败。文字已保留在剪贴板，请手动粘贴。",
-                code="send_input_failed",
-                copied_to_clipboard=True,
-            )
+        utf16_units = len(clean.encode("utf-16-le")) // 2
+        used_unicode = False
+        shortcut_label = "unicode_direct"
+        if not is_term and utf16_units <= 600 and hasattr(backend, "send_unicode_text"):
+            try:
+                used_unicode = bool(backend.send_unicode_text(clean))
+            except Exception:
+                used_unicode = False
 
-        self._sleep(0.14)
+        if used_unicode:
+            self._sleep(0.14)
+        else:
+            if not backend.set_clipboard_text(clean):
+                raise ChatInjectionError(
+                    f"写入 Windows 剪贴板失败，无法粘贴到 {agent_name}。",
+                    code="clipboard_failed",
+                    copied_to_clipboard=False,
+                )
+
+            shortcut_keys, shortcut_label = self._paste_shortcut_for(win)
+            paste_ok = backend.send_key_combo(shortcut_keys)
+            if not paste_ok:
+                raise ChatInjectionError(
+                    f"向 {agent_name} 发送粘贴快捷键（{shortcut_label}）失败。文字已保留在剪贴板，请手动粘贴。",
+                    code="send_input_failed",
+                    copied_to_clipboard=True,
+                )
+
+            # Give busy Electron/Chromium renderers extra settle time before submitting/restoring clipboard
+            self._sleep(0.28)
 
         if auto_send:
             sc = (submit_shortcut or "").strip().lower()
@@ -980,11 +1057,12 @@ class WindowsChatInjector:
                 raise ChatInjectionError(
                     f"文字已粘贴到 {agent_name}，但自动发送回车失败，请手动按 Enter 发送。",
                     code="submit_failed",
-                    copied_to_clipboard=True,
+                    copied_to_clipboard=not used_unicode,
                 )
-            self._sleep(0.05)
+            self._sleep(0.08)
 
-        if self._restore_clipboard and previous_clip is not None:
+        if not used_unicode and self._restore_clipboard and previous_clip is not None:
+            self._sleep(0.12)
             try:
                 backend.set_clipboard_text(previous_clip)
             except Exception:
@@ -995,10 +1073,10 @@ class WindowsChatInjector:
             agent_name=agent_name,
             bundle_id=bundle_id,
             app_name=win.process_name or agent_name,
-            focus_strategy=f"{match_strategy}:{shortcut_label}",
-            focused_role="terminal" if is_terminal_process(win.process_name) else "window",
+            focus_strategy=f"{match_strategy}:{'uia_composer:' if composer_focused else ''}{shortcut_label}",
+            focused_role="terminal" if is_term else ("composer" if composer_focused else "window"),
             focused_label=win.title,
-            paste_verified=True,
+            paste_verified=bool(composer_focused or used_unicode or is_term or sys.platform != "win32"),
         )
 
     def inspect_prompt(self, bundle_id: str) -> dict[str, object]:
@@ -1015,6 +1093,81 @@ class WindowsChatInjector:
     ) -> dict[str, object]:
         del bundle_id, action, option_indices, option_label, answers
         return {"ok": False, "error": "windows_prompt_fallback_to_chat"}
+
+    def _try_uia_focus_composer(self, hwnd: int) -> bool:
+        """Best-effort Windows UIA focus & click on the bottom main chat composer input."""
+        if sys.platform != "win32":
+            return False
+        import subprocess as _sp
+
+        ps_script = (
+            "Add-Type -AssemblyName UIAutomationClient; "
+            "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; "
+            "public class VoPortMouse { "
+            "[DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X, int Y); "
+            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e); "
+            "}'; "
+            f"$root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]{int(hwnd)}); "
+            "if ($null -eq $root) { exit 2 }; "
+            "$wr = $root.Current.BoundingRectangle; "
+            "$condEdit = New-Object System.Windows.Automation.PropertyCondition("
+            "[System.Windows.Automation.AutomationElement]::ControlTypeProperty, "
+            "[System.Windows.Automation.ControlType]::Edit); "
+            "$condDoc = New-Object System.Windows.Automation.PropertyCondition("
+            "[System.Windows.Automation.AutomationElement]::ControlTypeProperty, "
+            "[System.Windows.Automation.ControlType]::Document); "
+            "$cond = New-Object System.Windows.Automation.OrCondition($condEdit, $condDoc); "
+            "$els = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond); "
+            "$best = $null; $bestScore = -1.0; "
+            "foreach ($e in $els) { "
+            "  try { "
+            "    if (-not $e.Current.IsEnabled -or $e.Current.IsOffscreen) { continue } "
+            "    $r = $e.Current.BoundingRectangle; "
+            "    if ($r.Width -lt 120 -or $r.Height -lt 16) { continue } "
+            "    $relY = if ($wr.Height -gt 0) { (($r.Top + $r.Height/2) - $wr.Top) / $wr.Height } else { 0.5 }; "
+            "    $relW = if ($wr.Width -gt 0) { $r.Width / $wr.Width } else { 0.5 }; "
+            "    if ($relY -lt 0.40) { continue } "
+            "    $score = $relY * 100.0 + $relW * 60.0; "
+            "    if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) { $score += 25.0 } "
+            "    if ($score -gt $bestScore) { $bestScore = $score; $best = $e } "
+            "  } catch {} "
+            "}; "
+            "if ($null -ne $best) { "
+            "  try { $best.SetFocus() } catch {}; "
+            "  $br = $best.Current.BoundingRectangle; "
+            "  $cx = [int]($br.Left + [Math]::Min([Math]::Max($br.Width * 0.55, 24), $br.Width - 16)); "
+            "  $cy = [int]($br.Top + [Math]::Min([Math]::Max($br.Height * 0.45, 10), $br.Height - 8)); "
+            "  [VoPortMouse]::SetCursorPos($cx, $cy) | Out-Null; "
+            "  [VoPortMouse]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); "
+            "  [VoPortMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); "
+            "  exit 0 "
+            "}; "
+            "if ($wr.Width -gt 240 -and $wr.Height -gt 200) { "
+            "  $fx = [int]($wr.Left + $wr.Width * 0.58); "
+            "  $fy = [int]($wr.Bottom - 72); "
+            "  [VoPortMouse]::SetCursorPos($fx, $fy) | Out-Null; "
+            "  [VoPortMouse]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); "
+            "  [VoPortMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); "
+            "  exit 0 "
+            "}; "
+            "exit 1"
+        )
+        try:
+            si = _sp.STARTUPINFO()
+            si.dwFlags |= _sp.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            res = _sp.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                stdin=_sp.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=3.5,
+                creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0x08000000),
+                startupinfo=si,
+            )
+            return res.returncode == 0
+        except Exception:
+            return False
 
     def _try_uia_project_new_session(self, hwnd: int, project_hint: str) -> bool:
         """Best-effort Windows UIA click on project-scoped 'New chat in <project>' button."""
