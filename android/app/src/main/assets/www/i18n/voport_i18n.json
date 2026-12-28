@@ -5393,6 +5393,54 @@
       "ja": "ペアリングQRコードの有効期限が切れたか使用済みです。PC側を更新して再スキャンしてください。",
       "ko": "페어링 QR 코드가 만료되었거나 이미 사용되었습니다. PC에서 새로고침 후 다시 스캔하세요.",
       "es": "El QR de vinculación caducó o ya fue usado. Actualiza el QR en tu equipo y escanea de nuevo."
+    },
+    "mermaid.diagram": {
+      "zh-CN": "图表",
+      "zh-TW": "圖表",
+      "en": "Diagram",
+      "ja": "図表",
+      "ko": "다이어그램",
+      "es": "Diagrama"
+    },
+    "mermaid.source": {
+      "zh-CN": "源码",
+      "zh-TW": "原始碼",
+      "en": "Source",
+      "ja": "ソース",
+      "ko": "소스",
+      "es": "Código"
+    },
+    "mermaid.zoom": {
+      "zh-CN": "放大查看",
+      "zh-TW": "放大檢視",
+      "en": "Zoom",
+      "ja": "拡大表示",
+      "ko": "확대 보기",
+      "es": "Ampliar"
+    },
+    "mermaid.reset": {
+      "zh-CN": "重置",
+      "zh-TW": "重設",
+      "en": "Reset",
+      "ja": "リセット",
+      "ko": "초기화",
+      "es": "Restablecer"
+    },
+    "mermaid.rendering": {
+      "zh-CN": "正在渲染图表…",
+      "zh-TW": "正在渲染圖表…",
+      "en": "Rendering diagram…",
+      "ja": "図表を描画中…",
+      "ko": "다이어그램 렌더링 중…",
+      "es": "Renderizando diagrama…"
+    },
+    "mermaid.hint": {
+      "zh-CN": "双指缩放 · 单指拖动查看",
+      "zh-TW": "雙指縮放 · 單指拖曳檢視",
+      "en": "Pinch to zoom · Drag to pan",
+      "ja": "ピンチで拡大縮小 · ドラッグで移動",
+      "ko": "두 손가락 확대/축소 · 드래그 이동",
+      "es": "Pellizca para zoom · Arrastra para mover"
     }
   }
 }

@@ -552,4 +552,8 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,900}data-dismiss-queue/, "Full-Screen Chat queue bar must match data-dismiss-queue attribute");
   assert.match(appJs, /immersiveQueueBar"\)\.addEventListener\("click"[\s\S]{0,300}data-steer-id/, "Full-Screen Chat queue bar must match data-steer-id attribute");
   assert.match(appJs, /if \(!shouldShowCompose && !state\.readerImmersive && state\.composeTrayOpen\)/, "updateComposeMeta must not auto-close the + tray during 3s polls while Full-Screen Chat is open");
+  assert.match(appJs, /function hydrateMermaidBlocks\(/, "Full-Screen Chat must hydrate Mermaid code blocks offline");
+  assert.match(appJs, /securityLevel:\s*"strict"/, "Mermaid renderer must enforce strict securityLevel against XSS");
+  assert.match(appJs, /function openMermaidLightbox\(/, "Mermaid diagrams must support full-screen pinch-zoom & drag viewer");
+  assert.ok(fs.existsSync(path.join(wwwDir, "vendor", "mermaid.min.js")), "Offline vendor/mermaid.min.js must be bundled");
 });

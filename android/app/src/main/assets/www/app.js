@@ -1665,6 +1665,253 @@
   }
 
   const _authMediaBlobCache = new Map();
+  let _mermaidLoadPromise = null;
+  let _mermaidInitTheme = "";
+  let _mermaidSeq = 0;
+  const _mermaidSvgCache = new Map();
+
+  function isAppDarkThemeActive() {
+    const mode = document.documentElement.getAttribute("data-theme") || state.theme || "auto";
+    if (mode === "dark") return true;
+    if (mode === "light") return false;
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+
+  function ensureMermaidLoaded() {
+    if (window.mermaid && typeof window.mermaid.render === "function") {
+      return Promise.resolve(window.mermaid);
+    }
+    if (_mermaidLoadPromise) return _mermaidLoadPromise;
+    _mermaidLoadPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "vendor/mermaid.min.js";
+      s.async = true;
+      s.onload = () => {
+        if (window.mermaid && typeof window.mermaid.render === "function") resolve(window.mermaid);
+        else reject(new Error("mermaid unavailable"));
+      };
+      s.onerror = () => {
+        _mermaidLoadPromise = null;
+        reject(new Error("failed to load mermaid.min.js"));
+      };
+      document.head.appendChild(s);
+    });
+    return _mermaidLoadPromise;
+  }
+
+  function openMermaidLightbox(svgHtml) {
+    if (!svgHtml) return;
+    let overlay = $("mermaidZoomOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "mermaidZoomOverlay";
+      overlay.className = "mermaid-zoom-overlay";
+      overlay.innerHTML = `
+        <div class="mermaid-zoom-bar">
+          <div class="mermaid-zoom-controls">
+            <button type="button" class="mermaid-zoom-btn" data-mz="out" aria-label="Zoom Out">−</button>
+            <span class="mermaid-zoom-pct mono" id="mermaidZoomPct">100%</span>
+            <button type="button" class="mermaid-zoom-btn" data-mz="in" aria-label="Zoom In">+</button>
+            <button type="button" class="mermaid-zoom-btn mermaid-zoom-reset" data-mz="reset"></button>
+          </div>
+          <button type="button" class="mermaid-zoom-close" data-mz="close" aria-label="Close">✕</button>
+        </div>
+        <div class="mermaid-zoom-viewport" id="mermaidZoomViewport">
+          <div class="mermaid-zoom-canvas" id="mermaidZoomCanvas"></div>
+        </div>
+        <div class="mermaid-zoom-hint" id="mermaidZoomHint"></div>
+      `;
+      document.body.appendChild(overlay);
+
+      const vp = $("mermaidZoomViewport");
+      const canvas = $("mermaidZoomCanvas");
+      const st = { scale: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, stx: 0, sty: 0, pinching: false, pDist: 0, pScale: 1, lastTap: 0 };
+      overlay._mzState = st;
+
+      const applyTransform = () => {
+        st.scale = Math.max(0.4, Math.min(5.0, st.scale));
+        if (canvas) canvas.style.transform = `translate3d(${st.tx}px, ${st.ty}px, 0) scale(${st.scale})`;
+        const pctEl = $("mermaidZoomPct");
+        if (pctEl) pctEl.textContent = `${Math.round(st.scale * 100)}%`;
+      };
+      overlay._mzApply = applyTransform;
+
+      const resetView = () => {
+        st.scale = 1;
+        st.tx = 0;
+        st.ty = 0;
+        applyTransform();
+      };
+      overlay._mzReset = resetView;
+
+      overlay.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-mz]");
+        if (!btn) return;
+        const act = btn.getAttribute("data-mz");
+        if (act === "close") { overlay.hidden = true; return; }
+        if (act === "in") { st.scale *= 1.3; applyTransform(); }
+        else if (act === "out") { st.scale /= 1.3; applyTransform(); }
+        else if (act === "reset") { resetView(); }
+      });
+
+      if (vp) {
+        const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        vp.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 2) {
+            st.pinching = true;
+            st.dragging = false;
+            st.pDist = touchDist(e.touches[0], e.touches[1]) || 1;
+            st.pScale = st.scale;
+          } else if (e.touches.length === 1) {
+            const now = Date.now();
+            if (now - st.lastTap < 280) {
+              st.scale = st.scale > 1.35 ? 1 : 2.2;
+              if (st.scale === 1) { st.tx = 0; st.ty = 0; }
+              applyTransform();
+              st.lastTap = 0;
+              return;
+            }
+            st.lastTap = now;
+            st.dragging = true;
+            st.pinching = false;
+            st.sx = e.touches[0].clientX;
+            st.sy = e.touches[0].clientY;
+            st.stx = st.tx;
+            st.sty = st.ty;
+          }
+        }, { passive: true });
+        vp.addEventListener("touchmove", (e) => {
+          if (st.pinching && e.touches.length === 2) {
+            e.preventDefault();
+            const d = touchDist(e.touches[0], e.touches[1]);
+            if (d > 0) {
+              st.scale = st.pScale * (d / st.pDist);
+              applyTransform();
+            }
+          } else if (st.dragging && e.touches.length === 1) {
+            e.preventDefault();
+            st.tx = st.stx + (e.touches[0].clientX - st.sx);
+            st.ty = st.sty + (e.touches[0].clientY - st.sy);
+            applyTransform();
+          }
+        }, { passive: false });
+        vp.addEventListener("touchend", () => { st.dragging = false; st.pinching = false; });
+
+        // Mouse drag & wheel zoom support for Web / desktop
+        vp.addEventListener("mousedown", (e) => {
+          st.dragging = true;
+          st.sx = e.clientX;
+          st.sy = e.clientY;
+          st.stx = st.tx;
+          st.sty = st.ty;
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!st.dragging || overlay.hidden) return;
+          st.tx = st.stx + (e.clientX - st.sx);
+          st.ty = st.sty + (e.clientY - st.sy);
+          applyTransform();
+        });
+        window.addEventListener("mouseup", () => { st.dragging = false; });
+        vp.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          st.scale *= e.deltaY < 0 ? 1.15 : 0.87;
+          applyTransform();
+        }, { passive: false });
+      }
+    }
+    const resetBtn = overlay.querySelector('[data-mz="reset"]');
+    if (resetBtn) resetBtn.textContent = t("mermaid.reset");
+    const hintEl = $("mermaidZoomHint");
+    if (hintEl) hintEl.textContent = t("mermaid.hint");
+    const canvas = $("mermaidZoomCanvas");
+    if (canvas) canvas.innerHTML = svgHtml;
+    overlay.hidden = false;
+    if (typeof overlay._mzReset === "function") overlay._mzReset();
+  }
+
+  function hydrateMermaidBlocks(container) {
+    if (!container) return;
+    const cards = Array.from(container.querySelectorAll("[data-mermaid-card]"));
+    if (!cards.length) return;
+    const theme = isAppDarkThemeActive() ? "dark" : "default";
+
+    cards.forEach((card) => {
+      if (card.dataset.mermaidBound === "1") return;
+      card.dataset.mermaidBound = "1";
+      const stage = card.querySelector("[data-mermaid-stage]");
+      const pre = card.querySelector("pre.md-pre");
+      const toggleBtn = card.querySelector("[data-mermaid-toggle]");
+      const zoomBtn = card.querySelector("[data-mermaid-zoom]");
+
+      if (toggleBtn && stage && pre) {
+        toggleBtn.addEventListener("click", () => {
+          const showingSource = !pre.hidden;
+          pre.hidden = showingSource;
+          stage.hidden = !showingSource;
+          toggleBtn.textContent = showingSource ? t("mermaid.source") : t("mermaid.diagram");
+        });
+      }
+      const openZoom = () => {
+        if (!stage) return;
+        const svg = stage.querySelector("svg");
+        if (svg) openMermaidLightbox(svg.outerHTML);
+      };
+      if (zoomBtn) zoomBtn.addEventListener("click", openZoom);
+      if (stage) stage.addEventListener("click", openZoom);
+    });
+
+    ensureMermaidLoaded().then(async (m) => {
+      if (_mermaidInitTheme !== theme) {
+        m.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme,
+          flowchart: { useMaxWidth: false, htmlLabels: true },
+        });
+        _mermaidInitTheme = theme;
+      }
+      for (const card of cards) {
+        const stage = card.querySelector("[data-mermaid-stage]");
+        const pre = card.querySelector("pre.md-pre");
+        const codeEl = pre ? pre.querySelector("code") : null;
+        if (!stage || !codeEl) continue;
+        const src = (codeEl.textContent || "").trim();
+        if (!src) continue;
+        const cacheKey = `${theme}:${src}`;
+        if (_mermaidSvgCache.has(cacheKey)) {
+          stage.innerHTML = _mermaidSvgCache.get(cacheKey);
+          continue;
+        }
+        try {
+          const uid = "vp_mmd_" + (++_mermaidSeq);
+          const rendered = await m.render(uid, src);
+          const svg = (rendered && rendered.svg) ? rendered.svg : "";
+          if (svg) {
+            if (_mermaidSvgCache.size > 40) {
+              const fk = _mermaidSvgCache.keys().next().value;
+              _mermaidSvgCache.delete(fk);
+            }
+            _mermaidSvgCache.set(cacheKey, svg);
+            stage.innerHTML = svg;
+          }
+        } catch (_) {
+          // Fallback cleanly to source view if Mermaid syntax is incomplete/invalid
+          if (pre) pre.hidden = false;
+          stage.hidden = true;
+          const tBtn = card.querySelector("[data-mermaid-toggle]");
+          if (tBtn) tBtn.textContent = t("mermaid.diagram");
+        }
+      }
+    }).catch(() => {
+      cards.forEach((card) => {
+        const stage = card.querySelector("[data-mermaid-stage]");
+        const pre = card.querySelector("pre.md-pre");
+        if (pre) pre.hidden = false;
+        if (stage) stage.hidden = true;
+      });
+    });
+  }
+
   function hydrateAuthReplyImages(container) {
     if (!container) return;
     const tok = state.readerTargetToken || state.activeToken || "";
@@ -2032,6 +2279,9 @@
       codeInnerHtml = escapeHtml(cleanCode);
     }
     const langLabel = escapeHtml(lang || "code");
+    if (langLow === "mermaid" && cleanCode.trim()) {
+      return `<div class="md-code-wrap md-mermaid-card" data-mermaid-card="1"><div class="md-code-head"><span class="md-code-lang">Mermaid</span><div class="md-mermaid-acts"><button type="button" class="md-code-copy" data-mermaid-zoom="1">${escapeHtml(t("mermaid.zoom"))}</button><button type="button" class="md-code-copy" data-mermaid-toggle="1">${escapeHtml(t("mermaid.source"))}</button><button type="button" class="md-code-copy" data-copy-code="1">${escapeHtml(t("common.copy"))}</button></div></div><div class="md-mermaid-stage" data-mermaid-stage="1"><div class="md-mermaid-loading">${escapeHtml(t("mermaid.rendering"))}</div></div><pre class="md-pre" hidden><code>${codeInnerHtml}</code></pre></div>`;
+    }
     return `<div class="md-code-wrap"><div class="md-code-head"><span class="md-code-lang">${langLabel}</span><button type="button" class="md-code-copy" data-copy-code="1">${escapeHtml(t("common.copy"))}</button></div><pre class="md-pre"><code>${codeInnerHtml}</code></pre></div>`;
   }
 
@@ -2439,6 +2689,7 @@
       });
     });
     hydrateAuthReplyImages(body);
+    hydrateMermaidBlocks(body);
     body.querySelectorAll("[data-preview-img]").forEach((img) => {
       img.addEventListener("click", (e) => {
         e.preventDefault();

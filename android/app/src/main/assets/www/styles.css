@@ -7604,6 +7604,117 @@ html.immersive-chat-lock body {
   border-radius: 0;
 }
 
+/* ==================== MERMAID DIAGRAM CARD & ZOOM VIEWER ==================== */
+.md-mermaid-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.md-mermaid-stage {
+  padding: 12px 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface);
+  cursor: zoom-in;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.md-mermaid-stage svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.md-mermaid-loading {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  padding: 14px 8px;
+}
+.mermaid-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mermaid-zoom-overlay[hidden] { display: none !important; }
+.mermaid-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(10px + var(--inset-top, 0px)) 14px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+}
+.mermaid-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mermaid-zoom-btn,
+.mermaid-zoom-close {
+  border: 1px solid var(--line);
+  background: var(--surface-2, var(--surface));
+  color: var(--ink);
+  border-radius: 9px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mermaid-zoom-reset {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.mermaid-zoom-pct {
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  min-width: 44px;
+  text-align: center;
+}
+.mermaid-zoom-viewport {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+  padding: 16px;
+}
+.mermaid-zoom-viewport:active { cursor: grabbing; }
+.mermaid-zoom-canvas {
+  transform-origin: center center;
+  will-change: transform;
+  max-width: 100%;
+  max-height: 100%;
+}
+.mermaid-zoom-canvas svg {
+  max-width: 94vw;
+  max-height: 76vh;
+  height: auto;
+  display: block;
+}
+.mermaid-zoom-hint {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  padding: 8px 12px calc(10px + var(--inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
 
 
 
