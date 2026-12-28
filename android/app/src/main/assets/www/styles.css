@@ -1552,6 +1552,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   align-items: stretch;
   justify-content: stretch;
   padding: 0;
+  background: var(--bg);
 }
 #replyReaderDrawer.is-immersive-chat .reply-reader-card {
   width: 100%;
@@ -1686,6 +1687,9 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   outline: none !important;
   box-shadow: none !important;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .dc-textarea:focus {
   outline: none !important;

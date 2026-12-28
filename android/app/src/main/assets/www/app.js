@@ -3203,6 +3203,9 @@
     document.documentElement.classList.add("immersive-chat-lock");
     const vv = window.visualViewport;
     if (!vv) return;
+    const wasKbOpen = drawer.classList.contains("kb-open");
+    const vvTop = Math.max(0, Math.round(vv.offsetTop || 0));
+    const vvHeight = Math.max(240, Math.round(vv.height));
     const kbOpen = (window.innerHeight - vv.height) > 90;
     drawer.classList.toggle("kb-open", kbOpen);
     drawer.classList.toggle("vv-shrunk", kbOpen);
@@ -3215,13 +3218,17 @@
       try { if (window.scrollY !== 0) window.scrollTo(0, 0); } catch (_) {}
       return;
     }
+    // Track visualViewport.offsetTop on iOS Safari/PWA so scrolling inside a long
+    // multi-line textarea never detaches the drawer above the status bar or exposes
+    // the underlying .app-shell session list between the composer and keyboard.
     drawer.style.minHeight = "0px";
-    drawer.style.top = "0px";
-    drawer.style.height = `${Math.max(240, Math.round(vv.height))}px`;
+    drawer.style.top = `${vvTop}px`;
+    drawer.style.height = `${vvHeight}px`;
     drawer.style.bottom = "auto";
-    try { window.scrollTo(0, 0); } catch (_) {}
-    const body = $("replyReaderBody");
-    if (body) body.scrollTop = body.scrollHeight;
+    if (!wasKbOpen) {
+      const body = $("replyReaderBody");
+      if (body) body.scrollTop = body.scrollHeight;
+    }
   }
 
   function resetImmersiveViewport() {
@@ -11808,6 +11815,9 @@
       $("immersiveDraftInput").addEventListener("blur", () => {
         setTimeout(syncImmersiveViewport, 120);
       });
+      $("immersiveDraftInput").addEventListener("scroll", () => {
+        requestAnimationFrame(syncImmersiveViewport);
+      }, { passive: true });
     }
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", syncImmersiveViewport);

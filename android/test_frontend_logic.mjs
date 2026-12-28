@@ -637,4 +637,8 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   // 12. Android IME breathing cushion above keyboard (Pixel 7 edge-to-edge)
   assert.match(stylesCss, /:root\[data-ime="open"\] \.app-shell\s*\{\s*bottom:\s*calc\(var\(--ime-bottom\) \+ 12px\);/, "Compact input shell must keep breathing cushion above Android IME");
   assert.match(stylesCss, /:root\[data-ime="open"\] #replyReaderDrawer\.is-immersive-chat \.dc-composer-wrap\s*\{\s*padding-bottom:\s*calc\(18px \+ var\(--ime-bottom, 0px\)\);/, "Immersive chat composer must keep breathing cushion above Android IME");
+
+  // 13. iOS Web/PWA full-screen chat must track visualViewport.offsetTop & contain textarea scroll
+  assert.match(appJs, /function syncImmersiveViewport\(\)[\s\S]{0,900}const vvTop = Math\.max\(0, Math\.round\(vv\.offsetTop \|\| 0\)\);[\s\S]{0,1000}drawer\.style\.top = `\$\{vvTop\}px`;/, "syncImmersiveViewport must track visualViewport.offsetTop when keyboard is open so textarea scroll never detaches drawer");
+  assert.match(stylesCss, /\.dc-textarea\s*\{[\s\S]{0,420}overscroll-behavior:\s*contain;/, "Immersive chat textarea must contain overscroll to prevent iOS visual viewport panning");
 });
