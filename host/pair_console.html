@@ -548,8 +548,8 @@
         <path d="M34 3L22 8.5L27.6 10.7L29.8 16L34 3Z" fill="currentColor"/>
       </svg>
       <div class="brand-meta">
-        <div class="brand-name"><span>VoPort AI</span><span class="live-dot" title="运行中"></span></div>
-        <div class="brand-host" id="host-name">__VOPORT_NAME_ESC__ · :__VOPORT_PORT_INT__</div>
+        <div class="brand-name"><span>VoPort AI</span></div>
+        <div class="brand-host" id="host-name">__VOPORT_NAME_ESC__</div>
       </div>
     </div>
 
@@ -768,7 +768,7 @@
           <div class="list-row">
             <div class="row-main">
               <div class="row-title"><span data-i18n="net_token_title">访问令牌认证</span><span id="auth-badge" class="badge __VOPORT_STATUS_CLASS__">__VOPORT_STATUS_TEXT__</span></div>
-              <div class="row-desc">Token：<code id="token-val" style="font-family:var(--mono)">__VOPORT_TOKEN_DISPLAY__</code></div>
+              <div class="row-desc" id="token-val" data-raw="__VOPORT_TOKEN_DISPLAY__" data-i18n="net_token_desc">每台手机独立令牌 · 轮换将吊销全部设备</div>
             </div>
             <div class="row-actions">
               <button type="button" class="primary" id="rotate-btn" title="开启/轮换访问令牌" data-i18n="btn_rotate">轮换令牌</button>
@@ -800,7 +800,7 @@
           <div class="list-row">
             <div class="row-main">
               <div class="row-title" data-i18n="sys_env_title">系统权限与日志</div>
-              <div class="row-desc">__VOPORT_OS_ESC__ · :__VOPORT_PORT_INT__</div>
+              <div class="row-desc">__VOPORT_OS_ESC__</div>
             </div>
             <div class="row-actions">
               <button type="button" id="open-logs-btn" data-i18n="btn_open_logs">打开日志目录</button>
@@ -1012,6 +1012,7 @@
       g_network: '网络与安全（点击地址可切换网页直连码 IP）',
       net_hosts_title: '本机监听地址',
       net_token_title: '访问令牌认证',
+      net_token_desc: '每台手机独立令牌 · 轮换将吊销全部设备',
       btn_rotate: '轮换令牌',
       g_system: '系统与版本',
       sys_ver_title: 'VoPort 桌面端版本',
@@ -1078,6 +1079,7 @@
       g_network: 'Network & Security (click an address to switch QR IP)',
       net_hosts_title: 'Listening Addresses',
       net_token_title: 'Access Token Auth',
+      net_token_desc: 'Per-device tokens · Rotating revokes all devices',
       btn_rotate: 'Rotate Token',
       g_system: 'System & Version',
       sys_ver_title: 'VoPort Desktop Version',
@@ -1169,7 +1171,7 @@
   renderQrMode();
   const tokenVal = document.getElementById('token-val');
   function getActiveToken() {
-    const t = (tokenVal && tokenVal.textContent || '').trim();
+    const t = (tokenVal && (tokenVal.dataset.raw || tokenVal.textContent) || '').trim();
     return (t && !t.startsWith('（')) ? t : '';
   }
   function apiFetch(url, opts) {
@@ -1863,8 +1865,8 @@
     renderQrMode();
     authBadge.className = 'badge badge-ok';
     authBadge.textContent = pairLang === 'en' ? 'Token Auth Enabled' : '已开启访问令牌认证';
-    if (data.token) {
-      tokenVal.textContent = data.token;
+    if (data.token && tokenVal) {
+      tokenVal.dataset.raw = data.token;
     }
     renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
     markQrFresh(data.pair_code_ttl || 120);
