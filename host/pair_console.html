@@ -573,6 +573,12 @@
         </svg>
         <span data-i18n="nav_settings">本机设置</span>
       </button>
+      <button type="button" class="nav-item" data-pair-nav="about" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+        </svg>
+        <span data-i18n="nav_about">关于与更新</span>
+      </button>
     </nav>
   </aside>
 
@@ -762,7 +768,10 @@
           </div>
         </div>
       </div>
+    </section>
 
+    <section id="view-about" class="view" aria-label="关于与更新">
+      <h1 class="page-heading" data-i18n="h_about">关于与更新</h1>
       <div class="section-group">
         <div class="group-head"><span class="group-title" data-i18n="g_system">系统与版本</span></div>
         <div class="list-card" id="update-card">
@@ -902,7 +911,7 @@
   });
   const sideVerBtn = document.getElementById('side-ver-btn');
   if (sideVerBtn) sideVerBtn.addEventListener('click', function() {
-    const s = document.querySelector('[data-pair-nav="settings"]');
+    const s = document.querySelector('[data-pair-nav="about"]');
     if (s) s.click();
   });
   const themeBtn = document.getElementById('pair-theme-btn');
@@ -946,6 +955,7 @@
       nav_balances: '额度中心',
       nav_devices: '设备与队列',
       nav_settings: '本机设置',
+      nav_about: '关于与更新',
       btn_copy: '复制',
       apk_title: 'Android 客户端',
       apk_hover_title: '安卓手机扫码下载 APK',
@@ -977,6 +987,7 @@
       g_queues: '待发任务队列',
       queues_empty: '当前没有待发队列',
       h_settings: '本机设置',
+      h_about: '关于与更新',
       g_voice_storage: '语音与存储',
       voice_title: '离线语音识别',
       voice_desc: '约 230 MB 离线模型，手机语音本机转写，零云端上传。',
@@ -1010,6 +1021,7 @@
       nav_balances: 'Quota Hub',
       nav_devices: 'Devices & Queue',
       nav_settings: 'Settings',
+      nav_about: 'About & Updates',
       btn_copy: 'Copy',
       apk_title: 'Android App',
       apk_hover_title: 'Scan on Android to Download APK',
@@ -1041,6 +1053,7 @@
       g_queues: 'Pending Task Queue',
       queues_empty: 'No pending tasks in queue',
       h_settings: 'Settings',
+      h_about: 'About & Updates',
       g_voice_storage: 'Voice & Storage',
       voice_title: 'Offline Speech Recognition',
       voice_desc: '~230 MB offline model — voice is transcribed locally with zero cloud upload.',
