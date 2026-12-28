@@ -10243,7 +10243,13 @@
     const canScan = hasNativeQrScanner();
     const primaryAction = "scan";
     const primaryLabel = t("onboard.scan_cta");
-    const webHintHtml = canScan ? "" : `<div class="onboard-web-hint">${escapeHtml(t("onboard.web_hint"))}</div>`;
+    const isStandalonePwa = !canScan && !!(
+      (window.navigator && window.navigator.standalone === true)
+      || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+    );
+    const webHintHtml = canScan
+      ? ""
+      : `<div class="onboard-web-hint">${escapeHtml(t(isStandalonePwa ? "onboard.pwa_hint" : "onboard.web_hint"))}</div>`;
     return `
       <div class="onboard-card">
         <div class="onboard-hero-icon" aria-hidden="true">

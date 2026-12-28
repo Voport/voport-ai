@@ -3946,6 +3946,14 @@
       "ko": "팁: iPhone/브라우저에서는 기본 카메라로 PC의 웹 직결 QR을 스캔해 바로 연결할 수도 있습니다.",
       "es": "Tip: en iOS o navegador, también puedes escanear el QR Web con la cámara del sistema."
     },
+    "onboard.pwa_hint": {
+      "en": "Home Screen app has separate storage from Safari — scan once here to save permanently.",
+      "zh-CN": "主屏幕图标与 Safari 存储独立，首次打开扫码一次即可永久保存。",
+      "zh-TW": "主畫面圖示與 Safari 儲存空間獨立，首次開啟掃碼一次即可永久保存。",
+      "ja": "ホーム画面アプリは Safari と保存領域が独立しています。ここで一度スキャンすれば永久保存されます。",
+      "ko": "홈 화면 앱은 Safari와 저장 공간이 분리되어 있습니다. 여기서 한 번 스캔하면 영구 저장됩니다.",
+      "es": "La app de pantalla de inicio tiene almacenamiento separado de Safari: escanea una vez aquí para guardarlo."
+    },
     "onboard.manual_link": {
       "en": "Enter IP manually",
       "zh-CN": "手动输入地址",
