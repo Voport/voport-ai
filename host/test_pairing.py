@@ -472,7 +472,7 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertNotIn("resizable=False", tray_src)
         self.assertIn("resizable=True", tray_src)
         self.assertIn("重启桥接服务", tray_src)
-        self.assertIn("打开日志目录", tray_src)
+        self.assertNotIn("打开日志目录", tray_src)
 
         pair_html = ms.render_pair_page_html(self.state.pair_info(self.port))
         self.assertIn('data-pair-nav="balances"', pair_html)

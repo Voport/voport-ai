@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
+**Big milestone! VoPort AI hits `1.5.0` — and this one is all about two things we care deeply about: reading AI answers should feel like a joy, and controlling your computer from your phone should feel rock-solid safe.**
+
+Over the past few releases we've been shipping nonstop, and `v1.5.0` brings that whole wave of polish together into our sharpest, safest, most fun-to-use release yet.
+
+### Highlights & Reading Experience
+- **Crisp Offline Mermaid Diagrams on Your Phone**: Tired of staring at raw `mermaid` code blocks when your Agent draws an architecture graph or sequence diagram? VoPort now renders Mermaid diagrams completely offline right inside Full-Screen Chat — tap any diagram to jump into a fullscreen pinch-to-zoom & pan viewer with true SVG layout resizing (so every box and arrow stays Retina-sharp instead of turning into a blurry zoomed bitmap!).
+- **Polished 6-Language Experience Everywhere**: Cleaned up every last untranslated wallet label (`Trial` / `Pay-as-you-go`), Settings subpage header, and Reader copy/send toast so switching languages feels genuinely native from top to bottom.
+
+### Security Built for Real Peace of Mind
+- **One-Time QR Pairing & Per-Device Independent Tokens**: Scanning a QR code now exchanges a short-lived, single-use `pair_code` for a dedicated per-phone access token — revoke one phone anytime without kicking off your other devices.
+- **Zero-Idle Expiring QR & Cleaner Desktop Console**: No more plaintext tokens sitting on screen and no more background QR polling. Expired QR codes gently frost over in both light and dark mode until you tap to refresh; UDP broadcast chatter is turned off, `401` brute-force rate-limiting is on, and media endpoints require proper header authentication.
+- **Clipboard-Free macOS Message Injection**: Normal text messages on macOS are now typed cleanly via `CGEvent` Unicode without ever touching your system clipboard — say goodbye to stale clipboard snippets accidentally getting pasted into the wrong chat!
+
+### Desktop Companion Polish
+- **Persistent Paired Devices with Live Presence**: Your paired phones now stay cleanly remembered across desktop restarts with live green online / muted offline status dots.
+- **Dedicated About & Updates Tab**: Split System & Version into its own clean **About & Updates** sidebar tab and trimmed redundant tray menu clutter so the desktop app feels calm and effortless.
+
 ## [1.4.9] - 2026-12-28
 
 ### Security
