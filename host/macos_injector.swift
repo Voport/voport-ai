@@ -1456,13 +1456,44 @@ struct NewSessionResult {
     let errorMessage: String?
 }
 
+// 只接受带完整项目名的新建操作，避免同名片段、无标签按钮或归档操作被误选。
+func matchesCodexProjectChat(_ labels: [String], project: String) -> Bool {
+    let allowed: Set<String> = [
+        "在 \(project) 中开始新对话", "在 \(project) 中开始新聊天", "在 \(project) 中创建新聊天",
+        "start new chat in \(project)", "new chat in \(project)", "new thread in \(project)"
+    ]
+    return labels.contains(where: allowed.contains) && !labels.contains { label in
+        !allowed.contains(label) && ["归档", "删除", "archive", "delete"].contains(where: label.contains)
+    }
+}
+
+// 执行前重新读取控件，只向已确认的新建按钮发送辅助功能操作，不点击屏幕坐标。
+func pressCodexProjectChat(_ button: AXUIElement, project: String) -> NewSessionResult {
+    let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].map {
+        axString(button, $0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+    guard matchesCodexProjectChat(labels, project: project),
+          AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {
+        return NewSessionResult(strategy: "", errorCode: "project_new_session_not_found",
+                                errorMessage: "无法确认或操作 Codex 项目「\(project)」的新建按钮，已停止发送")
+    }
+    usleep(420_000)
+    return NewSessionResult(strategy: "ax_codex_project_new_session", errorCode: nil, errorMessage: nil)
+}
+
 func triggerNewSessionInWindow(
     win: AXUIElement,
+    bundleId: String,
     projectHint: String,
     matchedWindowTitle: String = "",
     strictProject: Bool = false
 ) -> NewSessionResult {
     let cleanHint = projectHint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    #if arch(x86_64)
+    let exactCodexAction = bundleId == "com.openai.codex"
+    #else
+    let exactCodexAction = false
+    #endif
     let winFrame = axFrame(win)
     let sidebarMaxX = winFrame.map { $0.minX + max(360.0, $0.width * 0.42) } ?? 480.0
     let searchRoot = findSidebarGroup(win) ?? win
@@ -1489,7 +1520,13 @@ func triggerNewSessionInWindow(
                     axString(el, kAXDescriptionAttribute),
                     axString(el, kAXHelpAttribute),
                 ].map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
-                for txt in allTexts {
+                if exactCodexAction {
+                    if matchesCodexProjectChat(allTexts, project: cleanHint) {
+                        directBtn = el
+                        break
+                    }
+                }
+                for txt in allTexts where !exactCodexAction {
                     let hasProj = txt.contains(cleanHint)
                     let isNewAction = txt.contains("开始新聊天") || txt.contains("创建新聊天") || txt.contains("新聊天")
                         || txt.contains("新建会话") || txt.contains("新线程")
@@ -1518,6 +1555,9 @@ func triggerNewSessionInWindow(
         }
 
         if let btn = directBtn {
+            if exactCodexAction {
+                return pressCodexProjectChat(btn, project: cleanHint)
+            }
             let initialFrame = axFrame(btn)
             if initialFrame == nil || (initialFrame!.height <= 4 || initialFrame!.width <= 4) {
                 _ = AXUIElementPerformAction(btn, "AXScrollToVisible" as CFString)
@@ -1612,6 +1652,12 @@ func triggerNewSessionInWindow(
                         let d = axString(el, kAXDescriptionAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let help = axString(el, kAXHelpAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let all = [t, d, help]
+                        if exactCodexAction {
+                            if matchesCodexProjectChat(all, project: cleanHint) {
+                                return pressCodexProjectChat(el, project: cleanHint)
+                            }
+                            continue
+                        }
                         var sc = -1
                         if all.contains(where: { rowNewLabels.contains($0) }) {
                             sc = 100
@@ -1642,7 +1688,7 @@ func triggerNewSessionInWindow(
         // would create the thread in the wrong default project!
         let windowAlreadyMatchesProject = !matchedWindowTitle.isEmpty
             && windowMatchScore(windowTitle: matchedWindowTitle, hint: cleanHint) >= 50
-        if strictProject || !windowAlreadyMatchesProject {
+        if exactCodexAction || strictProject || !windowAlreadyMatchesProject {
             return NewSessionResult(
                 strategy: "",
                 errorCode: "project_new_session_not_found",
@@ -3026,6 +3072,7 @@ let wf = win.flatMap { axFrame($0) }
 if newSessionFlag, let w = win {
     let newRes = triggerNewSessionInWindow(
         win: w,
+        bundleId: bundleId,
         projectHint: windowTitleHint,
         matchedWindowTitle: matchedWindowTitle,
         strictProject: strictProjectNewSession
