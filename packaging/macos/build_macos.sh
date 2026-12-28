@@ -29,7 +29,13 @@ if [ "$(uname -s)" != "Darwin" ]; then
   exit 1
 fi
 
-echo "==> Building VoPort v${VERSION} for macOS"
+ARCH="$("$PY" -c 'import platform; print(platform.machine())')"
+case "$ARCH" in
+  x86_64) DMG_NAME="VoPort-macOS-x64.dmg" ;;
+  arm64) DMG_NAME="VoPort-macOS.dmg" ;;
+  *) echo "Unsupported macOS architecture: $ARCH" >&2; exit 1 ;;
+esac
+echo "==> Building VoPort v${VERSION} for macOS ($ARCH)"
 echo "    Python: $PY"
 
 if [ "${INSTALL_DEPS:-0}" = "1" ]; then
@@ -105,6 +111,12 @@ if command -v codesign >/dev/null 2>&1; then
   codesign --force --deep --sign "$SIGN_ID" "$APP_BUNDLE"
 fi
 
+test "$(lipo -archs "$APP_BUNDLE/Contents/MacOS/VoPort")" = "$ARCH"
+if [ -f "$HELPER_BIN" ]; then
+  lipo "$APP_BUNDLE/Contents/Frameworks/host/bin/voport-injector" -verify_arch "$ARCH"
+fi
+codesign --verify --deep --strict "$APP_BUNDLE"
+
 echo "[5/5] Creating compressed DMG via hdiutil..."
 mkdir -p "$OUT_DIR"
 rm -rf "$DMG_STAGING"
@@ -135,7 +147,7 @@ VoPort (macOS) 使用说明
    点击菜单栏「检查/下载离线语音模型」即可一键下载 SenseVoiceSmall + Silero VAD 并自动启用离线语音。
 EOF
 
-DMG_PATH="$OUT_DIR/VoPort-macOS.dmg"
+DMG_PATH="$OUT_DIR/$DMG_NAME"
 rm -f "$DMG_PATH"
 hdiutil create \
   -volname "VoPort" \
