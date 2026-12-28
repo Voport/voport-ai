@@ -1110,6 +1110,18 @@ class TestWorkBuddyCredits(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             state = ms.MobileCompanionState(no_asr=True, auth_token="master-secret-xyz")
             state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+            state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
+            state._revoked_clients = set()
+            state._connected_clients = {}
+
+            # Regression: synthetic ip:... fallback must not create a ghost device when a real client
+            # exists on the same IP, and URL-encoded '+' in client_name decodes to spaces.
+            state.record_connected_client("and_real1", "Pixel+7+Pro", "192.168.61.1")
+            state.record_connected_client("ip:192.168.61.1", "", "192.168.61.1")
+            self.assertEqual(list(state._connected_clients.keys()), ["and_real1"])
+            self.assertEqual(state._connected_clients["and_real1"]["client_name"], "Pixel 7 Pro")
+            state._connected_clients.clear()
 
             # 1. Issue two separate one-time pair_codes for Phone A and Phone B
             info_a = state.pair_info(8768)

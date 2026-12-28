@@ -29,7 +29,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, unquote_plus, urlparse
 from zoneinfo import ZoneInfo
 
 import base64
@@ -1284,7 +1284,11 @@ class MobileCompanionState:
         safe_name = re.sub(r'["\\\r\n]', " ", str(device_name or "Mobile")).strip()[:48]
         safe_ip = re.sub(r'["\\\r\n]', " ", str(ip or "")).strip()[:40]
         print(f"[mobile] New device paired: {safe_name} ({safe_ip})", flush=True)
-        if sys.platform == "darwin" and os.environ.get("VOPORT_HOSTED_QUEUE_PATH") != "off":
+        if (
+            sys.platform == "darwin"
+            and os.environ.get("VOPORT_HOSTED_QUEUE_PATH") != "off"
+            and "unittest" not in sys.modules
+        ):
             try:
                 msg = f"{safe_name} ({safe_ip}) 已配对连接" if safe_ip else f"{safe_name} 已配对连接"
                 subprocess.Popen(
@@ -2382,11 +2386,14 @@ class MobileCompanionState:
                 if not isinstance(info, dict):
                     continue
                 k = str(cid or "").strip()
-                if not k or k in self._revoked_clients:
+                if not k or k.startswith("ip:") or k in self._revoked_clients:
                     continue
+                raw_cn = str(info.get("client_name") or k)[:64]
+                if "+" in raw_cn and " " not in raw_cn:
+                    raw_cn = unquote_plus(raw_cn)[:64]
                 out[k] = {
                     "client_id": k,
-                    "client_name": str(info.get("client_name") or k)[:64],
+                    "client_name": raw_cn,
                     "ip": str(info.get("ip") or "")[:64],
                     "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
                     "last_seen_label": str(info.get("last_seen_label") or ""),
@@ -2399,7 +2406,11 @@ class MobileCompanionState:
         try:
             self._known_clients_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self._known_clients_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self._connected_clients, ensure_ascii=False), encoding="utf-8")
+            persistable = {
+                k: v for k, v in self._connected_clients.items()
+                if k and not str(k).startswith("ip:")
+            }
+            tmp.write_text(json.dumps(persistable, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, self._known_clients_path)
             if os.name != "nt":
                 try:
@@ -2416,8 +2427,19 @@ class MobileCompanionState:
             return
         now_ep = time.time()
         lbl = datetime.now(tz=LOCAL_TZ).strftime("%H:%M:%S")
-        clean_name = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])
+        clean_name = (client_name or "").strip()[:64]
+        if clean_name and "+" in clean_name and " " not in clean_name:
+            clean_name = unquote_plus(clean_name)[:64]
+        clean_name = clean_name or (f"手机 ({ip})" if ip else cid[:16])
         with self._clients_lock:
+            # Never fabricate a phantom "ip:..." device when a real named client is already known
+            # from the same IP (e.g. legacy attachment/APK sub-requests missing X-VoPort-Client-Id).
+            if cid.startswith("ip:"):
+                if any(
+                    not k.startswith("ip:") and (not ip or info.get("ip") == ip)
+                    for k, info in self._connected_clients.items()
+                ):
+                    return
             is_new = cid not in self._connected_clients
             prev = self._connected_clients.get(cid)
             changed = is_new or (prev and (prev.get("client_name") != clean_name or prev.get("ip") != (ip or "")))
@@ -2428,7 +2450,7 @@ class MobileCompanionState:
                 "last_seen_epoch": now_ep,
                 "last_seen_label": lbl,
             }
-            if changed or (time.monotonic() - self._known_clients_saved_mono) >= 30.0:
+            if not cid.startswith("ip:") and (changed or (time.monotonic() - self._known_clients_saved_mono) >= 30.0):
                 self._save_known_clients()
 
     def revoke_client(self, client_id: str) -> dict[str, Any]:
@@ -4793,7 +4815,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
             ip = str(self.client_address[0] if self.client_address else "")
             cid = (self.headers.get("X-VoPort-Client-Id") or "").strip()[:80]
             raw_name = (self.headers.get("X-VoPort-Client-Name") or "").strip()
-            cname = unquote(raw_name)[:64] if raw_name else ""
+            cname = unquote_plus(raw_name)[:64] if raw_name else ""
             if not cid and ip and ip not in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
                 cid = f"ip:{ip}"
             return cid, cname, ip

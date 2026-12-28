@@ -879,6 +879,16 @@ public class MainActivity extends Activity {
                 if (token != null && !token.isEmpty()) {
                     conn.setRequestProperty("X-VoPort-Token", token);
                 }
+                String cid = prefs.getString("voport_client_id", "");
+                if (cid == null || cid.isEmpty()) {
+                    cid = "and_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+                    prefs.edit().putString("voport_client_id", cid).apply();
+                }
+                conn.setRequestProperty("X-VoPort-Client-Id", cid);
+                try {
+                    String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
+                    conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                } catch (Exception ignored) {}
                 conn.setFixedLengthStreamingMode(bytes.length);
                 try (OutputStream os = conn.getOutputStream()) {
                     os.write(bytes);
@@ -992,7 +1002,7 @@ public class MainActivity extends Activity {
                     conn.setRequestProperty("X-VoPort-Client-Id", cid);
                     try {
                         String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
-                        conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8"));
+                        conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
                     } catch (Exception ignored) {}
                     if (bodyJson != null && !bodyJson.isEmpty()) {
                         conn.setDoOutput(true);
@@ -1484,6 +1494,14 @@ public class MainActivity extends Activity {
                         conn.setRequestProperty("User-Agent", "VoPort-Android");
                         if (!tryToken.isEmpty()) {
                             conn.setRequestProperty("X-VoPort-Token", tryToken);
+                            String cid = prefs.getString("voport_client_id", "");
+                            if (cid != null && !cid.isEmpty()) {
+                                conn.setRequestProperty("X-VoPort-Client-Id", cid);
+                            }
+                            try {
+                                String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
+                                conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                            } catch (Exception ignored) {}
                         }
                         int code = conn.getResponseCode();
                         if (code < 200 || code >= 300) {
@@ -1592,7 +1610,7 @@ public class MainActivity extends Activity {
                     conn.setRequestProperty("X-VoPort-Client-Id", cid);
                     try {
                         String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
-                        conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8"));
+                        conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
                     } catch (Exception ignored) {}
                     conn.setFixedLengthStreamingMode(pcm.length);
                     try (OutputStream os = conn.getOutputStream()) {

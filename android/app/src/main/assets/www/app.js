@@ -1958,6 +1958,7 @@
         headers: {
           "X-VoPort-Token": tok,
           "X-VoPort-Client-Id": getWebClientId(),
+          "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
         },
       })
         .then((r) => (r.ok ? r.blob() : null))
