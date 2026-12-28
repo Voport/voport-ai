@@ -625,4 +625,8 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(stylesComposeCss, /\.att-thumb-chip\s*\{[\s\S]{0,120}width:\s*64px;[\s\S]{0,40}height:\s*64px;/, "Compose image thumbnail must be enlarged to 64x64px");
   assert.match(appJs, /function previewSelectedAttachment\(/, "Compose image thumbnail must support tap-to-preview via openImageLightbox");
   assert.match(appJs, /data-preview-att="\$\{idx\}"[\s\S]{0,220}<button[^>]+class="att-thumb-x"[^>]+data-rm-att="\$\{idx\}"/, "Thumbnail tap must preview while corner x button removes");
+
+  // 11. Zero-device onboarding must ONLY display on the .active tab panel (never stack all 3 tabs)
+  assert.match(stylesCss, /\.view-panel\.active\.is-zero-device\s*\{/, "Zero-device onboarding rule must be scoped to .view-panel.active");
+  assert.doesNotMatch(stylesCss, /(?:^|\n)\.view-panel\.is-zero-device\s*\{\s*display:\s*flex;/, "Unscoped .view-panel.is-zero-device must not override display:none on inactive tabs");
 });

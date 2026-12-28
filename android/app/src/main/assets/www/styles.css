@@ -6292,7 +6292,7 @@ body.desk-mode-active .app-shell {
   display: none !important;
 }
 
-.view-panel.is-zero-device {
+.view-panel.active.is-zero-device {
   display: flex;
   flex-direction: column;
   justify-content: center;

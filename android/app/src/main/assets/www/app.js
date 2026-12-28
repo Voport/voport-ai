@@ -10241,8 +10241,8 @@
       ? "onboard.sub_activity"
       : (tabKey === "voice" ? "onboard.sub_voice" : "onboard.sub_quota");
     const canScan = hasNativeQrScanner();
-    const primaryAction = canScan ? "scan" : "manual";
-    const primaryLabel = canScan ? t("onboard.scan_cta") : t("onboard.web_cta");
+    const primaryAction = "scan";
+    const primaryLabel = t("onboard.scan_cta");
     const webHintHtml = canScan ? "" : `<div class="onboard-web-hint">${escapeHtml(t("onboard.web_hint"))}</div>`;
     return `
       <div class="onboard-card">
