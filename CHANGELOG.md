@@ -7,14 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-29
+
 ### Added
-- **Multi-Device Home Overview (Scheme C), Top-Right QR Scan & Pull-to-Refresh**: On 2+ paired computers, the Home Quotas tab now defaults to an **All Devices** overview with a **By Device / By Agent** toggle across all 4 skins (Taste / AgentPager / Impeccable / Classic). Single-account sparse devices collapse into compact horizontal summary cards, cross-device Agent views highlight the host with the most remaining quota, offline hosts stay isolated inline, the top-right bar exposes a minimal QR scan button, and Home refresh uses damped pull-to-refresh.
+- **Multi-Device Home Overview (Scheme C), Top-Right QR Scan & Pull-to-Refresh**: On 2+ paired computers, the Home Quotas tab now defaults to an **All Devices** overview with a **By Device / By Agent** toggle across all 4 skins (Taste / AgentPager / Impeccable / Classic). Single-account sparse devices collapse into compact horizontal summary cards, cross-device Agent views highlight the host with the most remaining quota, offline hosts stay isolated inline with partial-offline resilience, the top-right bar exposes a minimal QR scan button, and Home refresh uses damped pull-to-refresh.
 - **Per-Session Delta Battle Record & Calibrated USD Pricing (`schema_version = 2`)**: Replaced cumulative cross-day `MAX` bucketing with a per-session watermark ledger (`session_usage_ledger`) so multi-day sessions only record true daily deltas, calibrated GPT-5/Codex cached input reference pricing (`$1.25 / $0.125 / $10.00` per 1M tokens), stored pure USD directly, and added automatic self-healing v1 → v2 migration preserving balance history.
-- **64px Tap-to-Preview Compose Thumbnails & Clipboard-Free Mobile Image Rendering**: Enlarged compose image thumbnails to `64×64px` with tap-to-preview lightbox and a dedicated `×` remove button, and hydrated uploaded `参考附件路径：` images inline in mobile chat bubbles without touching the desktop clipboard.
+- **Instant Optimistic Chat Bubbles, 64px Thumbnails & Clipboard-Free Inline Images**: Full-Screen Chat now displays an instant optimistic user bubble reconciled cleanly with desktop logs, enlarges compose thumbnails to `64×64px` with tap-to-preview lightbox and a dedicated `×` remove button, and renders uploaded attachment images inline in mobile user bubbles without touching the desktop clipboard.
+- **Desktop Companion Polish**: Added instant auto-refresh of one-time QR codes after a device pairs, inline device renaming with source IP hover tooltips, mobile client version display in the paired devices list, an Open Uploads Folder shortcut, clickable Agent footer tooltips, and Auto (Recommended) ASR mirror defaults.
+
+### Security
+- **Round-6 Security Hardening & Per-Device Token Enforcement**: Patched Round-6 high, medium, and low security findings across host endpoints, enforced per-device independent tokens exclusively, split the `pair_code` exchange rate-limit bucket so valid one-time codes bypass stale-token IP limits, sanitized `client_version` / decoded client names, eliminated ghost paired devices, and isolated test state.
 
 ### Fixed
-- **iOS Web/PWA Full-Screen Chat Textarea Scroll Viewport Lock**: Tracked `visualViewport.offsetTop` in `syncImmersiveViewport()` and contained `.dc-textarea` overscroll so scrolling long text inside the composer never detaches the drawer above the status bar or exposes the underlying session list.
-- **Codebase Hygiene & Web Settings Alignment**: Removed retired Codex multi-account frontend dead code and stale LAN-scan listeners, localized remaining Settings toasts across all 6 languages, and muted Android-native-only Settings items in Web mode with a localized "Not supported on Web" toast.
+- **Windows WorkBuddy & Clipboard-Free Injection (#9)**: Added `WorkBuddy-app.exe` discovery, UIA composer focus, and clipboard-free `KEYEVENTF_UNICODE` text injection on Windows while keeping unit tests fast and cross-platform.
+- **iOS Web/PWA Viewport, QR & Onboarding Reliability**: Fixed `100lvh` bottom black bar, splash status-bar seam, lingering document scrollbar, `visualViewport.offsetTop` tracking when scrolling long composer text, `renderQuotas(null)` crash on isolated Home Screen PWA storage, and connected-square ISO quiet-zone QR rendering so iOS Web/PWA `jsQR` decodes desktop QR codes 100% reliably; added Scan QR reconnect cards on unreachable hosts and 6-language PWA isolated-storage onboarding guidance.
+- **Android Safe Area, Back Gesture & Keyboard Cushion**: Applied `--inset-top` safe area to the Battle Record full-page view and image lightbox, closed image/Mermaid lightboxes before Full-Screen Chat on Back gesture, and added a breathing cushion above the IME keyboard.
+- **macOS Self-Updater & Codebase Hygiene**: Updated the macOS self-updater to quit the old `VoPort.app` before replacing the bundle with `ditto` and relaunching; removed retired dead code, localized remaining Settings toasts across all 6 languages, and muted Android-native-only Settings items in Web mode.
 
 ## [1.5.0] - 2026-12-28
 
