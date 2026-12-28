@@ -496,8 +496,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   @media all and (display-mode: standalone) {
     html,
     body {
-      height: 100%;
-      min-height: 100dvh;
+      height: 100lvh;
+      min-height: 100lvh;
       overflow: hidden;
       overscroll-behavior: none;
     }
@@ -507,8 +507,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
       left: 0;
       right: 0;
       bottom: 0;
-      height: auto;
-      min-height: 0;
+      height: 100lvh;
+      min-height: 100lvh;
     }
     :root[data-ime="open"] .app-shell,
     :root[data-ime="open"] .sheet-modal,

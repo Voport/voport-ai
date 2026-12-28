@@ -616,10 +616,10 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /function renderQuotas\(data\)[\s\S]{0,1600}data-offline-scan="1"[\s\S]{0,1200}launchQrScanner\(\)/, "Whenever active device cannot connect, Home must show Scan QR reconnect button");
   assert.doesNotMatch(appJs, /function openManualDeviceAdd\(\)[\s\S]{0,300}hostInput\.focus\(\)/, "openManualDeviceAdd must not auto-focus input and hide bottom tab bar via IME");
 
-  // 9. iOS standalone PWA must use black-translucent status bar and never overflow 100lvh / document scrollbar
+  // 9. iOS standalone PWA must pair black-translucent status bar + 100lvh physical height + overflow:hidden
   assert.match(indexHtml, /name="apple-mobile-web-app-status-bar-style"\s+content="black-translucent"/, "iOS PWA must use black-translucent status bar for seamless splash/header");
   assert.doesNotMatch(stylesCss, /display-mode:\s*standalone[\s\S]{0,260}overflow:\s*visible/, "iOS standalone PWA must keep html/body overflow hidden to prevent lingering document scrollbar");
-  assert.doesNotMatch(stylesCss, /display-mode:\s*standalone[\s\S]{0,420}height:\s*100lvh/, "iOS standalone PWA must not force 100lvh taller than viewport (clips bottom composer)");
+  assert.match(stylesCss, /display-mode:\s*standalone[\s\S]{0,420}height:\s*100lvh/, "iOS standalone PWA with black-translucent must use 100lvh to prevent bottom black bar gap");
 
   // 10. Compose image thumbnails must be 64x64px, tap-to-preview via lightbox, with separate x remove button
   assert.match(stylesComposeCss, /\.att-thumb-chip\s*\{[\s\S]{0,120}width:\s*64px;[\s\S]{0,40}height:\s*64px;/, "Compose image thumbnail must be enlarged to 64x64px");
