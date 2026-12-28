@@ -5207,7 +5207,9 @@
       const defaultSub = getDeviceDefaultSub(dev);
       const metaLine = [
         dev.os || "Desktop",
-        isOnline ? `${transport || t("common.online")} ${t("common.online")}` : t("common.offline"),
+        isOnline
+          ? (transport ? `${transport} ${t("common.online")}` : t("common.online"))
+          : (dev._authFailed ? t("auth.re_pair_short") : t("common.offline")),
         shortSkinName(dev.skin),
       ].filter(Boolean).join(" · ");
       return `
