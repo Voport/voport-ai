@@ -1076,7 +1076,9 @@ class WindowsChatInjector:
             focus_strategy=f"{match_strategy}:{'uia_composer:' if composer_focused else ''}{shortcut_label}",
             focused_role="terminal" if is_term else ("composer" if composer_focused else "window"),
             focused_label=win.title,
-            paste_verified=bool(composer_focused or used_unicode or is_term or sys.platform != "win32"),
+            paste_verified=bool(
+                composer_focused or used_unicode or is_term or not isinstance(backend, Win32Backend)
+            ),
         )
 
     def inspect_prompt(self, bundle_id: str) -> dict[str, object]:
@@ -1096,7 +1098,7 @@ class WindowsChatInjector:
 
     def _try_uia_focus_composer(self, hwnd: int) -> bool:
         """Best-effort Windows UIA focus & click on the bottom main chat composer input."""
-        if sys.platform != "win32":
+        if sys.platform != "win32" or not isinstance(self._backend, Win32Backend):
             return False
         import subprocess as _sp
 
