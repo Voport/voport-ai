@@ -5515,16 +5515,33 @@
     const id = state.deletingDeviceId;
     closeDeleteDeviceConfirm();
     if (!id) return;
+    const wasActive = state.activeDeviceId === id;
     state.devices = state.devices.filter((d) => d.id !== id);
     state.hostPool.delete(id);
-    if (state.activeDeviceId === id) {
+    if (wasActive) {
       state.activeDeviceId = state.devices[0] ? state.devices[0].id : "";
+      state.activeBaseUrl = "";
+      state.activeToken = "";
+      state.activeTransport = "";
+      state.activeHostLabel = "";
+      hideBanner();
     }
     saveDevices();
     renderDeviceList();
     renderHostDropdown();
     closeSettingsDetail();
     showSnack(t("set.device_removed"));
+    if (wasActive) {
+      const nextDev = getActiveDevice();
+      if (nextDev) {
+        applyDeviceAppearance(nextDev);
+        setConnVisual("connecting", getDeviceDisplayName(nextDev));
+        connectAndSync(false);
+      } else {
+        setConnVisual("idle", t("onboard.pill_unpaired"));
+        if (typeof renderOnboardingState === "function") renderOnboardingState();
+      }
+    }
   }
 
   function renderDiscoveredHosts() {
@@ -10209,11 +10226,17 @@
 
   function tryFillAddDeviceFromPairingLink(rawText) {
     const s = String(rawText || "").trim();
-    if (!/^(voport|aipassport):\/\//i.test(s) && !/^https?:\/\/.*(?:#|\/m\b|token=)/i.test(s)) {
+    if (!/^(voport|aipassport):\/\//i.test(s) && !/^https?:\/\/.*(?:#|\/m\b|token=|pair_code=)/i.test(s)) {
       return false;
     }
     const parsed = parseQrPairingPayload(s);
     if (!parsed || !parsed.hosts || !parsed.hosts.length) return false;
+    if (parsed.pairCode) {
+      if ($("addDeviceForm")) $("addDeviceForm").hidden = true;
+      haptic("success");
+      handleQrPairing(s);
+      return true;
+    }
     if ($("devHostInput")) $("devHostInput").value = parsed.hosts.join(", ");
     if ($("devNameInput") && parsed.name) $("devNameInput").value = cleanDefaultHostname(parsed.name);
     if ($("devTokenInput") && parsed.token) $("devTokenInput").value = parsed.token;
