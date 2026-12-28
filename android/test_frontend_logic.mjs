@@ -641,4 +641,16 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   // 13. iOS Web/PWA full-screen chat must track visualViewport.offsetTop & contain textarea scroll
   assert.match(appJs, /function syncImmersiveViewport\(\)[\s\S]{0,900}const vvTop = Math\.max\(0, Math\.round\(vv\.offsetTop \|\| 0\)\);[\s\S]{0,1000}drawer\.style\.top = `\$\{vvTop\}px`;/, "syncImmersiveViewport must track visualViewport.offsetTop when keyboard is open so textarea scroll never detaches drawer");
   assert.match(stylesCss, /\.dc-textarea\s*\{[\s\S]{0,420}overscroll-behavior:\s*contain;/, "Immersive chat textarea must contain overscroll to prevent iOS visual viewport panning");
+
+  // 14. Scheme C Multi-Device Home Overview: top-right scan icon, pull-to-refresh, By Device / By Agent toggle & 4-skin CSS
+  assert.match(indexHtml, /id="scanTopBtn"/, "Home top bar must expose minimal top-right QR scan button");
+  assert.match(indexHtml, /id="homePtrIndicator"/, "Home must include pull-to-refresh indicator");
+  assert.match(indexHtml, /id="homeViewSwitch"/, "Home sync strip must include By Device / By Agent toggle");
+  assert.match(appJs, /function renderHomeAllDevicesOverview\(\)/, "app.js must define multi-device Home overview renderer");
+  assert.match(appJs, /function renderSparseDeviceCardHtml\(/, "Sparse single-account devices must render compact horizontal card");
+  assert.match(appJs, /function renderHomeByAgentHtml\(/, "By-Agent cross-device comparison renderer must be defined");
+  assert.match(appJs, /function bindHomePullToRefresh\(\)/, "Home pull-to-refresh gesture must be wired");
+  assert.match(stylesCss, /:root\[data-skin="agentpager"\] \.hm-sparse-card/, "AgentPager skin must style multi-device Home components");
+  assert.match(stylesCss, /:root\[data-skin="impeccable"\] \.hm-sparse-card/, "Impeccable skin must style multi-device Home components");
+  assert.match(stylesCss, /:root\[data-skin="classic"\] \.hm-sparse-card/, "Classic skin must style multi-device Home components");
 });

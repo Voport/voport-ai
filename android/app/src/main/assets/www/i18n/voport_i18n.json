@@ -5449,6 +5449,126 @@
       "ja": "ピンチで拡大縮小 · ドラッグで移動",
       "ko": "두 손가락 확대/축소 · 드래그 이동",
       "es": "Pellizca para zoom · Arrastra para mover"
+    },
+    "home.all_devices": {
+      "zh-CN": "全部设备",
+      "zh-TW": "全部裝置",
+      "en": "All Devices",
+      "ja": "全デバイス",
+      "ko": "모든 기기",
+      "es": "Todos"
+    },
+    "home.all_devices_overview": {
+      "zh-CN": "全部设备总览",
+      "zh-TW": "全部裝置總覽",
+      "en": "All Devices Overview",
+      "ja": "全デバイス一覧",
+      "ko": "전체 기기 요약",
+      "es": "Todos los equipos"
+    },
+    "home.view_by_device": {
+      "zh-CN": "按设备",
+      "zh-TW": "按裝置",
+      "en": "By Device",
+      "ja": "端末別",
+      "ko": "기기별",
+      "es": "Por equipo"
+    },
+    "home.view_by_agent": {
+      "zh-CN": "按 Agent",
+      "zh-TW": "按 Agent",
+      "en": "By Agent",
+      "ja": "Agent別",
+      "ko": "Agent별",
+      "es": "Por Agent"
+    },
+    "home.online_count": {
+      "zh-CN": "{online}/{total} 台在线",
+      "zh-TW": "{online}/{total} 台在線",
+      "en": "{online}/{total} online",
+      "ja": "{online}/{total} オンライン",
+      "ko": "{online}/{total} 온라인",
+      "es": "{online}/{total} en línea"
+    },
+    "home.accounts_count": {
+      "zh-CN": "{n} 个账号",
+      "zh-TW": "{n} 個帳號",
+      "en": "{n} accounts",
+      "ja": "{n} アカウント",
+      "ko": "{n}개 계정",
+      "es": "{n} cuentas"
+    },
+    "home.cross_device_compare": {
+      "zh-CN": "跨电脑剩余额度对比",
+      "zh-TW": "跨電腦剩餘額度對比",
+      "en": "Remaining across devices",
+      "ja": "端末間の残量比較",
+      "ko": "기기별 잔여 한도 비교",
+      "es": "Saldo entre equipos"
+    },
+    "home.most_available": {
+      "zh-CN": "最充裕",
+      "zh-TW": "最充裕",
+      "en": "Most left",
+      "ja": "余裕あり",
+      "ko": "여유 최다",
+      "es": "Mayor saldo"
+    },
+    "home.devices_n": {
+      "zh-CN": "{n} 台设备",
+      "zh-TW": "{n} 台裝置",
+      "en": "{n} devices",
+      "ja": "{n} 台",
+      "ko": "{n}대",
+      "es": "{n} equipos"
+    },
+    "home.ptr_pull": {
+      "zh-CN": "继续下拉刷新",
+      "zh-TW": "繼續下拉重新整理",
+      "en": "Pull down to refresh",
+      "ja": "引き下げて更新",
+      "ko": "당겨서 새로고침",
+      "es": "Desliza para actualizar"
+    },
+    "home.ptr_release": {
+      "zh-CN": "松手立即刷新",
+      "zh-TW": "放開立即重新整理",
+      "en": "Release to refresh",
+      "ja": "離して更新",
+      "ko": "놓으면 새로고침",
+      "es": "Suelta para actualizar"
+    },
+    "home.ptr_syncing": {
+      "zh-CN": "正在同步额度…",
+      "zh-TW": "正在同步額度…",
+      "en": "Syncing quotas…",
+      "ja": "クォータを同期中…",
+      "ko": "한도 동기화 중…",
+      "es": "Sincronizando…"
+    },
+    "home.ptr_done": {
+      "zh-CN": "已更新至最新额度",
+      "zh-TW": "已更新至最新額度",
+      "en": "Up to date",
+      "ja": "最新に更新しました",
+      "ko": "최신으로 업데이트됨",
+      "es": "Actualizado"
+    },
+    "home.scan_aria": {
+      "zh-CN": "扫码连接电脑",
+      "zh-TW": "掃碼連接電腦",
+      "en": "Scan QR to connect",
+      "ja": "QRスキャンで接続",
+      "ko": "QR 스캔으로 연결",
+      "es": "Escanear QR"
+    },
+    "home.offline_syncing": {
+      "zh-CN": "离线 · 点击重连或扫码",
+      "zh-TW": "離線 · 點擊重連或掃碼",
+      "en": "Offline · Retry or scan QR",
+      "ja": "オフライン · 再接続またはスキャン",
+      "ko": "오프라인 · 재연결 또는 스캔",
+      "es": "Sin conexión · Reintentar o QR"
     }
   }
 }

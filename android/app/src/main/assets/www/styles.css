@@ -7721,6 +7721,585 @@ html.immersive-chat-lock body {
   border-top: 1px solid var(--line);
 }
 
+/* ==================== SCHEME C: MULTI-DEVICE HOME OVERVIEW & PULL-TO-REFRESH (ALL 4 SKINS) ==================== */
+.home-ptr-indicator {
+  height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  opacity: 0;
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.home-ptr-indicator.is-visible {
+  opacity: 1;
+}
+.home-ptr-spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent-codex);
+  flex-shrink: 0;
+}
+.home-ptr-indicator.is-refreshing .home-ptr-spinner {
+  animation: hmPtrSpin 680ms linear infinite;
+}
+@keyframes hmPtrSpin {
+  to { transform: rotate(360deg); }
+}
+
+.sync-strip-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.home-view-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill, 999px);
+  padding: 2px;
+  box-shadow: var(--shadow-sm);
+}
+.home-view-switch[hidden] {
+  display: none;
+}
+.home-vs-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill, 999px);
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease;
+}
+.home-vs-btn.active {
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-ink);
+}
+.host-dd-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 5px 8px;
+}
+
+.hm-multi-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hm-dev-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hm-dev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+.hm-dev-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.hm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex-shrink: 0;
+}
+.hm-dot.online {
+  background: var(--ok);
+}
+.hm-dev-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-os-tag {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+.hm-dev-meta {
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.hm-dev-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hm-agent-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hm-agent-ico img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.hm-agent-ico.sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.hm-agent-ico.sm img {
+  width: 15px;
+  height: 15px;
+}
+
+/* Compact Sparse Single-Account Device Card */
+.hm-sparse-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 22px);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 140ms ease;
+}
+.hm-sparse-card:active {
+  transform: scale(0.988);
+}
+.hm-sparse-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.hm-sparse-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hm-sparse-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+}
+.hm-sparse-dev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-sparse-sub {
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hm-mini-rings {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+.hm-mini-ring-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.hm-mini-ring-wrap {
+  position: relative;
+  width: 38px;
+  height: 38px;
+}
+.hm-mini-ring-wrap svg {
+  width: 38px;
+  height: 38px;
+  transform: rotate(-90deg);
+}
+.hm-mini-track {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 4;
+  opacity: 0.55;
+}
+.hm-mini-fill {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.hm-mini-val {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hm-mini-lbl {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+/* By-Agent Cross-Device Comparison Card */
+.hm-agent-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 22px);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.hm-agent-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.hm-ag-head-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.hm-ag-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hm-ag-sub {
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+.hm-ag-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.hm-peer-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.hm-peer-row + .hm-peer-row {
+  border-top: 1px solid var(--line);
+}
+.hm-peer-row:active {
+  background: var(--surface-2);
+}
+.hm-peer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hm-peer-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hm-peer-sub {
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-best-pill {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--ok-soft);
+  color: var(--ok);
+  flex-shrink: 0;
+}
+
+/* Cross-Device Unified Balance Ledger */
+.hm-ledger-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 18px);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.hm-ledger-row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.hm-ledger-row + .hm-ledger-row {
+  border-top: 1px solid var(--line);
+}
+.hm-ledger-row:active {
+  background: var(--surface-2);
+}
+.hm-ledger-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.hm-ledger-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.hm-ledger-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hm-ledger-sub {
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+.hm-dev-chip {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.hm-ledger-amt {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.hm-ledger-amt.is-zero {
+  color: var(--warn);
+}
+
+/* Shared Quick-Launch Strip */
+.hm-quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0 2px;
+}
+.hm-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+.hm-quick-ico {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hm-quick-ico img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+.hm-quick-dev {
+  font-size: 0.66rem;
+  color: var(--ink-3);
+}
+
+/* Inline Offline Device Card */
+.hm-offline-card {
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md, 18px);
+  padding: 11px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hm-offline-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.hm-offline-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.hm-offline-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-offline-sub {
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+.hm-offline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hm-mini-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hm-mini-btn.primary {
+  background: var(--accent-codex-soft);
+  color: var(--accent-codex-ink);
+  border-color: transparent;
+}
+
+/* ===== SKIN OVERRIDES FOR ALL 4 SKINS ===== */
+/* 1. AgentPager (Pixel Terminal) */
+:root[data-skin="agentpager"] .home-view-switch,
+:root[data-skin="agentpager"] .home-vs-btn,
+:root[data-skin="agentpager"] .hm-sparse-card,
+:root[data-skin="agentpager"] .hm-agent-group,
+:root[data-skin="agentpager"] .hm-ledger-card,
+:root[data-skin="agentpager"] .hm-quick-chip,
+:root[data-skin="agentpager"] .hm-offline-card,
+:root[data-skin="agentpager"] .hm-mini-btn,
+:root[data-skin="agentpager"] .hm-os-tag,
+:root[data-skin="agentpager"] .hm-dev-chip,
+:root[data-skin="agentpager"] .hm-best-pill,
+:root[data-skin="agentpager"] .hm-agent-ico,
+:root[data-skin="agentpager"] .hm-dot {
+  border-radius: 0 !important;
+}
+:root[data-skin="agentpager"] .home-vs-btn.active {
+  background: var(--ap-cyan);
+  color: #05070B;
+}
+:root[data-skin="agentpager"] .hm-dev-name,
+:root[data-skin="agentpager"] .hm-ag-title {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+:root[data-skin="agentpager"] .hm-best-pill {
+  background: var(--ap-cyan);
+  color: #05070B;
+}
+
+/* 2. Impeccable (Warm Editorial Serif) */
+:root[data-skin="impeccable"] .hm-sparse-card,
+:root[data-skin="impeccable"] .hm-agent-group,
+:root[data-skin="impeccable"] .hm-ledger-card,
+:root[data-skin="impeccable"] .hm-offline-card {
+  border-radius: 8px;
+  box-shadow: none;
+}
+:root[data-skin="impeccable"] .hm-dev-name,
+:root[data-skin="impeccable"] .hm-ag-title {
+  font-family: "Playfair Display", "Noto Serif SC", Georgia, serif;
+}
+:root[data-skin="impeccable"] .home-view-switch {
+  box-shadow: none;
+  border-radius: 8px;
+}
+:root[data-skin="impeccable"] .home-vs-btn {
+  border-radius: 6px;
+}
+:root[data-skin="impeccable"] .hm-quick-chip {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* 3. Classic (Apex Precision Instrument) */
+:root[data-skin="classic"] .hm-sparse-card,
+:root[data-skin="classic"] .hm-agent-group,
+:root[data-skin="classic"] .hm-ledger-card,
+:root[data-skin="classic"] .hm-offline-card {
+  border-radius: 14px;
+}
+
+
 
 
 

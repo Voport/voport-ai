@@ -81,6 +81,8 @@
     renamingDeviceId: null,
     newDeviceOs: "macOS",
     discoveredHosts: [],
+    homeScope: prefGet("home_scope_v1", "all") === "single" ? "single" : "all",
+    homeGroupBy: prefGet("home_group_by_v1", "device") === "agent" ? "agent" : "device",
 
     // Active connection
     activeBaseUrl: "",
@@ -4648,16 +4650,19 @@
     });
   }
 
-  async function prewarmDeviceQuotas(entry) {
+  async function prewarmDeviceQuotas(entry, force) {
     if (!entry || !entry.online || !entry.baseUrl || !entry.device) return;
-    if (entry.quotas && (Date.now() - entry.quotasFetchedAt) < 45000) return;
-    const res = await nativeRequest("GET", entry.baseUrl + "/api/quotas", "", 12000, entry.device.token || "");
+    if (!force && entry.quotas && (Date.now() - entry.quotasFetchedAt) < 45000) return;
+    const res = await nativeRequest("GET", entry.baseUrl + "/api/quotas" + (force ? "?force=1" : ""), "", 12000, entry.device.token || "");
     if (!res.ok) return;
     try {
       const q = JSON.parse(res.body);
       if (q && q.ok) {
         entry.quotas = q;
         entry.quotasFetchedAt = Date.now();
+        if (state.tab === "quotas" && isHomeAllDevicesMode()) {
+          renderHomeAllDevicesOverview();
+        }
       }
     } catch (_) {}
   }
@@ -5224,6 +5229,10 @@
     else closeHostDropdown();
   }
 
+  function isHomeAllDevicesMode() {
+    return getVisibleDevices().length >= 2 && state.homeScope === "all";
+  }
+
   function renderHostDropdown() {
     const listEl = $("hostDropdownList");
     if (!listEl) return;
@@ -5232,11 +5241,30 @@
       listEl.innerHTML = `<div class="host-dd-empty">${escapeHtml(t("dd.empty"))}</div>`;
       return;
     }
-    const nextHtml = visible.map((dev) => {
-      const isCurrent = dev.id === state.activeDeviceId;
+    const allActive = isHomeAllDevicesMode();
+    const onlineCnt = visible.filter((dev) => {
       const pool = state.hostPool.get(dev.id);
-      const isOnline = (isCurrent && !!state.activeBaseUrl) || !!(pool && pool.online);
-      const transport = isCurrent && state.activeBaseUrl
+      return (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+    }).length;
+    const allRowHtml = visible.length >= 2 ? `
+      <button class="host-dd-item ${allActive ? "active" : ""}" type="button" role="menuitem" data-dd-scope="all">
+        <span class="host-dd-main">
+          <span class="host-dd-title">
+            <span class="host-dd-name">${escapeHtml(t("home.all_devices_overview"))}</span>
+          </span>
+          <span class="host-dd-sub"><span class="status-mini-dot ${onlineCnt > 0 ? "online" : ""}" style="display:inline-block;vertical-align:middle;margin-right:5px;"></span>${escapeHtml(t("home.online_count", { online: onlineCnt, total: visible.length }))}</span>
+        </span>
+        <span class="host-dd-right">
+          ${allActive ? `<span class="host-dd-check" aria-hidden="true">✓</span>` : ""}
+        </span>
+      </button>
+      <div class="host-dd-sep" aria-hidden="true"></div>
+    ` : "";
+    const nextHtml = allRowHtml + visible.map((dev) => {
+      const isCurrent = !allActive && dev.id === state.activeDeviceId;
+      const pool = state.hostPool.get(dev.id);
+      const isOnline = (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+      const transport = dev.id === state.activeDeviceId && state.activeBaseUrl
         ? shortTransportLabel(state.activeTransport)
         : (pool && pool.online ? shortTransportLabel(pool.transportLabel) : "");
       const displayName = getDeviceDisplayName(dev);
@@ -5413,9 +5441,32 @@
     }
   }
 
+  function syncHomeConnPill() {
+    if (!$("connPill") || !$("connLabel")) return;
+    if (state.tab === "quotas" && isHomeAllDevicesMode()) {
+      const visible = getVisibleDevices();
+      const onlineCnt = visible.filter((dev) => {
+        const pool = state.hostPool.get(dev.id);
+        return (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+      }).length;
+      const mode = onlineCnt === 0 ? "offline" : "online";
+      $("connPill").dataset.state = mode;
+      $("connLabel").textContent = `${t("home.all_devices")} (${visible.length})`;
+      return;
+    }
+    if (state.activeBaseUrl && state.activeHostLabel) {
+      $("connPill").dataset.state = "online";
+      $("connLabel").textContent = state.activeHostLabel;
+    }
+  }
+
   function setConnVisual(mode, label) {
-    $("connPill").dataset.state = mode;
-    $("connLabel").textContent = label;
+    if (state.tab === "quotas" && isHomeAllDevicesMode() && mode !== "idle") {
+      syncHomeConnPill();
+    } else {
+      $("connPill").dataset.state = mode;
+      $("connLabel").textContent = label;
+    }
     if (!_bootOverlayDismissed && mode !== "connecting" && mode !== "online") {
       dismissBootOverlay(false);
     }
@@ -6892,10 +6943,481 @@
     return `<div class="ap-terminal">${cxBlock}${agBlock}${creditApBlocks}${extrasHtml}</div>`;
   }
 
+  function getEnabledAgentIdsForDevice(devId) {
+    const saved = state.enabledAgentsByDevice && state.enabledAgentsByDevice[devId];
+    if (Array.isArray(saved) && saved.length) return saved;
+    const pool = state.hostPool.get(devId);
+    if (pool && pool.health && Array.isArray(pool.health.agents) && pool.health.agents.length) {
+      const installed = pool.health.agents.filter((a) => a && a.installed).map((a) => a.id);
+      if (installed.length) return installed;
+    }
+    return state.enabledAgents || ["codex", "antigravity"];
+  }
+
+  function renderMiniRingHtml(pct, colorVar, label) {
+    const n = Math.max(0, Math.min(100, Math.round(Number(pct || 0))));
+    const r = 16.5;
+    const c = 2 * Math.PI * r;
+    const off = c * (1 - n / 100);
+    return `
+      <div class="hm-mini-ring-item">
+        <div class="hm-mini-ring-wrap">
+          <svg viewBox="0 0 38 38" aria-hidden="true">
+            <circle class="hm-mini-track" cx="19" cy="19" r="${r}"></circle>
+            <circle class="hm-mini-fill" cx="19" cy="19" r="${r}" stroke="${colorVar}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"></circle>
+          </svg>
+          <span class="hm-mini-val mono">${n}%</span>
+        </div>
+        <span class="hm-mini-lbl">${escapeHtml(label)}</span>
+      </div>
+    `;
+  }
+
+  function renderSparseDeviceCardHtml(dev, data, agentId) {
+    const devName = getDeviceDisplayName(dev);
+    const osTag = dev.os || "Desktop";
+    let agentName = "Codex";
+    let iconKey = "openai";
+    let planTag = "";
+    let subTxt = "";
+    let ringsHtml = "";
+    if (agentId === "codex" && data && data.codex) {
+      const cx = data.codex;
+      const parts = splitQuotaWindows(cx.windows);
+      planTag = String(cx.plan_type || "PRO").toUpperCase();
+      subTxt = formatCredits(cx) ? `Credits ${formatCredits(cx)}` : (cx.email_masked || "");
+      ringsHtml = parts.ordered.slice(0, 2).map((w) =>
+        renderMiniRingHtml(w.remaining_pct, "var(--accent-codex)", is5hQuotaWindow(w) ? "5h" : "7d")
+      ).join("");
+    } else if (agentId === "antigravity" && data && data.antigravity) {
+      agentName = "Antigravity";
+      iconKey = "antigravity";
+      const groups = data.antigravity.groups || [];
+      subTxt = t("quota.groups_n", { n: groups.length });
+      ringsHtml = groups.slice(0, 2).map((g) => {
+        const gParts = splitQuotaWindows(g.windows);
+        const w = gParts.ordered[0];
+        const isGem = g.id === "gemini";
+        return renderMiniRingHtml(
+          w && !w.disabled ? w.remaining_pct : 0,
+          isGem ? "var(--accent-gemini)" : "var(--accent-claude)",
+          isGem ? "Gem" : "Cld"
+        );
+      }).join("");
+    }
+    return `
+      <button class="hm-sparse-card" type="button" data-talk-agent="${escapeHtml(agentId)}" data-talk-dev="${escapeHtml(dev.id)}">
+        <div class="hm-sparse-left">
+          <span class="hm-agent-ico">${iconHtml(iconKey, agentName)}</span>
+          <div class="hm-sparse-info">
+            <span class="hm-sparse-title">
+              <span class="hm-dot online"></span>
+              <span class="hm-sparse-dev">${escapeHtml(devName)}</span>
+              <span class="hm-os-tag">${escapeHtml(osTag)}</span>
+            </span>
+            <span class="hm-sparse-sub">${escapeHtml([agentName, planTag, subTxt].filter(Boolean).join(" · "))}</span>
+          </div>
+        </div>
+        <div class="hm-mini-rings">${ringsHtml}</div>
+      </button>
+    `;
+  }
+
+  function renderOfflineDeviceCardHtml(dev) {
+    const devName = getDeviceDisplayName(dev);
+    const osTag = dev.os || "Desktop";
+    const sub = dev._authFailed ? t("auth.re_pair_short") : t("home.offline_syncing");
+    return `
+      <div class="hm-offline-card">
+        <div class="hm-offline-left">
+          <span class="hm-dot"></span>
+          <div class="hm-offline-meta">
+            <span class="hm-offline-title">${escapeHtml(devName)} · ${escapeHtml(osTag)}</span>
+            <span class="hm-offline-sub">${escapeHtml(sub)}</span>
+          </div>
+        </div>
+        <div class="hm-offline-actions">
+          <button class="hm-mini-btn" type="button" data-hm-retry="${escapeHtml(dev.id)}">${escapeHtml(t("conn.retry"))}</button>
+          <button class="hm-mini-btn primary" type="button" data-hm-scan="1">${escapeHtml(t("onboard.scan_cta"))}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSingleDeviceSkinHtml(data, devId) {
+    const prevEnabled = state.enabledAgents;
+    let html = "";
+    try {
+      state.enabledAgents = getEnabledAgentIdsForDevice(devId);
+      if (state.skinChoice === "agentpager") html = renderAgentPagerLayout(data);
+      else if (state.skinChoice === "taste") html = renderTasteLayout(data);
+      else if (state.skinChoice === "impeccable") html = renderSwissLayout(data);
+      else html = renderClassicLayout(data);
+    } finally {
+      state.enabledAgents = prevEnabled;
+    }
+    return html.replace(/data-talk-agent="/g, `data-talk-dev="${escapeHtml(devId)}" data-talk-agent="`);
+  }
+
+  function renderHomeByDeviceHtml(devices) {
+    return devices.map((dev) => {
+      const pool = state.hostPool.get(dev.id);
+      const isOnline = (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+      const qData = (dev.id === state.activeDeviceId && state.quotas) ? state.quotas : (pool && pool.quotas ? pool.quotas : null);
+      if (!isOnline && !qData) {
+        return `<section class="hm-dev-section">${renderOfflineDeviceCardHtml(dev)}</section>`;
+      }
+      if (!qData) {
+        return `
+          <section class="hm-dev-section">
+            <div class="hm-dev-head">
+              <div class="hm-dev-left">
+                <span class="hm-dot online"></span>
+                <span class="hm-dev-name">${escapeHtml(getDeviceDisplayName(dev))}</span>
+                <span class="hm-os-tag">${escapeHtml(dev.os || "Desktop")}</span>
+              </div>
+              <span class="hm-dev-meta">${escapeHtml(t("home.ptr_syncing"))}</span>
+            </div>
+          </section>
+        `;
+      }
+      const prevEnabled = state.enabledAgents;
+      let hasCx = false;
+      let hasAg = false;
+      let creditCnt = 0;
+      let extraCnt = 0;
+      try {
+        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id);
+        hasCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(qData);
+        hasAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(qData);
+        const credits = getHeroCreditAgents(qData);
+        creditCnt = credits.length;
+        const creditIds = new Set(credits.map((x) => x.ag.id));
+        extraCnt = getEnabledAgentObjects().filter(
+          (a) => !(a.id === "codex" && hasCx) && !(a.id === "antigravity" && hasAg) && !creditIds.has(a.id)
+        ).length;
+      } finally {
+        state.enabledAgents = prevEnabled;
+      }
+
+      // Sparse single-account device collapses into a compact horizontal card!
+      if ((hasCx ? 1 : 0) + (hasAg ? 1 : 0) === 1 && creditCnt === 0 && extraCnt === 0) {
+        return `<section class="hm-dev-section">${renderSparseDeviceCardHtml(dev, qData, hasCx ? "codex" : "antigravity")}</section>`;
+      }
+
+      const totalAccounts = (hasCx ? 1 : 0) + (hasAg ? 1 : 0) + creditCnt + extraCnt;
+      const bodyHtml = renderSingleDeviceSkinHtml(qData, dev.id);
+      return `
+        <section class="hm-dev-section">
+          <div class="hm-dev-head">
+            <div class="hm-dev-left">
+              <span class="hm-dot ${isOnline ? "online" : ""}"></span>
+              <span class="hm-dev-name">${escapeHtml(getDeviceDisplayName(dev))}</span>
+              <span class="hm-os-tag">${escapeHtml(dev.os || "Desktop")}</span>
+            </div>
+            <span class="hm-dev-meta">${escapeHtml(t("home.accounts_count", { n: totalAccounts }))}</span>
+          </div>
+          <div class="hm-dev-body">${bodyHtml}</div>
+        </section>
+      `;
+    }).join("");
+  }
+
+  function renderHomeByAgentHtml(devices) {
+    const codexRows = [];
+    const agRows = [];
+    const balanceRows = [];
+    const quickRows = [];
+    const offlineDevs = [];
+
+    for (const dev of devices) {
+      const pool = state.hostPool.get(dev.id);
+      const isOnline = (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+      const qData = (dev.id === state.activeDeviceId && state.quotas) ? state.quotas : (pool && pool.quotas ? pool.quotas : null);
+      if (!isOnline && !qData) {
+        offlineDevs.push(dev);
+        continue;
+      }
+      if (!qData) continue;
+
+      const prevEnabled = state.enabledAgents;
+      try {
+        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id);
+        const hasCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(qData);
+        const hasAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(qData);
+        if (hasCx) codexRows.push({ dev, data: qData, cx: qData.codex });
+        if (hasAg) agRows.push({ dev, data: qData, ag: qData.antigravity });
+        const credits = getHeroCreditAgents(qData);
+        const creditIds = new Set(credits.map((x) => x.ag.id));
+        credits.forEach((c) => balanceRows.push({ dev, ag: c.ag, info: c.info }));
+        getEnabledAgentObjects()
+          .filter((a) => !(a.id === "codex" && hasCx) && !(a.id === "antigravity" && hasAg) && !creditIds.has(a.id))
+          .forEach((ag) => quickRows.push({ dev, ag }));
+      } finally {
+        state.enabledAgents = prevEnabled;
+      }
+    }
+
+    let html = "";
+
+    // 1. Codex cross-device comparison card
+    if (codexRows.length >= 2) {
+      const maxPct = Math.max(...codexRows.map((r) => {
+        const w = splitQuotaWindows(r.cx.windows).ordered[0];
+        return w ? Number(w.remaining_pct || 0) : 0;
+      }));
+      html += `
+        <div class="hm-agent-group">
+          <div class="hm-agent-group-head">
+            <div class="hm-ag-head-left">
+              <span class="hm-agent-ico">${iconHtml("openai", "Codex")}</span>
+              <div>
+                <div class="hm-ag-title">Codex</div>
+                <div class="hm-ag-sub">${escapeHtml(t("home.cross_device_compare"))}</div>
+              </div>
+            </div>
+            <span class="hm-ag-count">${escapeHtml(t("home.devices_n", { n: codexRows.length }))}</span>
+          </div>
+          ${codexRows.map(({ dev, cx }) => {
+            const parts = splitQuotaWindows(cx.windows);
+            const firstPct = parts.ordered[0] ? Number(parts.ordered[0].remaining_pct || 0) : 0;
+            const isBest = maxPct > 0 && firstPct === maxPct;
+            const rings = parts.ordered.slice(0, 2).map((w) =>
+              renderMiniRingHtml(w.remaining_pct, "var(--accent-codex)", is5hQuotaWindow(w) ? "5h" : "7d")
+            ).join("");
+            const planTag = String(cx.plan_type || "PRO").toUpperCase();
+            const sub = [planTag, cx.email_masked || "", formatCredits(cx) ? `Credits ${formatCredits(cx)}` : ""].filter(Boolean).join(" · ");
+            return `
+              <button class="hm-peer-row" type="button" data-talk-agent="codex" data-talk-dev="${escapeHtml(dev.id)}">
+                <div class="hm-peer-left">
+                  <span class="hm-peer-host">
+                    <span class="hm-dot online"></span>
+                    <span>${escapeHtml(getDeviceDisplayName(dev))}</span>
+                    ${isBest ? `<span class="hm-best-pill">${escapeHtml(t("home.most_available"))}</span>` : ""}
+                  </span>
+                  <span class="hm-peer-sub">${escapeHtml(sub)}</span>
+                </div>
+                <div class="hm-mini-rings">${rings}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else if (codexRows.length === 1) {
+      const { dev, data } = codexRows[0];
+      html += `<div class="hm-dev-section">${renderSparseDeviceCardHtml(dev, data, "codex")}</div>`;
+    }
+
+    // 2. Antigravity cross-device comparison card
+    if (agRows.length >= 2) {
+      html += `
+        <div class="hm-agent-group">
+          <div class="hm-agent-group-head">
+            <div class="hm-ag-head-left">
+              <span class="hm-agent-ico">${iconHtml("antigravity", "Antigravity")}</span>
+              <div>
+                <div class="hm-ag-title">Antigravity</div>
+                <div class="hm-ag-sub">${escapeHtml(t("home.cross_device_compare"))}</div>
+              </div>
+            </div>
+            <span class="hm-ag-count">${escapeHtml(t("home.devices_n", { n: agRows.length }))}</span>
+          </div>
+          ${agRows.map(({ dev, ag }) => {
+            const groups = ag.groups || [];
+            const rings = groups.slice(0, 2).map((g) => {
+              const w = splitQuotaWindows(g.windows).ordered[0];
+              const isGem = g.id === "gemini";
+              return renderMiniRingHtml(
+                w && !w.disabled ? w.remaining_pct : 0,
+                isGem ? "var(--accent-gemini)" : "var(--accent-claude)",
+                isGem ? "Gem" : "Cld"
+              );
+            }).join("");
+            return `
+              <button class="hm-peer-row" type="button" data-talk-agent="antigravity" data-talk-dev="${escapeHtml(dev.id)}">
+                <div class="hm-peer-left">
+                  <span class="hm-peer-host">
+                    <span class="hm-dot online"></span>
+                    <span>${escapeHtml(getDeviceDisplayName(dev))}</span>
+                  </span>
+                  <span class="hm-peer-sub">${escapeHtml(t("quota.groups_n", { n: groups.length }))}</span>
+                </div>
+                <div class="hm-mini-rings">${rings}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else if (agRows.length === 1) {
+      const { dev, data } = agRows[0];
+      html += `<div class="hm-dev-section">${renderSparseDeviceCardHtml(dev, data, "antigravity")}</div>`;
+    }
+
+    // 3. Unified cross-device balance ledger
+    if (balanceRows.length) {
+      html += `
+        <div class="hm-ledger-card">
+          ${balanceRows.map(({ dev, ag, info }) => `
+            <button class="hm-ledger-row" type="button" data-talk-agent="${escapeHtml(ag.id)}" data-talk-dev="${escapeHtml(dev.id)}">
+              <div class="hm-ledger-left">
+                <span class="hm-agent-ico sm">${iconHtml(ag.icon, ag.name)}</span>
+                <div class="hm-ledger-meta">
+                  <span class="hm-ledger-name">${escapeHtml(ag.name)} <span class="hm-dev-chip">${escapeHtml(getDeviceDisplayName(dev))}</span></span>
+                  ${info.sub ? `<span class="hm-ledger-sub">${escapeHtml(info.sub)}</span>` : ""}
+                </div>
+              </div>
+              <span class="hm-ledger-amt mono ${info.isZero ? "is-zero" : ""}">${escapeHtml(info.amount)}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    // 4. Shared quick-launch strip
+    if (quickRows.length) {
+      html += `
+        <div class="hm-quick-strip">
+          ${quickRows.map(({ dev, ag }) => `
+            <button class="hm-quick-chip" type="button" data-talk-agent="${escapeHtml(ag.id)}" data-talk-dev="${escapeHtml(dev.id)}">
+              <span class="hm-quick-ico">${iconHtml(ag.icon, ag.name)}</span>
+              <span>${escapeHtml(ag.name)}</span>
+              <span class="hm-quick-dev">· ${escapeHtml(getDeviceDisplayName(dev))}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    // 5. Offline devices at bottom
+    if (offlineDevs.length) {
+      html += offlineDevs.map((dev) => renderOfflineDeviceCardHtml(dev)).join("");
+    }
+
+    return html;
+  }
+
+  function bindHomeCanvasActions(canvas) {
+    if (!canvas) return;
+    canvas.querySelectorAll("[data-open-agent-manager]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        haptic("click");
+        switchTab("settings");
+        switchSettingsCat("devices", false);
+        setTimeout(() => {
+          const el = $("agentToggleList");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 120);
+      });
+    });
+
+    canvas.querySelectorAll("[data-talk-agent]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        haptic("click");
+        const targetAgent = btn.dataset.talkAgent;
+        const targetDevId = btn.dataset.talkDev || "";
+        if (targetDevId && targetDevId !== state.activeDeviceId) {
+          const targetDev = getVisibleDevices().find((d) => d.id === targetDevId);
+          if (targetDev) {
+            await switchToDeviceInstant(targetDev);
+          }
+        }
+        state.agent = targetAgent;
+        prefSet("selected_agent", state.agent);
+        renderAgentSwitcher();
+        switchTab("voice");
+      });
+    });
+
+    canvas.querySelectorAll("[data-hm-retry]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        haptic("click");
+        const dev = getVisibleDevices().find((d) => d.id === btn.dataset.hmRetry);
+        if (!dev) return;
+        const found = await probeDevice(dev);
+        if (found) {
+          const entry = recordPoolOnline(found);
+          await prewarmDeviceQuotas(entry, true);
+          showSnack(t("quota.refreshed"));
+        } else {
+          showSnack(t("common.disconnected"));
+        }
+        renderHomeAllDevicesOverview();
+      });
+    });
+
+    canvas.querySelectorAll("[data-hm-scan]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        haptic("click");
+        launchQrScanner();
+      });
+    });
+  }
+
+  function renderHomeAllDevicesOverview() {
+    const visible = getVisibleDevices();
+    const vs = $("homeViewSwitch");
+    if (vs) {
+      vs.hidden = false;
+      vs.querySelectorAll("[data-home-group]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.homeGroup === state.homeGroupBy);
+      });
+    }
+    syncHomeConnPill();
+    const onlineCnt = visible.filter((dev) => {
+      const pool = state.hostPool.get(dev.id);
+      return (dev.id === state.activeDeviceId && !!state.activeBaseUrl) || !!(pool && pool.online);
+    }).length;
+    if ($("hostSummary")) {
+      $("hostSummary").textContent = t("home.online_count", { online: onlineCnt, total: visible.length });
+    }
+    const latestSync = (state.quotas && state.quotas.fetched_at_label) || (() => {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    })();
+    if ($("lastSyncTime")) $("lastSyncTime").textContent = t("conn.synced_at", { time: latestSync });
+
+    const canvas = $("quotaCanvas");
+    if (!canvas) return;
+    if (onlineCnt === 0 && !visible.some((d) => { const p = state.hostPool.get(d.id); return p && p.quotas; })) {
+      // All paired devices offline with no cached quotas -> show clean reconnect/scan card
+      renderQuotas(null);
+      return;
+    }
+    const bodyHtml = state.homeGroupBy === "agent"
+      ? renderHomeByAgentHtml(visible)
+      : renderHomeByDeviceHtml(visible);
+    canvas.innerHTML = `<div class="hm-multi-root">${bodyHtml}</div>`;
+    bindHomeCanvasActions(canvas);
+    updateTalkHud();
+    if (state.deskMode) renderDeskMode();
+  }
+
+  async function refreshAllDevicesQuotas(force) {
+    const visible = getVisibleDevices();
+    if (!visible.length) return;
+    await refreshAllHostsPool(false);
+    await Promise.all(visible.map(async (dev) => {
+      if (dev.id === state.activeDeviceId && state.activeBaseUrl) {
+        await fetchQuotas(!!force);
+      } else {
+        const entry = state.hostPool.get(dev.id);
+        if (entry && entry.online) {
+          await prewarmDeviceQuotas(entry, !!force);
+        }
+      }
+    }));
+    if (isHomeAllDevicesMode()) {
+      renderHomeAllDevicesOverview();
+    }
+  }
+
   function renderQuotas(data) {
     state.quotas = data;
     dismissBootOverlay(false);
+    const vs = $("homeViewSwitch");
     if (!data || typeof data !== "object") {
+      if (vs) vs.hidden = true;
+      syncHomeConnPill();
       if ($("hostSummary")) $("hostSummary").textContent = state.activeTransport || t("common.disconnected");
       if ($("lastSyncTime")) $("lastSyncTime").textContent = t("conn.synced_at", { time: "--:--:--" });
       const canvas = $("quotaCanvas");
@@ -6931,6 +7453,12 @@
       }
       return;
     }
+    if (isHomeAllDevicesMode()) {
+      renderHomeAllDevicesOverview();
+      return;
+    }
+    if (vs) vs.hidden = true;
+    syncHomeConnPill();
     $("hostSummary").textContent = state.activeTransport || t("common.connected");
     $("lastSyncTime").textContent = t("conn.synced_at", { time: data.fetched_at_label || "--:--:--" });
 
@@ -6960,27 +7488,7 @@
       canvas.appendChild(wm);
     }
 
-    canvas.querySelectorAll("[data-open-agent-manager]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        haptic("click");
-        switchTab("settings");
-        switchSettingsCat("devices", false);
-        setTimeout(() => {
-          const el = $("agentToggleList");
-          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 120);
-      });
-    });
-
-    canvas.querySelectorAll("[data-talk-agent]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        haptic("click");
-        state.agent = btn.dataset.talkAgent;
-        prefSet("selected_agent", state.agent);
-        renderAgentSwitcher();
-        switchTab("voice");
-      });
-    });
+    bindHomeCanvasActions(canvas);
 
     updateTalkHud();
     if (state.deskMode) renderDeskMode();
@@ -6992,7 +7500,7 @@
     const reqDevId = state.activeDeviceId;
     const reqBaseUrl = state.activeBaseUrl;
     const btn = $("refreshBtn");
-    btn.classList.add("spinning");
+    if (btn) btn.classList.add("spinning");
     try {
       const data = await apiJson("/api/quotas" + (force ? "?force=1" : ""), { timeoutMs: 35000 });
       if (reqSeq !== state.deviceSwitchSeq || reqDevId !== state.activeDeviceId || reqBaseUrl !== state.activeBaseUrl) {
@@ -7011,7 +7519,7 @@
         showBanner("刷新额度失败", String(err.message || err), true);
       }
     } finally {
-      btn.classList.remove("spinning");
+      if (btn) btn.classList.remove("spinning");
     }
   }
 
@@ -10154,6 +10662,10 @@
       }
     });
     $("mainScroll").scrollTop = 0;
+    syncHomeConnPill();
+    if (tab === "quotas" && isHomeAllDevicesMode()) {
+      renderHomeAllDevicesOverview();
+    }
     if (tab === "activity") { renderActivityView(); fetchSessions(true); fetchAllComposerQueues(); }
     if (tab === "voice") { renderAgentSwitcher(); updateTalkHud(); renderAgentSessionsPanel(); renderSelectedSkillsBar(); renderInteractivePromptCard(); renderComposerState(); fetchSessions(false); fetchSkillsForActiveAgent(false); fetchInteractivePrompt(); fetchComposerState(true); }
     if (tab === "settings") {
@@ -11239,13 +11751,32 @@
     $("dropdownBackdrop").addEventListener("click", closeHostDropdown);
     if ($("hostDropdownList")) {
       $("hostDropdownList").addEventListener("click", async (e) => {
+        const allBtn = e.target && e.target.closest ? e.target.closest("[data-dd-scope]") : null;
+        if (allBtn) {
+          closeHostDropdown();
+          haptic("click");
+          state.homeScope = "all";
+          prefSet("home_scope_v1", "all");
+          syncHomeConnPill();
+          if (state.tab === "quotas") {
+            renderHomeAllDevicesOverview();
+            refreshAllDevicesQuotas(false);
+          }
+          return;
+        }
         const btn = e.target && e.target.closest ? e.target.closest("[data-dd-dev]") : null;
         if (!btn) return;
         const dev = getVisibleDevices().find((d) => d.id === btn.dataset.ddDev);
         closeHostDropdown();
         if (!dev) return;
         haptic("click");
-        if (dev.id === state.activeDeviceId && state.activeBaseUrl) return;
+        state.homeScope = "single";
+        prefSet("home_scope_v1", "single");
+        if (dev.id === state.activeDeviceId && state.activeBaseUrl) {
+          if (state.tab === "quotas" && state.quotas) renderQuotas(state.quotas);
+          else syncHomeConnPill();
+          return;
+        }
         await switchToDeviceInstant(dev);
       });
     }
@@ -11442,12 +11973,33 @@
         }, 80);
       });
     }
-    $("refreshBtn").addEventListener("click", () => {
-      haptic("click");
-      if (!state.activeBaseUrl) connectAndSync(true);
-      else if (state.tab === "activity") fetchSessions(true);
-      else { fetchQuotas(true); fetchSessions(true); }
-    });
+    if ($("scanTopBtn")) {
+      $("scanTopBtn").addEventListener("click", () => {
+        haptic("click");
+        launchQrScanner();
+      });
+    }
+    if ($("homeViewSwitch")) {
+      $("homeViewSwitch").addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("[data-home-group]") : null;
+        if (!btn) return;
+        const next = btn.dataset.homeGroup === "agent" ? "agent" : "device";
+        if (state.homeGroupBy === next) return;
+        haptic("click");
+        state.homeGroupBy = next;
+        prefSet("home_group_by_v1", next);
+        renderHomeAllDevicesOverview();
+      });
+    }
+    bindHomePullToRefresh();
+    if ($("refreshBtn")) {
+      $("refreshBtn").addEventListener("click", () => {
+        haptic("click");
+        if (!state.activeBaseUrl) connectAndSync(true);
+        else if (state.tab === "activity") fetchSessions(true);
+        else { fetchQuotas(true); fetchSessions(true); }
+      });
+    }
     if ($("desktopOnlyBtn")) {
       $("desktopOnlyBtn").addEventListener("click", () => {
         haptic("click");
@@ -12812,6 +13364,95 @@
     }
     document.addEventListener("focusin", () => setTimeout(syncViewport, 60));
     document.addEventListener("focusout", () => setTimeout(syncViewport, 120));
+  }
+
+  function bindHomePullToRefresh() {
+    const scroller = $("mainScroll");
+    const ptr = $("homePtrIndicator");
+    const ptrText = $("homePtrText");
+    if (!scroller || !ptr || !ptrText) return;
+    let startY = 0;
+    let pulling = false;
+    let pullDist = 0;
+    let busy = false;
+
+    const resetPtr = () => {
+      ptr.style.transition = "";
+      ptr.style.height = "0px";
+      ptr.classList.remove("is-visible", "is-refreshing");
+    };
+
+    const runRefresh = async () => {
+      if (busy) return;
+      busy = true;
+      ptr.style.transition = "";
+      ptr.style.height = "40px";
+      ptr.classList.add("is-visible", "is-refreshing");
+      ptrText.textContent = t("home.ptr_syncing");
+      haptic("click");
+      try {
+        if (!state.activeBaseUrl) {
+          await connectAndSync(true);
+        } else if (isHomeAllDevicesMode()) {
+          await refreshAllDevicesQuotas(true);
+          fetchSessions(true);
+        } else {
+          await fetchQuotas(true);
+          fetchSessions(true);
+        }
+        ptr.classList.remove("is-refreshing");
+        ptrText.textContent = t("home.ptr_done");
+      } catch (_) {
+        ptr.classList.remove("is-refreshing");
+      } finally {
+        setTimeout(() => {
+          resetPtr();
+          busy = false;
+        }, 420);
+      }
+    };
+
+    const onStart = (y) => {
+      if (busy || state.tab !== "quotas" || scroller.scrollTop > 1) return;
+      startY = y;
+      pulling = true;
+      pullDist = 0;
+    };
+    const onMove = (y) => {
+      if (!pulling || busy) return;
+      if (state.tab !== "quotas" || scroller.scrollTop > 1) {
+        pulling = false;
+        resetPtr();
+        return;
+      }
+      const dy = y - startY;
+      if (dy > 8) {
+        pullDist = Math.min(64, dy * 0.5);
+        ptr.style.transition = "none";
+        ptr.style.height = `${Math.round(pullDist)}px`;
+        ptr.classList.add("is-visible");
+        ptrText.textContent = pullDist >= 42 ? t("home.ptr_release") : t("home.ptr_pull");
+      }
+    };
+    const onEnd = () => {
+      if (!pulling) return;
+      pulling = false;
+      if (pullDist >= 42) {
+        runRefresh();
+      } else {
+        resetPtr();
+      }
+      pullDist = 0;
+    };
+
+    scroller.addEventListener("touchstart", (e) => {
+      if (e.touches && e.touches.length === 1) onStart(e.touches[0].clientY);
+    }, { passive: true });
+    scroller.addEventListener("touchmove", (e) => {
+      if (e.touches && e.touches.length === 1) onMove(e.touches[0].clientY);
+    }, { passive: true });
+    scroller.addEventListener("touchend", onEnd);
+    scroller.addEventListener("touchcancel", onEnd);
   }
 
   /* ==================== GITHUB RELEASE UPDATE CHECK & ONE-CLICK UPGRADE ==================== */
