@@ -1204,6 +1204,8 @@ class MobileCompanionState:
         self._known_clients_saved_mono = 0.0
         self._pair_code_lock = threading.Lock()
         self._pair_codes: dict[str, float] = {}
+        self._pair_consumed_seq = 0
+        self._last_paired_name = ""
         self._auth_fail_lock = threading.Lock()
         self._auth_failures: dict[str, list[float]] = {}
         self._auth_blocked_until: dict[str, float] = {}
@@ -1396,6 +1398,9 @@ class MobileCompanionState:
         self.quota_store.issue_paired_device(cid, cname, device_token, ip=ip)
         self.unrevoke_client(cid)
         self.record_connected_client(cid, cname, ip, client_version=client_version)
+        with self._pair_code_lock:
+            self._pair_consumed_seq += 1
+            self._last_paired_name = cname
         self._notify_new_device_paired(cname, ip)
         return {
             "ok": True,
@@ -2585,7 +2590,16 @@ class MobileCompanionState:
                     prev["client_version"] = ver
             revoked_cnt = len(self._revoked_clients)
         items = sorted(by_id.values(), key=lambda x: (1 if x["online"] else 0, x["last_seen_epoch"]), reverse=True)
-        return {"ok": True, "clients": items, "revoked_count": revoked_cnt}
+        with self._pair_code_lock:
+            pair_seq = self._pair_consumed_seq
+            last_paired = self._last_paired_name
+        return {
+            "ok": True,
+            "clients": items,
+            "revoked_count": revoked_cnt,
+            "pair_consumed_seq": pair_seq,
+            "last_paired_name": last_paired,
+        }
 
     def _load_desktop_prefs(self) -> None:
         try:

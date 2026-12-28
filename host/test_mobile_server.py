@@ -1149,6 +1149,7 @@ class TestWorkBuddyCredits(unittest.TestCase):
             code_a = info_a["pair_code"]
             ex_a = state.exchange_pair_code(code_a, client_id="phone_a", client_name="Phone A", ip="192.168.1.10")
             self.assertTrue(ex_a["ok"])
+            self.assertEqual(state.get_local_clients_summary()["pair_consumed_seq"], 1)
             tok_a = ex_a["device_token"]
             self.assertTrue(tok_a.startswith("vpdev_"))
 

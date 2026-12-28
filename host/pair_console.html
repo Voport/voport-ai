@@ -2171,11 +2171,29 @@
     });
   }
 
+  let _lastSeenPairConsumedSeq = null;
   async function fetchLocalClients() {
     try {
       const res = await fetch('/api/local-clients');
       const data = await res.json();
-      if (res.ok && data.ok) renderLocalClients(data.clients || []);
+      if (res.ok && data.ok) {
+        renderLocalClients(data.clients || []);
+        if (typeof data.pair_consumed_seq === 'number') {
+          if (_lastSeenPairConsumedSeq === null) {
+            _lastSeenPairConsumedSeq = data.pair_consumed_seq;
+          } else if (data.pair_consumed_seq > _lastSeenPairConsumedSeq) {
+            _lastSeenPairConsumedSeq = data.pair_consumed_seq;
+            refreshFreshQr();
+            const who = data.last_paired_name || (pairLang === 'en' ? 'New device' : '新设备');
+            showToast(
+              pairLang === 'en'
+                ? ('"' + who + '" paired — QR code refreshed.')
+                : ('「' + who + '」已配对成功，二维码已自动刷新。'),
+              false
+            );
+          }
+        }
+      }
     } catch (_) {}
   }
   fetchLocalClients();
