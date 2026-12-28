@@ -6943,13 +6943,23 @@
     return `<div class="ap-terminal">${cxBlock}${agBlock}${creditApBlocks}${extrasHtml}</div>`;
   }
 
-  function getEnabledAgentIdsForDevice(devId) {
+  function getEnabledAgentIdsForDevice(devId, qData) {
     const saved = state.enabledAgentsByDevice && state.enabledAgentsByDevice[devId];
     if (Array.isArray(saved) && saved.length) return saved;
     const pool = state.hostPool.get(devId);
     if (pool && pool.health && Array.isArray(pool.health.agents) && pool.health.agents.length) {
       const installed = pool.health.agents.filter((a) => a && a.installed).map((a) => a.id);
       if (installed.length) return installed;
+    }
+    if (devId !== state.activeDeviceId && qData && typeof qData === "object") {
+      // Never borrow another computer's enabled roster before this host's health arrives
+      const inferred = [];
+      if (hasCodexLiveQuota(qData)) inferred.push("codex");
+      if (hasAgLiveQuota(qData)) inferred.push("antigravity");
+      if (creditQuotaInfo("dsh", qData)) inferred.push("dsh");
+      if (creditQuotaInfo("workbuddy", qData)) inferred.push("workbuddy");
+      if (creditQuotaInfo("workbuddy-ai", qData)) inferred.push("workbuddy-ai");
+      if (inferred.length) return inferred;
     }
     return state.enabledAgents || ["codex", "antigravity"];
   }
@@ -7048,7 +7058,7 @@
     const prevEnabled = state.enabledAgents;
     let html = "";
     try {
-      state.enabledAgents = getEnabledAgentIdsForDevice(devId);
+      state.enabledAgents = getEnabledAgentIdsForDevice(devId, data);
       if (state.skinChoice === "agentpager") html = renderAgentPagerLayout(data);
       else if (state.skinChoice === "taste") html = renderTasteLayout(data);
       else if (state.skinChoice === "impeccable") html = renderSwissLayout(data);
@@ -7087,7 +7097,7 @@
       let creditCnt = 0;
       let extraCnt = 0;
       try {
-        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id);
+        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id, qData);
         hasCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(qData);
         hasAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(qData);
         const credits = getHeroCreditAgents(qData);
@@ -7142,7 +7152,7 @@
 
       const prevEnabled = state.enabledAgents;
       try {
-        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id);
+        state.enabledAgents = getEnabledAgentIdsForDevice(dev.id, qData);
         const hasCx = state.enabledAgents.includes("codex") && hasCodexLiveQuota(qData);
         const hasAg = state.enabledAgents.includes("antigravity") && hasAgLiveQuota(qData);
         if (hasCx) codexRows.push({ dev, data: qData, cx: qData.codex });
@@ -7210,6 +7220,11 @@
 
     // 2. Antigravity cross-device comparison card
     if (agRows.length >= 2) {
+      const agBestScore = Math.max(...agRows.map((r) => {
+        const gs = r.ag.groups || [];
+        const w = gs[0] ? splitQuotaWindows(gs[0].windows).ordered[0] : null;
+        return w && !w.disabled ? Number(w.remaining_pct || 0) : 0;
+      }));
       html += `
         <div class="hm-agent-group">
           <div class="hm-agent-group-head">
@@ -7224,6 +7239,9 @@
           </div>
           ${agRows.map(({ dev, ag }) => {
             const groups = ag.groups || [];
+            const firstW = groups[0] ? splitQuotaWindows(groups[0].windows).ordered[0] : null;
+            const firstPct = firstW && !firstW.disabled ? Number(firstW.remaining_pct || 0) : 0;
+            const isBest = agBestScore > 0 && firstPct === agBestScore;
             const rings = groups.slice(0, 2).map((g) => {
               const w = splitQuotaWindows(g.windows).ordered[0];
               const isGem = g.id === "gemini";
@@ -7239,6 +7257,7 @@
                   <span class="hm-peer-host">
                     <span class="hm-dot online"></span>
                     <span>${escapeHtml(getDeviceDisplayName(dev))}</span>
+                    ${isBest ? `<span class="hm-best-pill">${escapeHtml(t("home.most_available"))}</span>` : ""}
                   </span>
                   <span class="hm-peer-sub">${escapeHtml(t("quota.groups_n", { n: groups.length }))}</span>
                 </div>
@@ -7253,8 +7272,9 @@
       html += `<div class="hm-dev-section">${renderSparseDeviceCardHtml(dev, data, "antigravity")}</div>`;
     }
 
-    // 3. Unified cross-device balance ledger
+    // 3. Unified cross-device balance ledger (sorted by Agent name so same-Agent balances group together)
     if (balanceRows.length) {
+      balanceRows.sort((a, b) => String(a.ag.name || "").localeCompare(String(b.ag.name || "")));
       html += `
         <div class="hm-ledger-card">
           ${balanceRows.map(({ dev, ag, info }) => {
@@ -7277,8 +7297,9 @@
       `;
     }
 
-    // 4. Shared quick-launch strip
+    // 4. Shared quick-launch strip (sorted by Agent name)
     if (quickRows.length) {
+      quickRows.sort((a, b) => String(a.ag.name || "").localeCompare(String(b.ag.name || "")));
       html += `
         <div class="hm-quick-strip">
           ${quickRows.map(({ dev, ag }) => `
@@ -7420,6 +7441,18 @@
     dismissBootOverlay(false);
     const vs = $("homeViewSwitch");
     if (!data || typeof data !== "object") {
+      // In All-Devices mode, if ANY other paired device is online/cached, keep rendering the overview
+      // instead of blanking the whole Home screen just because the active device went offline.
+      if (isHomeAllDevicesMode()) {
+        const hasAnyOther = getVisibleDevices().some((d) => {
+          const p = state.hostPool.get(d.id);
+          return p && (p.online || p.quotas);
+        });
+        if (hasAnyOther) {
+          renderHomeAllDevicesOverview();
+          return;
+        }
+      }
       if (vs) vs.hidden = true;
       syncHomeConnPill();
       if ($("hostSummary")) $("hostSummary").textContent = state.activeTransport || t("common.disconnected");
