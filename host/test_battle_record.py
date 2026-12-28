@@ -26,10 +26,20 @@ class TestBattleRecordPricing(unittest.TestCase):
         self.assertAlmostEqual(usd, 21.9, places=4)
 
     def test_codex_total_tokens_fallback(self) -> None:
-        # 1M total tokens with gpt-5/codex pricing (2.50, 0.625, 10.00)
-        # 375k * 2.50 + 375k * 0.625 + 250k * 10.00 = 0.9375 + 0.234375 + 2.5 = 3.671875
+        # 1M total tokens with gpt-5/gpt-6/codex official pricing (1.25, 0.125, 10.00)
+        # 375k * 1.25 + 375k * 0.125 + 250k * 10.00 = 0.46875 + 0.046875 + 2.5 = 3.015625
         usd = battle_record.estimate_token_cost_usd("gpt-5-codex", total_tokens=1_000_000)
-        self.assertAlmostEqual(usd, 3.671875, places=5)
+        self.assertAlmostEqual(usd, 3.015625, places=5)
+        # Cached-heavy Codex session: 100M cached + 1M uncached input + 100k output
+        # = 1 * 1.25 + 100 * 0.125 + 0.1 * 10.00 = 1.25 + 12.50 + 1.00 = $14.75
+        usd_cached = battle_record.estimate_token_cost_usd(
+            "gpt-6.2-sol",
+            agent_id="codex",
+            input_tokens=101_000_000,
+            cached_tokens=100_000_000,
+            output_tokens=100_000,
+        )
+        self.assertAlmostEqual(usd_cached, 14.75, places=4)
 
     def test_mask_email(self) -> None:
         self.assertEqual(battle_record.mask_email("Alice.Work@Example.com"), "a***@example.com")
@@ -146,6 +156,124 @@ class TestBattleRecordStore(unittest.TestCase):
             self.assertEqual(dsh_acct["kind"], "api")
             self.assertEqual(dsh_acct["balance"], 42.5)
             self.assertEqual(dsh_acct["runway_status"], "sampling")
+
+    def test_cross_day_cumulative_session_only_counts_delta(self) -> None:
+        """A long cumulative session spanning multiple days must never double-count prior tokens/USD."""
+        with tempfile.TemporaryDirectory() as td:
+            store = battle_record.BattleRecordStore(db_path=Path(td) / "voport.db")
+            now = datetime.now()
+            day1 = (now - timedelta(days=2)).timestamp()
+            day2 = (now - timedelta(days=1)).timestamp()
+            day3 = now.timestamp()
+
+            # Day 1: session starts at 10M cached + 1M uncached + 100k output ($3.50)
+            store.sync_from_sessions(
+                [
+                    {
+                        "id": "codex-long-thread-1",
+                        "agent": "codex",
+                        "model": "gpt-6.2-sol",
+                        "updated_at_epoch": day1,
+                        "turn_count": 5,
+                        "token_usage": {
+                            "input": 11_000_000,
+                            "cached": 10_000_000,
+                            "output": 100_000,
+                            "total": 1_100_000,
+                        },
+                    }
+                ],
+                host_name="Studio-Mac",
+                account_fingerprints={"codex": "u***@example.com"},
+            )
+            # Day 2: SAME session grows cumulatively to 20M cached + 2M uncached + 200k output ($7.00 total)
+            store.sync_from_sessions(
+                [
+                    {
+                        "id": "codex-long-thread-1",
+                        "agent": "codex",
+                        "model": "gpt-6.2-sol",
+                        "updated_at_epoch": day2,
+                        "turn_count": 10,
+                        "token_usage": {
+                            "input": 22_000_000,
+                            "cached": 20_000_000,
+                            "output": 200_000,
+                            "total": 2_200_000,
+                        },
+                    }
+                ],
+                host_name="Studio-Mac",
+                account_fingerprints={"codex": "u***@example.com"},
+            )
+            # Day 3: SAME session untouched on Day 3 -> delta is 0, no new cost added
+            store.sync_from_sessions(
+                [
+                    {
+                        "id": "codex-long-thread-1",
+                        "agent": "codex",
+                        "model": "gpt-6.2-sol",
+                        "updated_at_epoch": day3,
+                        "turn_count": 10,
+                        "token_usage": {
+                            "input": 22_000_000,
+                            "cached": 20_000_000,
+                            "output": 200_000,
+                            "total": 2_200_000,
+                        },
+                    }
+                ],
+                host_name="Studio-Mac",
+                account_fingerprints={"codex": "u***@example.com"},
+            )
+
+            rec = store.build_battle_record(days=30, host_name="Studio-Mac")
+            acct = next(a for a in rec["accounts"] if a["account_key"] == "codex:u***@example.com")
+            # Total across all 3 days MUST equal the session's true cumulative total ($7.00, 2.2M, 10 turns),
+            # NOT $3.50 + $7.00 + $7.00 = $17.50!
+            self.assertEqual(acct["turns_30d"], 10)
+            self.assertEqual(acct["tokens_30d"], 2_200_000)
+            self.assertAlmostEqual(acct["value_30d"], 7.0, places=2)
+
+    def test_legacy_schema_v1_auto_migrates_preserving_balances(self) -> None:
+        """Upgrading from a legacy v1 DB clears inflated daily_usage_stats while preserving daily_balance_snapshots."""
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as td:
+            db_path = Path(td) / "voport.db"
+            conn = sqlite3.connect(str(db_path))
+            conn.executescript(
+                """
+                CREATE TABLE daily_usage_stats (
+                    date_str TEXT NOT NULL, account_key TEXT NOT NULL, agent_id TEXT NOT NULL,
+                    account_label TEXT NOT NULL DEFAULT '', model_hint TEXT NOT NULL DEFAULT '',
+                    turns INTEGER NOT NULL DEFAULT 0, input_tokens INTEGER NOT NULL DEFAULT 0,
+                    cached_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0,
+                    total_tokens INTEGER NOT NULL DEFAULT 0, est_value_cny REAL NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL DEFAULT 0, PRIMARY KEY (date_str, account_key)
+                );
+                CREATE TABLE daily_balance_snapshots (
+                    date_str TEXT NOT NULL, account_key TEXT NOT NULL, agent_id TEXT NOT NULL,
+                    display_name TEXT NOT NULL DEFAULT '', currency TEXT NOT NULL DEFAULT '',
+                    currency_symbol TEXT NOT NULL DEFAULT '', balance REAL NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL DEFAULT 0, PRIMARY KEY (date_str, account_key)
+                );
+                INSERT INTO daily_usage_stats VALUES
+                    ('2026-12-28', 'codex:u***@x.com', 'codex', 'u***@x.com', 'gpt-6.2-sol',
+                     1, 33000000000, 32000000000, 70000000, 400000000, 163000.0, 1.0);
+                INSERT INTO daily_balance_snapshots VALUES
+                    ('2026-12-28', 'dsh@Mac', 'dsh', 'DeepSeek', 'CNY', '¥', 88.5, 1.0);
+                """
+            )
+            conn.commit()
+            conn.close()
+
+            store = battle_record.BattleRecordStore(db_path=db_path)
+            rec = store.build_battle_record(days=30, host_name="Mac")
+            # Inflated legacy usage row is cleared; balance snapshot is preserved
+            self.assertFalse(any(a["agent_id"] == "codex" for a in rec["accounts"]))
+            dsh = next(a for a in rec["accounts"] if a["account_key"] == "dsh@Mac")
+            self.assertEqual(dsh["balance"], 88.5)
 
 
 if __name__ == "__main__":
