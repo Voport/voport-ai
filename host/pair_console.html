@@ -274,7 +274,21 @@
     background: var(--surface); border-radius: 20px; box-shadow: var(--card-shadow);
     padding: 16px 18px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 332px;
   }
-  .qr-mat { background: #ffffff; border-radius: 13px; padding: 7px; border: 1px solid rgba(17, 19, 24, 0.06); width: 212px; height: 212px; display: grid; place-items: center; }
+  .qr-mat { position: relative; overflow: hidden; background: #ffffff; border-radius: 13px; padding: 7px; border: 1px solid rgba(17, 19, 24, 0.06); width: 212px; height: 212px; display: grid; place-items: center; }
+  .qr-expired-mask {
+    position: absolute; inset: 0; border: none; margin: 0; padding: 14px;
+    background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; color: #111318; font-family: inherit; transition: background 0.15s ease;
+  }
+  .qr-expired-mask:hover { background: rgba(255, 255, 255, 0.97); }
+  .qr-mat.is-expired .qr-expired-mask { display: flex; }
+  .qr-expired-icon {
+    width: 38px; height: 38px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center;
+  }
+  .qr-expired-title { font-size: 13px; font-weight: 700; color: #111318; }
+  .qr-expired-sub { font-size: 11.5px; color: #5b6472; }
   #qr-box, #qr-box svg { width: 100%; height: 100%; display: block; }
   .qr-hint { margin-top: 10px; font-size: 12.5px; color: var(--ink-2); text-align: center; line-height: 1.5; }
   .qr-hint strong { color: var(--ink); font-weight: 600; }
@@ -551,7 +565,16 @@
     <section id="view-connect" class="view active" aria-label="扫码配对">
       <div class="connect-shell">
         <div class="qr-stage">
-          <div class="qr-mat"><div id="qr-box">__VOPORT_WEB_SVG_RAW__</div></div>
+          <div class="qr-mat" id="qr-mat">
+            <div id="qr-box">__VOPORT_WEB_SVG_RAW__</div>
+            <button type="button" class="qr-expired-mask" id="qr-expired-mask" aria-label="刷新二维码">
+              <span class="qr-expired-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              </span>
+              <span class="qr-expired-title" id="qr-expired-title">二维码已过期</span>
+              <span class="qr-expired-sub" id="qr-expired-sub">点击刷新一次性配对码</span>
+            </button>
+          </div>
           <div class="qr-hint" id="qr-hint">相机直扫进网页 · <strong>VoPort App</strong> 扫码绑定<br><span class="qr-hint-sub">iPhone 点 Safari 分享 → <strong>添加到主屏幕</strong></span></div>
           <div class="uri-box">
             <input id="pair-uri" class="uri-input" type="text" readonly value="__VOPORT_WEB_URL_ESC__" aria-label="配对链接">
@@ -853,7 +876,9 @@
       });
       const stage = document.getElementById('pair-main-stage');
       if (stage) stage.classList.toggle('top-align', id !== 'connect');
-      if (id === 'balances') {
+      if (id === 'connect') {
+        if (typeof ensureFreshQrIfExpired === 'function') ensureFreshQrIfExpired();
+      } else if (id === 'balances') {
         if (typeof fetchLiveQuotas === 'function') fetchLiveQuotas(false);
         if (typeof loadCodexAccounts === 'function') loadCodexAccounts();
         if (typeof fetchQuotaProviders === 'function') fetchQuotaProviders();
@@ -1069,6 +1094,7 @@
     if (typeof authBadge !== 'undefined' && authBadge) {
       authBadge.textContent = pairLang === 'en' ? 'Token Auth Enabled' : '已开启访问令牌认证';
     }
+    if (typeof syncQrExpiredCopy === 'function') syncQrExpiredCopy();
     if (typeof syncQpTemplateFields === 'function') syncQpTemplateFields();
     if (typeof fetchLocalQueues === 'function') fetchLocalQueues();
     if (typeof fetchLocalClients === 'function') fetchLocalClients();
@@ -1805,28 +1831,73 @@
       tokenVal.textContent = data.token;
     }
     renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
-    scheduleQrAutoRefresh(data.pair_code_ttl || 120);
+    markQrFresh(data.pair_code_ttl || 120);
   }
 
-  let _qrAutoRefreshTimer = null;
-  function scheduleQrAutoRefresh(ttlSec) {
-    if (_qrAutoRefreshTimer) clearTimeout(_qrAutoRefreshTimer);
-    const delayMs = Math.max(45000, (Number(ttlSec || 120) - 20) * 1000);
-    _qrAutoRefreshTimer = setTimeout(async function() {
-      if (document.hidden) {
-        scheduleQrAutoRefresh(60);
-        return;
-      }
-      try {
-        const res = await fetch('/api/pair-info', { cache: 'no-store' });
-        const data = await res.json();
-        if (res.ok && data && data.ok) applyInfo(data);
-      } catch (_) {
-        scheduleQrAutoRefresh(60);
-      }
-    }, delayMs);
+  let _qrExpireTimer = null;
+  let _qrExpiresAt = 0;
+  let _qrExpired = false;
+  let _qrRefreshing = false;
+
+  function syncQrExpiredCopy() {
+    const tEl = document.getElementById('qr-expired-title');
+    const sEl = document.getElementById('qr-expired-sub');
+    if (tEl) tEl.textContent = pairLang === 'en' ? 'QR Code Expired' : '二维码已过期';
+    if (sEl) sEl.textContent = pairLang === 'en' ? 'Click to generate a fresh code' : '点击刷新一次性配对码';
   }
-  scheduleQrAutoRefresh(120);
+
+  function setQrExpiredState(expired) {
+    _qrExpired = !!expired;
+    const mat = document.getElementById('qr-mat');
+    if (mat) mat.classList.toggle('is-expired', _qrExpired);
+    syncQrExpiredCopy();
+  }
+
+  function markQrFresh(ttlSec) {
+    if (_qrExpireTimer) { clearTimeout(_qrExpireTimer); _qrExpireTimer = null; }
+    const ms = Math.max(30000, Number(ttlSec || 120) * 1000);
+    _qrExpiresAt = Date.now() + ms;
+    setQrExpiredState(false);
+    // Sleep silently when expired (zero background polling / zero CPU while idle)
+    _qrExpireTimer = setTimeout(function() {
+      _qrExpireTimer = null;
+      setQrExpiredState(true);
+    }, ms);
+  }
+
+  async function refreshFreshQr() {
+    if (_qrRefreshing) return;
+    _qrRefreshing = true;
+    try {
+      const res = await fetch('/api/pair-info', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data && data.ok) {
+        applyInfo(data);
+      }
+    } catch (_) {
+    } finally {
+      _qrRefreshing = false;
+    }
+  }
+
+  function ensureFreshQrIfExpired() {
+    const connectView = document.getElementById('view-connect');
+    if (document.hidden || !connectView || !connectView.classList.contains('active')) return;
+    if (_qrExpired || Date.now() >= _qrExpiresAt - 10000) {
+      refreshFreshQr();
+    }
+  }
+
+  const qrExpiredMaskBtn = document.getElementById('qr-expired-mask');
+  if (qrExpiredMaskBtn) {
+    qrExpiredMaskBtn.addEventListener('click', function() {
+      refreshFreshQr();
+    });
+  }
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) ensureFreshQrIfExpired();
+  });
+  markQrFresh(120);
 
   async function callApi(path, method, successMsg) {
     rotateBtn.disabled = true;
