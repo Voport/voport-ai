@@ -1970,12 +1970,25 @@
     });
   }
 
+  function isTrustedReplyMediaUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string" || rawUrl.startsWith("blob:")) return false;
+    const expectedBase = state.readerTargetBaseUrl || state.activeBaseUrl || (window.location && window.location.origin) || "";
+    if (!expectedBase) return false;
+    try {
+      const expectedOrigin = new URL(expectedBase).origin;
+      const parsed = new URL(rawUrl, expectedOrigin);
+      return parsed.origin === expectedOrigin && parsed.pathname === "/api/reply-media";
+    } catch (_) {
+      return false;
+    }
+  }
+
   function hydrateAuthReplyImages(container) {
     if (!container) return;
     const tok = state.readerTargetToken || state.activeToken || "";
     container.querySelectorAll("img[data-preview-img]").forEach((img) => {
       const orig = img.getAttribute("data-preview-img") || img.getAttribute("src") || "";
-      if (!orig || !orig.includes("/api/reply-media") || orig.startsWith("blob:")) return;
+      if (!isTrustedReplyMediaUrl(orig)) return;
       if (_authMediaBlobCache.has(orig)) {
         const cached = _authMediaBlobCache.get(orig);
         img.src = cached;
@@ -4500,7 +4513,7 @@
     if (!baseUrl) return null;
     const res = await nativeRequest("GET", baseUrl + "/api/health", "", 2200, dev.token || "");
     if (!res.ok) {
-      if (res.status === 401) dev._authFailed = true;
+      if (res.status === 401 || res.status === 403) dev._authFailed = true;
       return null;
     }
     try {
@@ -5557,7 +5570,7 @@
         dev.os || "Desktop",
         isOnline ? `${transport} ${t("common.online")}` : t("common.offline"),
         shortSkinName(dev.skin),
-        dev.token ? t("common.encrypted") : "",
+        dev.token ? (String(dev.host || "").startsWith("https://") ? t("common.encrypted") : t("auth.token_set")) : "",
       ].filter(Boolean).join(" · ");
 
       const displayName = getDeviceDisplayName(dev);

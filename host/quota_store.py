@@ -19,6 +19,7 @@ import sqlite3
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -133,6 +134,9 @@ def _to_float(val: Any) -> float | None:
 
 
 def _http_get_json(url: str, headers: dict[str, str], timeout: float = 6.0) -> Any:
+    parsed = urllib.parse.urlparse((url or "").strip())
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        raise ValueError("Invalid provider URL: only http:// and https:// are allowed")
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8", errors="replace")

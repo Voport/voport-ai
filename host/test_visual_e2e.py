@@ -286,7 +286,8 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
         ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="zh-CN")
         page = ctx.new_page()
         page.set_default_timeout(8000)
-        page.goto(f"{self.base_url}/m/", wait_until="domcontentloaded")
+        pair_code, _ = self.state.issue_pair_code(ttl_sec=120.0)
+        page.goto(f"{self.base_url}/m/#pair_code={pair_code}", wait_until="domcontentloaded")
         page.wait_for_selector("#quotaCanvas", timeout=8000)
         page.wait_for_function(
             "() => !document.body.classList.contains('vp-boot-active')",

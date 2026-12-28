@@ -1176,17 +1176,17 @@ class WindowsChatInjector:
         hint = (project_hint or "").strip()
         if not hint or sys.platform != "win32":
             return False
-        import json as _json
+        import base64 as _b64
         import subprocess as _sp
 
-        hint_json = _json.dumps(hint, ensure_ascii=False)
+        hint_b64 = _b64.b64encode(hint.encode("utf-8")).decode("ascii")
         ps_script = (
             "Add-Type -AssemblyName UIAutomationClient; "
             "$root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]"
             + str(int(hwnd))
             + "); "
             "if ($null -eq $root) { exit 2 }; "
-            f"$hint = ({hint_json}).ToLowerInvariant(); "
+            f"$hint = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{hint_b64}')).ToLowerInvariant(); "
             "$cond = New-Object System.Windows.Automation.PropertyCondition("
             "[System.Windows.Automation.AutomationElement]::ControlTypeProperty, "
             "[System.Windows.Automation.ControlType]::Button); "

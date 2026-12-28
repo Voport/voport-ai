@@ -83,7 +83,6 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
         cfg.userContentController = userContent
         cfg.allowsInlineMediaPlayback = true
         cfg.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-        cfg.setValue(true, forKey: "allowUniversalAccessFromFileURLs")
 
         let wv = WKWebView(frame: view.bounds, configuration: cfg)
         wv.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -108,6 +107,27 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
         }
         let indexURL = wwwDir.appendingPathComponent("index.html")
         webView.loadFileURL(indexURL, allowingReadAccessTo: wwwDir)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if url.isFileURL, let wwwDir = Bundle.main.url(forResource: "www", withExtension: nil) {
+            let target = url.standardizedFileURL.path
+            let base = wwwDir.standardizedFileURL.path
+            if target == base || target.hasPrefix(base + "/") {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
+            return
+        }
+        if let scheme = url.scheme?.lowercased(), (scheme == "http" || scheme == "https"), navigationAction.navigationType == .linkActivated {
+            UIApplication.shared.open(url)
+        }
+        decisionHandler(.cancel)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -139,7 +159,7 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
               window.webkit.messageHandlers.\(Self.handlerName).postMessage({ cmd: cmd, payload: payload || {} });
             } catch (e) {}
           }
-          window.AiPassportNative = {
+          const bridge = {
             isSystemDark: function() { return !!window.__vpState.isSystemDark; },
             getSystemLocale: function() { return String(window.__vpState.systemLocale || "en"); },
             setSystemBars: function(isDark) { post("setSystemBars", { isDark: !!isDark }); },
@@ -188,6 +208,8 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
             setAppIconChoice: function(choice) { window.__vpState.appIconChoice = String(choice || "cerulean"); return true; },
             getBatteryInfo: function() { return String(window.__vpState.batteryJson || '{"level":-1,"charging":false}'); }
           };
+          window.NativeBridge = bridge;
+          window.AiPassportNative = bridge;
         })();
         """
     }
@@ -242,6 +264,8 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == Self.handlerName,
+              message.frameInfo.isMainFrame,
+              message.frameInfo.request.url?.isFileURL == true,
               let dict = message.body as? [String: Any],
               let cmd = dict["cmd"] as? String
         else { return }
@@ -742,7 +766,7 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
     }
 
     private func uploadAttachmentData(reqId: String, baseUrl: String, token: String, data: Data, fileName: String, mime: String, thumb: String) {
-        let endpoint = baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/api/upload"
+        let endpoint = baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/api/attachments/upload"
         guard let url = URL(string: endpoint) else { return }
         let bodyObj: [String: Any] = [
             "filename": fileName,

@@ -258,9 +258,11 @@ def download_verified_asset(
     if not exp:
         checksums = _fetch_sha256sums(clean_tag, timeout=8.0)
         exp = checksums.get(asset_name, "")
+    if not exp or len(exp) != 64:
+        raise ValueError(f"Missing official SHA-256 checksum for {asset_name}; refusing unverified download")
 
     if final_path.is_file() and final_path.stat().st_size > 1024:
-        if not exp or sha256_file(final_path) == exp:
+        if sha256_file(final_path) == exp:
             if progress_cb:
                 progress_cb(100)
             return final_path
@@ -399,8 +401,12 @@ trap - EXIT
 open -n "/Applications/VoPort.app"
 echo "[updater] Relaunched /Applications/VoPort.app successfully"
 """
-    script_path = Path(tempfile.gettempdir()) / f"voport_apply_update_{os.getpid()}.sh"
-    script_path.write_text(script, encoding="utf-8")
+    script_dir = Path.home() / ".voport"
+    script_dir.mkdir(parents=True, exist_ok=True)
+    fd, raw_script_path = tempfile.mkstemp(prefix="voport_apply_update_", suffix=".sh", dir=str(script_dir))
+    script_path = Path(raw_script_path)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(script)
     os.chmod(script_path, 0o700)
     subprocess.Popen(
         ["/bin/sh", str(script_path)],

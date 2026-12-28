@@ -108,6 +108,15 @@ _TABLE_SEP_RE = re.compile(r"^\s*\|?[\s:\-]+\|[\s:\-|]*$")
 _DIGEST_FMT_RE = re.compile(r"\*\*|__|~~|[`#>*]+")
 
 
+def _safe_int(val: Any, default: int = 0) -> int:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
 def _clean_line(text: str | None, max_len: int = 110) -> str:
     if not text:
         return ""
@@ -990,15 +999,15 @@ def _parse_codex_file(
                 info = payload.get("info") if isinstance(payload.get("info"), dict) else {}
                 usage = info.get("total_token_usage") or info.get("last_token_usage")
                 if isinstance(usage, dict):
-                    inp = int(usage.get("input_tokens") or 0)
-                    cached = int(usage.get("cached_input_tokens") or 0)
-                    outp = int(usage.get("output_tokens") or 0)
+                    inp = _safe_int(usage.get("input_tokens"))
+                    cached = _safe_int(usage.get("cached_input_tokens"))
+                    outp = _safe_int(usage.get("output_tokens"))
                     # Codex total_token_usage sums cached context on every tool turn (inflating to billions);
                     # use net uncached input + output when cached dominates, so displayed tok reflects real work.
                     if cached >= 10_000_000 and inp >= cached:
                         tot = (inp - cached) + outp
                     else:
-                        tot = int(usage.get("total_tokens") or (inp + outp))
+                        tot = _safe_int(usage.get("total_tokens"), inp + outp)
                     token_usage = {"input": inp, "cached": cached, "output": outp, "total": tot}
             elif ptype == "item_completed":
                 item = payload.get("item")
@@ -1865,9 +1874,9 @@ def _parse_pi_file(agent_id: str, path: Path, now_epoch: float) -> dict[str, Any
             model = str(msg["model"])
         usage = msg.get("usage")
         if isinstance(usage, dict):
-            inp = int(usage.get("input") or usage.get("input_tokens") or 0)
-            outp = int(usage.get("output") or usage.get("output_tokens") or 0)
-            cached = int(usage.get("cacheRead") or usage.get("cache_read_input_tokens") or 0)
+            inp = _safe_int(usage.get("input") or usage.get("input_tokens"))
+            outp = _safe_int(usage.get("output") or usage.get("output_tokens"))
+            cached = _safe_int(usage.get("cacheRead") or usage.get("cache_read_input_tokens"))
             if inp or outp:
                 has_tokens = True
                 total_in += inp
@@ -2785,9 +2794,9 @@ def _parse_generic_jsonl(
             model = str(container.get("model") or obj.get("model"))
         usage = container.get("usage") or obj.get("usage")
         if isinstance(usage, dict):
-            inp = int(usage.get("input_tokens") or usage.get("prompt_tokens") or usage.get("input") or 0)
-            cached = int(usage.get("cache_read_input_tokens") or usage.get("cached_tokens") or 0)
-            outp = int(usage.get("output_tokens") or usage.get("completion_tokens") or usage.get("output") or 0)
+            inp = _safe_int(usage.get("input_tokens") or usage.get("prompt_tokens") or usage.get("input"))
+            cached = _safe_int(usage.get("cache_read_input_tokens") or usage.get("cached_tokens"))
+            outp = _safe_int(usage.get("output_tokens") or usage.get("completion_tokens") or usage.get("output"))
             if inp or outp:
                 has_tokens = True
                 total_in += inp

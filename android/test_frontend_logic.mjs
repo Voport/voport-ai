@@ -656,4 +656,15 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /if \(!data \|\| typeof data !== "object"\)[\s\S]{0,420}isHomeAllDevicesMode\(\)[\s\S]{0,300}renderHomeAllDevicesOverview\(\)/, "Partial offline in All-Devices mode must preserve remaining online hosts");
   assert.match(indexHtml, /data-native-only="1"/, "Android-native-only Settings items must be marked data-native-only for Web grey-out");
   assert.match(appJs, /is-web-unsupported[\s\S]{0,220}set\.web_unsupported/, "Web mode must mute native-only Settings items and show localized toast on tap");
+
+  // 15. Round-6 security regressions: H1 reply-media origin check, H2 iOS NativeBridge, H3 PS base64, M9/M10 WebView hardening
+  assert.match(appJs, /function isTrustedReplyMediaUrl\([\s\S]{0,420}parsed\.origin === expectedOrigin && parsed\.pathname === "\/api\/reply-media"/, "H1: hydrateAuthReplyImages must only attach X-VoPort-Token to exact same-origin /api/reply-media");
+  const iosVc = fs.readFileSync(path.resolve(wwwDir, "..", "..", "..", "..", "..", "..", "ios", "VoPort", "VoPortViewController.swift"), "utf8");
+  assert.match(iosVc, /window\.NativeBridge = bridge;/, "H2: iOS bridge must expose window.NativeBridge");
+  assert.match(iosVc, /\/api\/attachments\/upload/, "H2: iOS attachment upload must target /api/attachments/upload");
+  assert.match(iosVc, /decidePolicyFor navigationAction/, "M10: iOS WKWebView must enforce navigation policy");
+  assert.doesNotMatch(iosVc, /allowUniversalAccessFromFileURLs/, "M10: iOS WKWebView must not enable allowUniversalAccessFromFileURLs");
+  assert.match(mainActivity, /setAllowUniversalAccessFromFileURLs\(false\)/, "M9: Android WebView must disable allowUniversalAccessFromFileURLs");
+  assert.match(appJs, /if \(res\.status === 401 \|\| res\.status === 403\) dev\._authFailed = true;/, "probeSingleHost must mark _authFailed on 403 device_revoked as well as 401");
+  assert.match(appJs, /auth\.token_set/, "HTTP devices must show token-paired label instead of misleading encrypted label");
 });

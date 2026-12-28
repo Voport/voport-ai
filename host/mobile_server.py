@@ -2535,7 +2535,12 @@ class MobileCompanionState:
         with self._clients_lock:
             entry = self._connected_clients.get(cid)
             if entry is None:
-                # Allow renaming a paired_devices row even if not yet in _connected_clients
+                # Only allow renaming if this client_id actually exists in paired_devices
+                known_paired = any(
+                    str(v.get("client_id") or "") == cid for v in self._device_tokens.values()
+                )
+                if not known_paired:
+                    return {"ok": False, "error": "未找到该设备", "error_code": "client_not_found"}
                 entry = {
                     "client_id": cid,
                     "client_name": cid[:16],
@@ -4057,6 +4062,31 @@ class MobileCompanionState:
                 if res.get("ok"):
                     res["steered"] = True
                     res["message"] = "已立即发送" if steer_shortcut else "已打断当前任务并立即发送"
+                else:
+                    # Roll back popped hosted item & clear 15s dedup so user can retry without losing the message
+                    if popped:
+                        k = self._queue_key(aid, sid)
+                        q_lock = getattr(self, "_queue_lock", None)
+                        if q_lock is not None:
+                            q_lock.acquire()
+                        try:
+                            store = self._get_pending_queue_store()
+                            arr = store.setdefault(k, [])
+                            if not any(x.get("id") == popped.get("id") for x in arr):
+                                arr.insert(0, popped)
+                            self._save_hosted_queues()
+                        finally:
+                            if q_lock is not None:
+                                q_lock.release()
+                    if queue_id:
+                        s_lock = getattr(self, "_steer_lock", None)
+                        if s_lock is not None:
+                            s_lock.acquire()
+                        try:
+                            getattr(self, "_recent_steers", {}).pop(queue_id, None)
+                        finally:
+                            if s_lock is not None:
+                                s_lock.release()
                 return res
 
         # 1. Try native desktop AX Steer / "Send now" button first (atomic, zero duplicate).
@@ -4941,8 +4971,31 @@ def make_handler(state: MobileCompanionState, http_port: int):
         def _client_version(self) -> str:
             return _sanitize_client_version(self.headers.get("X-VoPort-Client-Version") or "")
 
+        def _is_cross_site_browser_origin(self) -> bool:
+            """Return True when a browser sends a cross-origin Origin header (CSRF / cross-site DoS)."""
+            origin = (self.headers.get("Origin") or "").strip()
+            if not origin or origin.lower() in ("null", "file://"):
+                return False
+            try:
+                orig_host = (urlparse(origin).netloc or "").strip().lower()
+            except Exception:
+                return True
+            req_host = (self.headers.get("Host") or "").strip().lower()
+            if not orig_host:
+                return True
+            return bool(req_host and orig_host != req_host)
+
         def _check_auth(self, allow_revoked: bool = False) -> bool:
             del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
+            # Reject cross-site browser requests BEFORE charging per-IP rate-limit bucket (prevents
+            # malicious web pages from locking out 127.0.0.1 / USB / local PWA with 10 tokenless POSTs).
+            if self._is_cross_site_browser_origin():
+                self._send_json(
+                    {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
+                    status=403,
+                    allow_cors=False,
+                )
+                return False
             cid, cname, ip = self._client_identity()
             cver = self._client_version()
             allowed, retry_after = state.check_auth_rate_limit(ip)
@@ -5600,6 +5653,14 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self._send_json(res, allow_cors=False)
                 return
             if parsed.path == "/api/pair-exchange":
+                # Reject cross-site browser requests so external web pages cannot exhaust pair rate limit
+                if self._is_cross_site_browser_origin():
+                    self._send_json(
+                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站配对请求"},
+                        status=403,
+                        allow_cors=False,
+                    )
+                    return
                 # Exchange a short-lived one-time pair_code for an independent per-device token
                 if length > 16384:
                     self._send_json({"ok": False, "error": "Payload too large"}, status=413)
@@ -5652,7 +5713,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         body_obj = json.loads(self.rfile.read(length).decode("utf-8", errors="replace"))
                     except Exception:
                         body_obj = {}
-                aid_c = state._resolve_agent(str(body_obj.get("agent") or "codex"))["id"]
+                try:
+                    aid_c = state._resolve_agent(str(body_obj.get("agent") or "codex"))["id"]
+                except (KeyError, ValueError) as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=400, allow_cors=False)
+                    return
                 state._clear_queued_messages(
                     aid_c,
                     session_id=str(body_obj.get("session_id") or "").strip() or None,

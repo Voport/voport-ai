@@ -539,7 +539,19 @@ class BattleRecordStore:
                     d_cached = max(0, cur["cached_tokens"] - p_cached)
                     d_out = max(0, cur["output_tokens"] - p_out)
                     d_tot = max(0, cur["total_tokens"] - p_tot)
-                    d_usd = round(max(0.0, cur["est_value_usd"] - p_usd), 6)
+                    if d_in > 0 or d_cached > 0 or d_out > 0 or d_tot > 0:
+                        # Price ONLY the incremental token delta using the current model so switching
+                        # mid-session from an expensive model to a cheaper model never undercounts delta USD.
+                        d_usd = estimate_token_cost_usd(
+                            cur["model_hint"] or (str(prev["model_hint"]) if prev else ""),
+                            agent_id=cur["agent_id"],
+                            input_tokens=d_in,
+                            cached_tokens=d_cached,
+                            output_tokens=d_out,
+                            total_tokens=d_tot if (d_in + d_cached + d_out) <= 0 else 0,
+                        )
+                    else:
+                        d_usd = round(max(0.0, cur["est_value_usd"] - p_usd), 6)
 
                     if prev is None or d_turns > 0 or d_in > 0 or d_cached > 0 or d_out > 0 or d_tot > 0 or d_usd > 0.0:
                         if d_turns > 0 or d_in > 0 or d_cached > 0 or d_out > 0 or d_tot > 0 or d_usd > 0.0:
@@ -582,7 +594,7 @@ class BattleRecordStore:
                                 max(p_cached, cur["cached_tokens"]),
                                 max(p_out, cur["output_tokens"]),
                                 max(p_tot, cur["total_tokens"]),
-                                round(max(p_usd, cur["est_value_usd"]), 6),
+                                round(p_usd + d_usd, 6),
                                 now_ts,
                             )
                         )

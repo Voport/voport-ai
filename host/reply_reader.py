@@ -474,8 +474,22 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
     return turns, has_earlier
 
 
+def _is_safe_session_segment(raw_sid: str) -> bool:
+    s = (raw_sid or "").strip()
+    if not s or "/" in s or "\\" in s or ".." in s or "\x00" in s:
+        return False
+    return s not in (".", "..")
+
+
 def _read_antigravity_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
-    brain_dir = home / ".gemini" / "antigravity" / "brain" / raw_sid / ".system_generated" / "logs"
+    if not _is_safe_session_segment(raw_sid):
+        return [], False
+    brain_root = (home / ".gemini" / "antigravity" / "brain").resolve()
+    brain_dir = (brain_root / raw_sid / ".system_generated" / "logs").resolve()
+    try:
+        brain_dir.relative_to(brain_root)
+    except ValueError:
+        return [], False
     candidates = [brain_dir / "transcript_full.jsonl", brain_dir / "transcript.jsonl"]
     target_file = next((p for p in candidates if p.is_file()), None)
     if not target_file:
@@ -853,7 +867,14 @@ def _read_dsh_full_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
                     return turns
 
     # 2. Fallback: session_projcache turnOutline
-    pc_path = home / ".dsh" / "storages" / "session_projcache" / "sessions" / f"{raw_sid}.json"
+    if not _is_safe_session_segment(raw_sid):
+        return []
+    pc_root = (home / ".dsh" / "storages" / "session_projcache" / "sessions").resolve()
+    pc_path = (pc_root / f"{raw_sid}.json").resolve()
+    try:
+        pc_path.relative_to(pc_root)
+    except ValueError:
+        return []
     if pc_path.is_file():
         try:
             data = json.loads(pc_path.read_text(encoding="utf-8", errors="ignore"))

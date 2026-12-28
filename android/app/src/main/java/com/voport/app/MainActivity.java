@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         applyFontScale(getResources().getConfiguration());
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 

@@ -5577,6 +5577,14 @@
       "ja": "デスク表示件数：{val}",
       "ko": "데스크 표시 수: {val}",
       "es": "Límite de vista Desk: {val}"
+    },
+    "auth.token_set": {
+      "zh-CN": "令牌已配对",
+      "zh-TW": "權杖已配對",
+      "en": "Token paired",
+      "ja": "トークン認証済み",
+      "ko": "토큰 페어링됨",
+      "es": "Token vinculado"
     }
   }
 }
