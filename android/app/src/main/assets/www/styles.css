@@ -7696,14 +7696,11 @@ html.immersive-chat-lock body {
 .mermaid-zoom-viewport:active { cursor: grabbing; }
 .mermaid-zoom-canvas {
   transform-origin: center center;
-  will-change: transform;
-  max-width: 100%;
-  max-height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .mermaid-zoom-canvas svg {
-  max-width: 94vw;
-  max-height: 76vh;
-  height: auto;
   display: block;
 }
 .mermaid-zoom-hint {

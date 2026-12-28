@@ -1725,18 +1725,47 @@
 
       const vp = $("mermaidZoomViewport");
       const canvas = $("mermaidZoomCanvas");
-      const st = { scale: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, stx: 0, sty: 0, pinching: false, pDist: 0, pScale: 1, lastTap: 0 };
+      const st = { scale: 1, fitScale: 1, baseW: 800, baseH: 600, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, stx: 0, sty: 0, pinching: false, pDist: 0, pScale: 1, lastTap: 0 };
       overlay._mzState = st;
 
       const applyTransform = () => {
-        st.scale = Math.max(0.4, Math.min(5.0, st.scale));
-        if (canvas) canvas.style.transform = `translate3d(${st.tx}px, ${st.ty}px, 0) scale(${st.scale})`;
+        st.scale = Math.max(0.4, Math.min(6.0, st.scale));
+        const svg = canvas ? canvas.querySelector("svg") : null;
+        if (svg) {
+          // Resize actual SVG width/height (not CSS scale()) so iOS Safari & Android
+          // re-rasterize vectors and text at full Retina sharpness at every zoom level.
+          const w = Math.max(120, Math.round(st.baseW * st.fitScale * st.scale));
+          const h = Math.max(80, Math.round(st.baseH * st.fitScale * st.scale));
+          svg.style.width = `${w}px`;
+          svg.style.height = `${h}px`;
+          svg.style.maxWidth = "none";
+          svg.style.maxHeight = "none";
+        }
+        if (canvas) canvas.style.transform = `translate(${Math.round(st.tx)}px, ${Math.round(st.ty)}px)`;
         const pctEl = $("mermaidZoomPct");
         if (pctEl) pctEl.textContent = `${Math.round(st.scale * 100)}%`;
       };
       overlay._mzApply = applyTransform;
 
       const resetView = () => {
+        const svg = canvas ? canvas.querySelector("svg") : null;
+        let vbW = 800;
+        let vbH = 600;
+        if (svg) {
+          const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+          if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+            vbW = vb[2];
+            vbH = vb[3];
+          } else {
+            const r = svg.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) { vbW = r.width; vbH = r.height; }
+          }
+        }
+        const vpW = (vp && vp.clientWidth) ? Math.max(240, vp.clientWidth - 24) : 340;
+        const vpH = (vp && vp.clientHeight) ? Math.max(240, vp.clientHeight - 24) : 520;
+        st.baseW = vbW;
+        st.baseH = vbH;
+        st.fitScale = Math.min(vpW / vbW, vpH / vbH, 1.0);
         st.scale = 1;
         st.tx = 0;
         st.ty = 0;
