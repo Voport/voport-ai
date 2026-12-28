@@ -10069,6 +10069,14 @@
   };
 
   window.onAndroidBack = () => {
+    const imgLb = $("replyImgLightbox");
+    if (imgLb && !imgLb.hidden) { imgLb.hidden = true; return true; }
+    const mmdLb = $("mermaidZoomOverlay");
+    if (mmdLb && !mmdLb.hidden) { mmdLb.hidden = true; return true; }
+    const actDevSheet = $("activityDevSheet");
+    if (actDevSheet && !actDevSheet.hidden) { actDevSheet.hidden = true; return true; }
+    const moreMenu = $("readerMoreMenu");
+    if (moreMenu && !moreMenu.hidden) { moreMenu.hidden = true; return true; }
     if (state.deskMode) { exitDeskMode(); return true; }
     if ($("stopConfirmModal") && !$("stopConfirmModal").hidden) { closeStopConfirmModal(); return true; }
     if ($("renameSessionModal") && !$("renameSessionModal").hidden) { closeRenameSessionModal(); return true; }

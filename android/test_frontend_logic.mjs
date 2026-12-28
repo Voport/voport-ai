@@ -557,3 +557,40 @@ test("Settings tab is full-screen (hides topbar) with simplified QR/link pairing
   assert.match(appJs, /function openMermaidLightbox\(/, "Mermaid diagrams must support full-screen pinch-zoom & drag viewer");
   assert.ok(fs.existsSync(path.join(wwwDir, "vendor", "mermaid.min.js")), "Offline vendor/mermaid.min.js must be bundled");
 });
+
+test("Smoke regressions: Android Back z-order, active device delete, optimistic chat bubble, pair_code paste, safe-area", () => {
+  // 1. Android Back gesture must close topmost overlays BEFORE closing full-screen chat drawer
+  const backStart = appJs.indexOf("window.onAndroidBack = () => {");
+  assert.ok(backStart > 0, "window.onAndroidBack must be defined");
+  const backBody = appJs.slice(backStart, backStart + 2200);
+  const idxImgLb = backBody.indexOf("replyImgLightbox");
+  const idxMmdLb = backBody.indexOf("mermaidZoomOverlay");
+  const idxMoreMenu = backBody.indexOf("readerMoreMenu");
+  const idxReader = backBody.indexOf("replyReaderDrawer");
+  assert.ok(idxImgLb > 0 && idxImgLb < idxReader, "Android Back must close #replyImgLightbox before #replyReaderDrawer");
+  assert.ok(idxMmdLb > 0 && idxMmdLb < idxReader, "Android Back must close #mermaidZoomOverlay before #replyReaderDrawer");
+  assert.ok(idxMoreMenu > 0 && idxMoreMenu < idxReader, "Android Back must close #readerMoreMenu before #replyReaderDrawer");
+
+  // 2. Deleting the active device must clear stale banner/creds and immediately switch/connect
+  const delStart = appJs.indexOf("function confirmDeleteDevice()");
+  assert.ok(delStart > 0, "confirmDeleteDevice must exist");
+  const delBody = appJs.slice(delStart, delStart + 1200);
+  assert.match(delBody, /hideBanner\(\)/, "confirmDeleteDevice must hide stale error/revoked banner");
+  assert.match(delBody, /state\.activeToken\s*=\s*""/, "confirmDeleteDevice must clear stale activeToken");
+  assert.match(delBody, /connectAndSync\(false\)/, "confirmDeleteDevice must immediately reconnect to next active device");
+
+  // 3. Full-screen chat must render instant 0ms optimistic user bubble & reconcile with host logs
+  assert.match(appJs, /function addReaderOptimisticUserTurn\(/, "Full-screen chat must define addReaderOptimisticUserTurn");
+  assert.match(appJs, /function mergeOptimisticUserTurns\(/, "Full-screen chat must reconcile/dedupe optimistic turns");
+  assert.match(appJs, /addReaderOptimisticUserTurn\(state\.readerSessionMeta\.id,\s*optText\)/, "submitChat must immediately render optimistic user bubble in immersive mode");
+
+  // 4. Paste-link & Web hashchange must support one-time pair_code exchange without stale-token boot race
+  assert.match(appJs, /if \(parsed\.pairCode\)\s*\{[\s\S]{0,160}handleQrPairing\(s\)/, "Paste pairing link must auto-exchange one-time pair_code");
+  assert.match(appJs, /window\.addEventListener\("hashchange"/, "Web mode must handle hashchange for QR re-pairing into open tab");
+  assert.match(appJs, /if \(!webBootstrapPromise\)\s*\{\s*connectAndSync\(false\);/, "boot() must not race stale token before Web pair-exchange completes");
+
+  // 5. Battle Record & Lightbox top safe-area must respect Android status bar inset
+  const stylesComposeCss = fs.readFileSync(path.join(wwwDir, "styles-compose.css"), "utf8");
+  assert.match(stylesComposeCss, /\.battle-sheet-card[\s\S]{0,400}--inset-top/, "Battle Record sheet must respect --inset-top safe area");
+  assert.match(stylesCss, /\.img-lightbox-close[\s\S]{0,300}--inset-top/, "Image lightbox close button must respect --inset-top safe area");
+});
