@@ -1204,14 +1204,15 @@
 /* Real Image Thumbnail Preview Chip inside Compose Box */
 .att-thumb-chip {
   position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
   overflow: hidden;
   border: 1.5px solid var(--ok);
   background: var(--surface);
   padding: 0;
   flex-shrink: 0;
+  cursor: pointer;
 }
 .att-thumb-chip img {
   width: 100%;
@@ -1221,17 +1222,22 @@
 }
 .att-thumb-chip .att-thumb-x {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 16px;
-  height: 16px;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   color: #FFFFFF;
-  font-size: 0.72rem;
+  font-size: 0.82rem;
+  font-weight: 700;
   line-height: 1;
   display: grid;
   place-items: center;
+  z-index: 3;
+  padding: 0;
+  cursor: pointer;
 }
 
 /* ==================== AGENT MODES 2-COL GRID IN TRAY ==================== */

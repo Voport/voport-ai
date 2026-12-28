@@ -1138,11 +1138,11 @@
             ? `<span class="att-err-badge" title="${escapeHtml(att.error)}">!</span>`
             : `<span class="att-done-badge" title="${att.dedup ? "已秒传复用" : "已上传"}">✓</span>`);
         return att.thumb ? `
-        <button type="button" class="att-thumb-chip" data-rm-att="${idx}" aria-label="移除图片 ${escapeHtml(att.name)}" title="${escapeHtml(att.name)}">
+        <div class="att-thumb-chip" data-preview-att="${idx}" role="button" tabindex="0" aria-label="预览图片 ${escapeHtml(att.name)}" title="${escapeHtml(att.name)}">
           <img src="${att.thumb}" alt="${escapeHtml(att.name)}">
           ${statusOverlay}
-          <span class="att-thumb-x" aria-hidden="true">×</span>
-        </button>
+          <button type="button" class="att-thumb-x" data-rm-att="${idx}" aria-label="移除图片 ${escapeHtml(att.name)}">×</button>
+        </div>
       ` : `
         <button type="button" class="selected-skill-chip" data-chip-kind="att" data-rm-att="${idx}" aria-label="移除附件 ${escapeHtml(att.name)}">
           <span>${att.uploading ? `⏳ ${pct}%` : (att.error ? "⚠️" : "📎")} ${escapeHtml(att.name)}</span>
@@ -1158,6 +1158,20 @@
       immBar.innerHTML = chips.join("");
     }
     if (typeof syncImmersiveComposerUi === "function") syncImmersiveComposerUi();
+  }
+
+  function previewSelectedAttachment(idx) {
+    const imgAtts = [];
+    let startIdx = 0;
+    state.selectedAttachments.forEach((a, i) => {
+      if (a && a.thumb) {
+        if (i === idx) startIdx = imgAtts.length;
+        imgAtts.push({ src: a.previewUrl || a.thumb, alt: a.name || "" });
+      }
+    });
+    if (!imgAtts.length) return;
+    const cur = imgAtts[startIdx] || imgAtts[0];
+    openImageLightbox(cur.src, cur.alt, imgAtts, startIdx);
   }
 
   function sha256FallbackHex(bytes) {
@@ -11803,11 +11817,21 @@
       $("immersiveSelectedBar").addEventListener("click", (e) => {
         const rmAtt = e.target && e.target.closest ? e.target.closest("[data-rm-att]") : null;
         if (rmAtt) {
+          e.stopPropagation();
           const idx = Number(rmAtt.dataset.rmAtt);
           if (Number.isInteger(idx) && idx >= 0) {
             state.selectedAttachments.splice(idx, 1);
             renderSelectedSkillsBar();
             saveActiveSessionDraft();
+          }
+          return;
+        }
+        const prevAtt = e.target && e.target.closest ? e.target.closest("[data-preview-att]") : null;
+        if (prevAtt) {
+          const idx = Number(prevAtt.dataset.previewAtt);
+          if (Number.isInteger(idx) && idx >= 0) {
+            haptic("click");
+            previewSelectedAttachment(idx);
           }
           return;
         }
@@ -11929,6 +11953,27 @@
     }
     if ($("selectedSkillsBar")) {
       $("selectedSkillsBar").addEventListener("click", (e) => {
+        const rmAttFirst = e.target && e.target.closest ? e.target.closest("[data-rm-att]") : null;
+        if (rmAttFirst) {
+          e.stopPropagation();
+          haptic("click");
+          const idx = Number(rmAttFirst.dataset.rmAtt);
+          if (Number.isInteger(idx) && idx >= 0) {
+            state.selectedAttachments.splice(idx, 1);
+            renderSelectedSkillsBar();
+            saveActiveSessionDraft();
+          }
+          return;
+        }
+        const prevAtt = e.target && e.target.closest ? e.target.closest("[data-preview-att]") : null;
+        if (prevAtt) {
+          const idx = Number(prevAtt.dataset.previewAtt);
+          if (Number.isInteger(idx) && idx >= 0) {
+            haptic("click");
+            previewSelectedAttachment(idx);
+          }
+          return;
+        }
         const rmMode = e.target && e.target.closest ? e.target.closest("[data-rm-mode]") : null;
         if (rmMode) {
           haptic("click");
