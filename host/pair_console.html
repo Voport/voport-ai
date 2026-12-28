@@ -179,12 +179,27 @@
   }
   .agent-chips {
     display: flex; align-items: center; flex-wrap: nowrap; gap: 6px;
-    overflow-x: auto; scrollbar-width: none; padding: 1px 0;
+    overflow: visible; padding: 1px 0;
   }
-  .agent-chips::-webkit-scrollbar { display: none; }
   .agent-icon-pill {
-    width: 26px; height: 26px; border-radius: 7px; background: var(--surface);
+    position: relative; width: 26px; height: 26px; border-radius: 7px; background: var(--surface);
     border: 1px solid var(--line); display: grid; place-items: center; flex-shrink: 0;
+    cursor: pointer; padding: 0; color: var(--ink); transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .agent-icon-pill:hover {
+    transform: translateY(-1px); border-color: var(--accent); box-shadow: 0 2px 8px rgba(2, 132, 199, 0.16);
+  }
+  .agent-icon-pill:active { transform: translateY(0); }
+  .agent-icon-pill .agent-tip {
+    position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(3px);
+    background: var(--ink); color: var(--surface); font-size: 11px; font-weight: 600;
+    padding: 3px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none;
+    opacity: 0; transition: opacity 0.14s ease, transform 0.14s ease; z-index: 60;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  }
+  .agent-icon-pill:hover .agent-tip,
+  .agent-icon-pill:focus-visible .agent-tip {
+    opacity: 1; transform: translateX(-50%) translateY(0);
   }
   .agent-icon-pill img { width: 16px; height: 16px; object-fit: contain; display: block; }
   @media (prefers-color-scheme: dark) {
@@ -728,7 +743,7 @@
           <div class="list-row">
             <div class="row-main">
               <div class="row-title"><span data-i18n="voice_title">离线语音识别</span><span id="voice-badge" class="badge badge-warn">检测中…</span></div>
-              <div id="voice-desc" class="row-desc" data-i18n="voice_desc">约 230 MB 离线模型，手机语音本机转写，零云端上传。</div>
+              <div id="voice-desc" class="row-desc" data-i18n="voice_desc">本机离线转写手机语音，隐私内容不上云（模型约 230 MB）。</div>
             </div>
             <div id="voice-controls" class="row-actions">
               <select id="mirror-select" class="mirror-select" aria-label="选择下载源">
@@ -736,7 +751,7 @@
                 <option value="github" data-i18n="mirror_github">GitHub 直连</option>
                 <option value="cn" data-i18n="mirror_cn">镜像加速</option>
               </select>
-              <button type="button" class="primary" id="download-models-btn" data-i18n="btn_download_asr">一键下载</button>
+              <button type="button" class="primary" id="download-models-btn" data-i18n="btn_download_asr">下载模型</button>
             </div>
             <div id="voice-progress" class="progress-wrap" style="display:none;">
               <div class="progress-track"><div id="voice-progress-fill" class="progress-fill"></div></div>
@@ -745,15 +760,16 @@
           </div>
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span data-i18n="cleanup_title">附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">已开启 · 7 天</span></div>
-              <div id="upload-cleanup-desc" class="row-desc" data-i18n="cleanup_desc">自动清理 uploads 目录过期图片与文件。</div>
+              <div class="row-title"><span data-i18n="cleanup_title">附件自动清理</span><span id="upload-cleanup-badge" class="badge badge-ok">超过 7 天清理</span></div>
+              <div id="upload-cleanup-desc" class="row-desc" data-i18n="cleanup_desc">自动清理手机上传的过期图片与文件。</div>
             </div>
             <div class="row-actions">
-              <button type="button" id="upload-cleanup-toggle" data-i18n="btn_cleanup_off">关闭自动清理</button>
-              <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理天数">
+              <select id="upload-cleanup-days" class="mirror-select" aria-label="选择自动清理策略">
                 <option value="7" selected data-i18n="days_7">超过 7 天</option>
                 <option value="30" data-i18n="days_30">超过 30 天</option>
+                <option value="off" data-i18n="days_off">关闭自动清理</option>
               </select>
+              <button type="button" id="open-uploads-btn" data-i18n="btn_open_uploads">打开目录</button>
               <button type="button" id="upload-cleanup-now" data-i18n="btn_cleanup_now">立即清理</button>
             </div>
           </div>
@@ -761,7 +777,7 @@
       </div>
 
       <div class="section-group">
-        <div class="group-head"><span class="group-title" data-i18n="g_network">网络与安全（点击地址可切换网页直连码 IP）</span></div>
+        <div class="group-head"><span class="group-title" data-i18n="g_network">网络与安全</span></div>
         <div class="list-card">
           <div class="list-row">
             <div class="row-main">
@@ -1006,18 +1022,19 @@
       h_about: '关于与更新',
       g_voice_storage: '语音与存储',
       voice_title: '离线语音识别',
-      voice_desc: '约 230 MB 离线模型，手机语音本机转写，零云端上传。',
+      voice_desc: '本机离线转写手机语音，隐私内容不上云（模型约 230 MB）。',
       mirror_cn: '镜像加速',
       mirror_auto: '自动（推荐）',
       mirror_github: 'GitHub 直连',
-      btn_download_asr: '一键下载',
+      btn_download_asr: '下载模型',
       cleanup_title: '附件自动清理',
-      cleanup_desc: '自动清理 uploads 目录过期图片与文件。',
-      btn_cleanup_off: '关闭自动清理',
+      cleanup_desc: '自动清理手机上传的过期图片与文件。',
       days_7: '超过 7 天',
       days_30: '超过 30 天',
+      days_off: '关闭自动清理',
+      btn_open_uploads: '打开目录',
       btn_cleanup_now: '立即清理',
-      g_network: '网络与安全（点击地址可切换网页直连码 IP）',
+      g_network: '网络与安全',
       net_hosts_title: '本机监听地址',
       net_token_title: '访问令牌认证',
       net_token_desc: '每台手机独立令牌 · 轮换将吊销全部设备',
@@ -1075,18 +1092,19 @@
       h_about: 'About & Updates',
       g_voice_storage: 'Voice & Storage',
       voice_title: 'Offline Speech Recognition',
-      voice_desc: '~230 MB offline model — voice is transcribed locally with zero cloud upload.',
+      voice_desc: 'Transcribe mobile voice locally so private speech never leaves your device (~230 MB).',
       mirror_cn: 'Mirror (Asia)',
       mirror_auto: 'Auto (Recommended)',
       mirror_github: 'GitHub Direct',
       btn_download_asr: 'Download',
       cleanup_title: 'Auto-Clean Uploads',
-      cleanup_desc: 'Automatically remove expired images and files in uploads folder.',
-      btn_cleanup_off: 'Disable Cleanup',
-      days_7: 'Older than 7 days',
-      days_30: 'Older than 30 days',
+      cleanup_desc: 'Automatically remove expired images and files uploaded from mobile.',
+      days_7: 'After 7 days',
+      days_30: 'After 30 days',
+      days_off: 'Off',
+      btn_open_uploads: 'Open Folder',
       btn_cleanup_now: 'Clean Now',
-      g_network: 'Network & Security (click an address to switch QR IP)',
+      g_network: 'Network & Security',
       net_hosts_title: 'Listening Addresses',
       net_token_title: 'Access Token Auth',
       net_token_desc: 'Per-device tokens · Rotating revokes all devices',
@@ -1214,8 +1232,8 @@
   const sysFixBtn = document.getElementById('sys-fix-btn');
   const uploadCleanupBadge = document.getElementById('upload-cleanup-badge');
   const uploadCleanupDesc = document.getElementById('upload-cleanup-desc');
-  const uploadCleanupToggle = document.getElementById('upload-cleanup-toggle');
   const uploadCleanupDays = document.getElementById('upload-cleanup-days');
+  const openUploadsBtn = document.getElementById('open-uploads-btn');
   const uploadCleanupNow = document.getElementById('upload-cleanup-now');
   const localQueueBadge = document.getElementById('local-queue-badge');
   const localQueueList = document.getElementById('local-queue-list');
@@ -1228,7 +1246,7 @@
     agentsBar.innerHTML = '';
     const list = (items && items.length)
       ? items
-      : (fallbackNames || []).map(function(n) { return { name: n, icon_file: '', mono: false }; });
+      : (fallbackNames || []).map(function(n) { return { id: '', name: n, icon_file: '', mono: false }; });
     if (!list.length) {
       const lbl = document.createElement('span');
       lbl.style.fontSize = '11.5px';
@@ -1238,9 +1256,10 @@
       return;
     }
     list.slice(0, 16).forEach(function(item) {
-      const pill = document.createElement('span');
+      const pill = document.createElement('button');
+      pill.type = 'button';
       pill.className = 'agent-icon-pill';
-      pill.title = item.name || '';
+      pill.setAttribute('aria-label', item.name || '');
       if (item.icon_file) {
         const img = document.createElement('img');
         img.src = '/api/agent-icon/' + encodeURIComponent(item.icon_file);
@@ -1248,19 +1267,43 @@
         if (item.mono) img.className = 'mono-icon';
         pill.appendChild(img);
       } else {
-        pill.textContent = (item.name || '?').slice(0, 1);
+        const ch = document.createElement('span');
+        ch.textContent = (item.name || '?').slice(0, 1);
+        pill.appendChild(ch);
       }
+      const tip = document.createElement('span');
+      tip.className = 'agent-tip';
+      tip.textContent = item.name || '';
+      pill.appendChild(tip);
+      pill.addEventListener('click', async function() {
+        const aid = item.id || item.name || '';
+        if (!aid) return;
+        try {
+          const res = await fetch('/api/local-agents/launch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agent_id: aid }),
+          });
+          const data = await res.json();
+          if (res.ok && data && data.ok) {
+            showToast(pairLang === 'en' ? ('Launched ' + (data.name || item.name)) : ('已启动 ' + (data.name || item.name)), false);
+          }
+        } catch (_) {}
+      });
       agentsBar.appendChild(pill);
     });
   }
 
   function applyModelsStatus(st) {
     if (!st) return;
+    const isEn = pairLang === 'en';
     const dl = st.download || {};
     if (st.asr_ready) {
       voiceBadge.className = 'badge badge-ok';
-      voiceBadge.textContent = '离线语音已就绪';
-      voiceDesc.textContent = 'SenseVoice + Silero VAD 已加载完成，手机按住说话将完全在本机离线识别，数据不上传云端。';
+      voiceBadge.textContent = isEn ? 'Ready' : '已就绪';
+      voiceDesc.textContent = isEn
+        ? 'Offline speech engine is ready. Mobile voice is transcribed locally with zero cloud upload.'
+        : '本机离线语音引擎已就绪，手机语音全程本地转写，隐私内容不上云。';
       voiceControls.style.display = 'none';
       voiceProgress.style.display = 'none';
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -1269,12 +1312,14 @@
     if (dl.downloading || dl.stage === 'loading' || dl.stage === 'downloading' || dl.stage === 'extracting') {
       const pct = Math.max(0, Math.min(100, Number(dl.percent || 0)));
       voiceBadge.className = 'badge badge-warn';
-      voiceBadge.textContent = dl.stage === 'loading' ? '正在热加载语音引擎…' : ('下载中 ' + pct + '%');
+      voiceBadge.textContent = dl.stage === 'loading'
+        ? (isEn ? 'Loading…' : '正在启用…')
+        : (isEn ? ('Downloading ' + pct + '%') : ('下载中 ' + pct + '%'));
       voiceControls.style.display = 'none';
       voiceProgress.style.display = 'flex';
       voiceProgressFill.style.width = (dl.stage === 'loading' ? 100 : pct) + '%';
-      voiceProgressMsg.textContent = dl.message || '正在下载离线语音模型…';
-      voiceProgressPct.textContent = (dl.stage === 'loading' ? '加载中' : (pct + '%'));
+      voiceProgressMsg.textContent = dl.message || (isEn ? 'Downloading offline voice model…' : '正在下载离线语音模型…');
+      voiceProgressPct.textContent = (dl.stage === 'loading' ? (isEn ? 'Loading' : '加载中') : (pct + '%'));
       if (!pollTimer) {
         pollTimer = setInterval(fetchModelsStatus, 700);
       }
@@ -1286,19 +1331,23 @@
     downloadBtn.disabled = false;
     if (dl.stage === 'error' && dl.error) {
       voiceBadge.className = 'badge badge-warn';
-      voiceBadge.textContent = '下载未完成（可重试）';
-      voiceDesc.textContent = '上次下载失败：' + dl.error + '。可切换下载源后重试。';
-      downloadBtn.textContent = '重新下载离线语音模型';
+      voiceBadge.textContent = isEn ? 'Retry Needed' : '下载未完成';
+      voiceDesc.textContent = isEn ? ('Download failed: ' + dl.error) : ('上次下载失败：' + dl.error + '，可切换下载源重试。');
+      downloadBtn.textContent = isEn ? 'Retry' : '重试下载';
     } else if (st.ready && !st.asr_ready) {
       voiceBadge.className = 'badge badge-warn';
-      voiceBadge.textContent = '模型已下载 · 待启用';
-      voiceDesc.textContent = '检测到本机已有离线语音模型，点击下方按钮立即热加载启用。';
-      downloadBtn.textContent = '立即启用离线语音';
+      voiceBadge.textContent = isEn ? 'Ready to Enable' : '待启用';
+      voiceDesc.textContent = isEn
+        ? 'Offline speech model is installed locally. Click to enable without restarting.'
+        : '本机离线语音模型已就绪，点击右侧立即启用。';
+      downloadBtn.textContent = isEn ? 'Enable' : '立即启用';
     } else {
       voiceBadge.className = 'badge badge-warn';
-      voiceBadge.textContent = '轻量模式 · 未下载模型';
-      voiceDesc.textContent = '当前已支持查看额度与手机文字发送；如需手机按住说话由本机免费离线转写，点击下方一键下载（约 230 MB，下完自动生效无需重启）。';
-      downloadBtn.textContent = '一键下载离线语音模型（约 230 MB）';
+      voiceBadge.textContent = isEn ? 'Not Downloaded' : '未下载';
+      voiceDesc.textContent = isEn
+        ? 'Transcribe mobile voice locally so private speech never leaves your device (~230 MB).'
+        : '本机离线转写手机语音，隐私内容不上云（模型约 230 MB）。';
+      downloadBtn.textContent = isEn ? 'Download' : '下载模型';
     }
   }
 
@@ -1355,25 +1404,25 @@
 
   function applyUploadCleanupStatus(data) {
     if (!data) return;
+    const isEn = pairLang === 'en';
     uploadCleanupEnabled = !!data.enabled;
     const days = Number(data.days || 7) === 30 ? 30 : 7;
     if (uploadCleanupEnabled) {
       uploadCleanupBadge.className = 'badge badge-ok';
-      uploadCleanupBadge.textContent = pairLang === 'en' ? ('On · clean after ' + days + 'd') : ('已开启 · 超过 ' + days + ' 天清理');
-      uploadCleanupToggle.textContent = pairLang === 'en' ? 'Disable Auto-Cleanup' : '关闭自动清理';
+      uploadCleanupBadge.textContent = isEn ? ('After ' + days + 'd') : ('超过 ' + days + ' 天清理');
+      uploadCleanupDays.value = String(days);
     } else {
       uploadCleanupBadge.className = 'badge badge-warn';
-      uploadCleanupBadge.textContent = pairLang === 'en' ? 'Auto-Cleanup Off' : '已关闭自动清理';
-      uploadCleanupToggle.textContent = pairLang === 'en' ? 'Enable Auto-Cleanup' : '开启自动清理';
+      uploadCleanupBadge.textContent = isEn ? 'Off' : '已关闭';
+      uploadCleanupDays.value = 'off';
     }
-    uploadCleanupDays.value = String(days);
-    uploadCleanupDays.disabled = !uploadCleanupEnabled;
+    uploadCleanupDays.disabled = false;
     const cnt = Number(data.file_count || 0);
     const sz = formatBytes(data.total_bytes || 0);
     const exp = Number(data.expired_count || 0);
-    uploadCleanupDesc.textContent = '当前暂存 ' + cnt + ' 个附件（共 ' + sz + '）' +
-      (exp > 0 ? '，其中 ' + exp + ' 个已超过 ' + days + ' 天' : '') +
-      '；保存位置：' + (data.upload_dir || '~/.voport/uploads');
+    uploadCleanupDesc.textContent = isEn
+      ? (cnt + ' cached files (' + sz + ')' + (exp > 0 ? ' · ' + exp + ' expired' : ''))
+      : ('当前暂存 ' + cnt + ' 个附件（共 ' + sz + '）' + (exp > 0 ? '，其中 ' + exp + ' 个已过期' : ''));
   }
 
   async function fetchUploadCleanupStatus() {
@@ -1385,7 +1434,6 @@
   }
 
   async function postUploadCleanup(payload, okMsg) {
-    uploadCleanupToggle.disabled = true;
     uploadCleanupDays.disabled = true;
     uploadCleanupNow.disabled = true;
     try {
@@ -1401,36 +1449,44 @@
       const msg = typeof okMsg === 'function' ? okMsg(data, removed) : okMsg;
       if (msg) showToast(msg, false);
     } catch (err) {
-      showToast('附件清理设置失败：' + (err && err.message ? err.message : err), true);
+      showToast((pairLang === 'en' ? 'Failed: ' : '附件清理设置失败：') + (err && err.message ? err.message : err), true);
     } finally {
-      uploadCleanupToggle.disabled = false;
       uploadCleanupNow.disabled = false;
-      uploadCleanupDays.disabled = !uploadCleanupEnabled;
+      uploadCleanupDays.disabled = false;
     }
   }
 
-  uploadCleanupToggle.addEventListener('click', function() {
-    const nextEnabled = !uploadCleanupEnabled;
+  uploadCleanupDays.addEventListener('change', function() {
+    const val = uploadCleanupDays.value;
+    if (val === 'off') {
+      postUploadCleanup(
+        { enabled: false },
+        function() { return pairLang === 'en' ? 'Auto-cleanup disabled.' : '已关闭附件自动清理。'; }
+      );
+      return;
+    }
+    const days = Number(val || 7) === 30 ? 30 : 7;
     postUploadCleanup(
-      { enabled: nextEnabled, days: Number(uploadCleanupDays.value || 7) },
-      function(d, removed) {
-        if (nextEnabled) {
-          return '已开启附件自动清理（超过 ' + d.days + ' 天）' + (removed > 0 ? '，已顺手清理 ' + removed + ' 个过期附件。' : '。');
-        }
-        return '已关闭手机上传附件自动清理。';
+      { enabled: true, days: days },
+      function(_d, removed) {
+        return pairLang === 'en'
+          ? ('Auto-cleanup set to ' + days + ' days' + (removed > 0 ? ' (' + removed + ' removed).' : '.'))
+          : ('已设为超过 ' + days + ' 天自动清理' + (removed > 0 ? '，已清理 ' + removed + ' 个过期附件。' : '。'));
       }
     );
   });
 
-  uploadCleanupDays.addEventListener('change', function() {
-    const days = Number(uploadCleanupDays.value || 7) === 30 ? 30 : 7;
-    postUploadCleanup(
-      { enabled: uploadCleanupEnabled, days: days },
-      function(_d, removed) {
-        return '已更新为超过 ' + days + ' 天自动清理' + (removed > 0 ? '，已清理 ' + removed + ' 个过期附件。' : '。');
+  if (openUploadsBtn) {
+    openUploadsBtn.addEventListener('click', async function() {
+      try {
+        const res = await fetch('/api/open-uploads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error((data && data.error) || 'open failed');
+      } catch (_) {
+        showToast(pairLang === 'en' ? 'Failed to open uploads folder' : '打开附件目录失败', true);
       }
-    );
-  });
+    });
+  }
 
   uploadCleanupNow.addEventListener('click', function() {
     postUploadCleanup(

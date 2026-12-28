@@ -5513,6 +5513,68 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 except ValueError as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=400, allow_cors=False)
                 return
+            if parsed.path == "/api/open-uploads":
+                if not self._require_localhost():
+                    return
+                if length > 0:
+                    self.rfile.read(min(length, 1024 * 16))
+                up_dir = state._upload_dir
+                try:
+                    up_dir.mkdir(parents=True, exist_ok=True)
+                    if sys.platform == "darwin":
+                        subprocess.Popen(["open", str(up_dir)], stdin=subprocess.DEVNULL)
+                    elif sys.platform == "win32":
+                        os.startfile(str(up_dir))  # type: ignore[attr-defined]
+                    else:
+                        subprocess.Popen(["xdg-open", str(up_dir)], stdin=subprocess.DEVNULL)
+                    self._send_json({"ok": True, "path": str(up_dir)}, allow_cors=False)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500, allow_cors=False)
+                return
+            if parsed.path == "/api/local-agents/launch":
+                if not self._require_localhost():
+                    return
+                body_obj = {}
+                if length > 0 and length <= 16384:
+                    try:
+                        parsed_body = json.loads(self.rfile.read(length).decode("utf-8", errors="replace"))
+                        if isinstance(parsed_body, dict):
+                            body_obj = parsed_body
+                    except Exception:
+                        body_obj = {}
+                req_aid = str(body_obj.get("agent_id") or "").strip().lower()
+                agent_info = state._resolve_agent(req_aid)
+                bid = str(agent_info.get("bundle_id") or "").strip()
+                aname = str(agent_info.get("name") or req_aid)
+                try:
+                    if sys.platform == "darwin":
+                        launched = False
+                        if bid:
+                            p = subprocess.run(["open", "-b", bid], stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+                            launched = (p.returncode == 0)
+                        if not launched and aname:
+                            p2 = subprocess.run(["open", "-a", aname], stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+                            launched = (p2.returncode == 0)
+                        if not launched:
+                            # Terminal / CLI agent: open Terminal
+                            subprocess.Popen(["open", "-a", "Terminal"], stdin=subprocess.DEVNULL)
+                        self._send_json({"ok": True, "agent": agent_info["id"], "name": aname}, allow_cors=False)
+                    elif sys.platform == "win32":
+                        from win_injector import resolve_agent_target, match_target_window, Win32Backend
+                        try:
+                            wb = Win32Backend()
+                            tgt = resolve_agent_target(bid, aname)
+                            matched = match_target_window(wb.enum_windows(), tgt)
+                            if matched is not None:
+                                wb.focus_window(matched[0].hwnd)
+                        except Exception:
+                            pass
+                        self._send_json({"ok": True, "agent": agent_info["id"], "name": aname}, allow_cors=False)
+                    else:
+                        self._send_json({"ok": True, "agent": agent_info["id"], "name": aname}, allow_cors=False)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500, allow_cors=False)
+                return
             if parsed.path == "/api/open-logs":
                 if not self._require_localhost():
                     return
