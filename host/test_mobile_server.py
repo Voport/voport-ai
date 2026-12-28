@@ -1134,6 +1134,13 @@ class TestWorkBuddyCredits(unittest.TestCase):
             self.assertEqual(state._connected_clients["and_real1"]["client_version"], "v1.5.0 (b299)script")
             summary_v = state.get_local_clients_summary()
             self.assertEqual(summary_v["clients"][0]["client_version"], "v1.5.0 (b299)script")
+            # Custom alias persists across reconnects and clears when empty
+            renamed = state.rename_client("and_real1", "我的主力机")
+            self.assertEqual(renamed["clients"][0]["custom_name"], "我的主力机")
+            state.record_connected_client("and_real1", "Pixel 7 Pro", "192.168.61.1")
+            self.assertEqual(state.get_local_clients_summary()["clients"][0]["custom_name"], "我的主力机")
+            cleared = state.rename_client("and_real1", "")
+            self.assertEqual(cleared["clients"][0]["custom_name"], "")
             state._connected_clients.clear()
 
             # Legacy shared master token MUST be rejected by default (independent vpdev_ tokens only)

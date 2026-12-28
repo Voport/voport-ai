@@ -2460,6 +2460,7 @@ class MobileCompanionState:
                 out[k] = {
                     "client_id": k,
                     "client_name": raw_cn,
+                    "custom_name": str(info.get("custom_name") or "").strip()[:40],
                     "client_version": _sanitize_client_version(str(info.get("client_version") or "")),
                     "ip": str(info.get("ip") or "")[:64],
                     "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
@@ -2505,6 +2506,7 @@ class MobileCompanionState:
             is_new = cid not in self._connected_clients
             prev = self._connected_clients.get(cid)
             final_ver = clean_ver or (_sanitize_client_version(str(prev.get("client_version") or "")) if prev else "")
+            keep_custom = str(prev.get("custom_name") or "").strip()[:40] if prev else ""
             changed = is_new or (
                 prev
                 and (
@@ -2516,6 +2518,7 @@ class MobileCompanionState:
             self._connected_clients[cid] = {
                 "client_id": cid,
                 "client_name": clean_name,
+                "custom_name": keep_custom,
                 "client_version": final_ver,
                 "ip": ip or "",
                 "last_seen_epoch": now_ep,
@@ -2523,6 +2526,30 @@ class MobileCompanionState:
             }
             if not cid.startswith("ip:") and (changed or (time.monotonic() - self._known_clients_saved_mono) >= 30.0):
                 self._save_known_clients()
+
+    def rename_client(self, client_id: str, custom_name: str) -> dict[str, Any]:
+        cid = (client_id or "").strip()
+        if not cid:
+            return {"ok": False, "error": "缺少 client_id"}
+        alias = re.sub(r"[\r\n\t]+", " ", str(custom_name or "")).strip()[:40]
+        with self._clients_lock:
+            entry = self._connected_clients.get(cid)
+            if entry is None:
+                # Allow renaming a paired_devices row even if not yet in _connected_clients
+                entry = {
+                    "client_id": cid,
+                    "client_name": cid[:16],
+                    "custom_name": alias,
+                    "client_version": "",
+                    "ip": "",
+                    "last_seen_epoch": 0.0,
+                    "last_seen_label": "",
+                }
+                self._connected_clients[cid] = entry
+            else:
+                entry["custom_name"] = alias
+            self._save_known_clients()
+        return self.get_local_clients_summary()
 
     def revoke_client(self, client_id: str) -> dict[str, Any]:
         cid = (client_id or "").strip()
@@ -2559,6 +2586,7 @@ class MobileCompanionState:
                 by_id[cid] = {
                     "client_id": cid,
                     "client_name": pd.get("name") or cid,
+                    "custom_name": "",
                     "client_version": "",
                     "ip": pd.get("ip") or "",
                     "last_seen_label": lbl,
@@ -2575,10 +2603,12 @@ class MobileCompanionState:
                 age = now_ep - float(info.get("last_seen_epoch") or 0)
                 prev = by_id.get(cid)
                 ver = str(info.get("client_version") or "")[:32]
+                alias = str(info.get("custom_name") or "").strip()[:40]
                 if prev is None or float(info.get("last_seen_epoch") or 0) >= prev["last_seen_epoch"]:
                     by_id[cid] = {
                         "client_id": cid,
                         "client_name": info.get("client_name") or (prev["client_name"] if prev else cid),
+                        "custom_name": alias or (prev.get("custom_name", "") if prev else ""),
                         "client_version": ver or (prev.get("client_version", "") if prev else ""),
                         "ip": info.get("ip") or (prev["ip"] if prev else ""),
                         "last_seen_label": info.get("last_seen_label") or (prev["last_seen_label"] if prev else ""),
@@ -2586,8 +2616,11 @@ class MobileCompanionState:
                         "online": age <= 60.0,
                         "independent_token": bool(prev and prev.get("independent_token")),
                     }
-                elif prev is not None and ver and not prev.get("client_version"):
-                    prev["client_version"] = ver
+                elif prev is not None:
+                    if ver and not prev.get("client_version"):
+                        prev["client_version"] = ver
+                    if alias and not prev.get("custom_name"):
+                        prev["custom_name"] = alias
             revoked_cnt = len(self._revoked_clients)
         items = sorted(by_id.values(), key=lambda x: (1 if x["online"] else 0, x["last_seen_epoch"]), reverse=True)
         with self._pair_code_lock:
@@ -5537,6 +5570,21 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     except Exception:
                         body_obj = {}
                 res = state.revoke_client(str(body_obj.get("client_id") or ""))
+                self._send_json(res, allow_cors=False)
+                return
+            if parsed.path == "/api/local-clients/rename":
+                if not self._require_localhost():
+                    return
+                body_obj = {}
+                if length > 0 and length <= 16384:
+                    try:
+                        body_obj = json.loads(self.rfile.read(length).decode("utf-8", errors="replace"))
+                    except Exception:
+                        body_obj = {}
+                res = state.rename_client(
+                    str(body_obj.get("client_id") or ""),
+                    str(body_obj.get("custom_name") or ""),
+                )
                 self._send_json(res, allow_cors=False)
                 return
             if parsed.path == "/api/local-update/apply":

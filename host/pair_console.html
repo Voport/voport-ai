@@ -2097,8 +2097,10 @@
   fetchLocalQueues();
   setInterval(fetchLocalQueues, 2500);
 
+  let _editingClientId = null;
   function renderLocalClients(clients) {
     if (!localClientsList || !localClientsBadge) return;
+    if (_editingClientId) return;
     const arr = Array.isArray(clients) ? clients : [];
     const onlineCnt = arr.filter(function(c) { return c.online; }).length;
     lastOnlineClientsCount = onlineCnt;
@@ -2117,8 +2119,22 @@
     }
     arr.forEach(function(c) {
       const isOnline = !!c.online;
+      const origName = c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机');
+      const displayName = (c.custom_name || '').trim() || origName;
       const row = document.createElement('div');
       row.className = 'console-item-row' + (isOnline ? '' : ' is-offline');
+      const tipParts = [];
+      if (c.custom_name && c.custom_name !== origName) {
+        tipParts.push((pairLang === 'en' ? 'Device: ' : '原设备名：') + origName);
+      }
+      if (c.ip) {
+        tipParts.push((pairLang === 'en' ? 'Source IP: ' : '来源 IP：') + c.ip);
+      }
+      if (c.client_id) {
+        tipParts.push('ID: ' + c.client_id);
+      }
+      if (tipParts.length) row.title = tipParts.join(' · ');
+
       const left = document.createElement('div');
       left.style.cssText = 'min-width:0;flex:1;';
       const title = document.createElement('div');
@@ -2129,7 +2145,7 @@
       dot.title = isOnline ? (pairLang === 'en' ? 'Online' : '在线') : (pairLang === 'en' ? 'Offline' : '离线');
       const nameSpan = document.createElement('span');
       nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;';
-      nameSpan.textContent = c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机');
+      nameSpan.textContent = displayName;
       title.appendChild(dot);
       title.appendChild(nameSpan);
       if (c.client_version) {
@@ -2143,9 +2159,76 @@
       meta.className = 'client-meta-text';
       meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;padding-left:15px;';
       const stateTxt = isOnline ? (pairLang === 'en' ? 'Online' : '在线') : (pairLang === 'en' ? 'Offline' : '离线');
-      meta.textContent = stateTxt + ' · ' + (c.ip || '--') + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
+      meta.textContent = stateTxt + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
       left.appendChild(title);
       left.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';
+
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'ghost';
+      renameBtn.textContent = pairLang === 'en' ? 'Rename' : '备注';
+      renameBtn.style.cssText = 'flex-shrink:0;padding:4px 10px;font-size:12px;';
+      renameBtn.addEventListener('click', function() {
+        _editingClientId = c.client_id;
+        title.innerHTML = '';
+        title.appendChild(dot);
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.maxLength = 40;
+        inp.value = c.custom_name || '';
+        inp.placeholder = origName;
+        inp.style.cssText = 'flex:1;min-width:100px;max-width:210px;padding:3px 8px;font-size:12.5px;border-radius:6px;border:1px solid var(--accent,#2563eb);background:var(--surface,#fff);color:var(--ink);outline:none;';
+        title.appendChild(inp);
+
+        actions.innerHTML = '';
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'primary';
+        saveBtn.textContent = pairLang === 'en' ? 'Save' : '保存';
+        saveBtn.style.cssText = 'padding:4px 10px;font-size:12px;';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'ghost';
+        cancelBtn.textContent = pairLang === 'en' ? 'Cancel' : '取消';
+        cancelBtn.style.cssText = 'padding:4px 9px;font-size:12px;';
+
+        const finishEdit = function(shouldRefresh) {
+          _editingClientId = null;
+          if (shouldRefresh) fetchLocalClients();
+        };
+        const doSave = async function() {
+          saveBtn.disabled = true;
+          try {
+            const r = await fetch('/api/local-clients/rename', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ client_id: c.client_id, custom_name: inp.value.trim() })
+            });
+            const d = await r.json();
+            if (r.ok && d.ok) {
+              _editingClientId = null;
+              renderLocalClients(d.clients || []);
+              showToast(pairLang === 'en' ? 'Device alias saved.' : '设备备注已保存。', false);
+              return;
+            }
+          } catch (_) {}
+          saveBtn.disabled = false;
+          showToast(pairLang === 'en' ? 'Failed to save alias.' : '保存备注失败，请重试。', true);
+        };
+        saveBtn.addEventListener('click', doSave);
+        cancelBtn.addEventListener('click', function() { finishEdit(true); });
+        inp.addEventListener('keydown', function(ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); doSave(); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); finishEdit(true); }
+        });
+        actions.appendChild(saveBtn);
+        actions.appendChild(cancelBtn);
+        setTimeout(function() { inp.focus(); inp.select(); }, 20);
+      });
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'danger';
@@ -2159,14 +2242,16 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ client_id: c.client_id })
           });
-          showToast(pairLang === 'en' ? 'Device revoked.' : '已取消「' + (c.client_name || c.client_id) + '」的关联并踢下线。', false);
+          showToast(pairLang === 'en' ? 'Device revoked.' : '已取消「' + displayName + '」的关联并踢下线。', false);
           fetchLocalClients();
         } catch (_) {
           btn.disabled = false;
         }
       });
+      actions.appendChild(renameBtn);
+      actions.appendChild(btn);
       row.appendChild(left);
-      row.appendChild(btn);
+      row.appendChild(actions);
       localClientsList.appendChild(row);
     });
   }
