@@ -2904,6 +2904,65 @@
     return `${lc}|${upd}|${prev.length}|${prev.slice(-32)}`;
   }
 
+  function normalizeOptimisticText(s) {
+    return String(s || "").replace(/\s+/g, " ").trim();
+  }
+
+  function mergeOptimisticUserTurns(sessionId, realTurns) {
+    const base = Array.isArray(realTurns) ? realTurns : [];
+    if (!sessionId || !state.readerOptimisticTurns || !state.readerOptimisticTurns.size) return base;
+    const pending = state.readerOptimisticTurns.get(sessionId);
+    if (!Array.isArray(pending) || !pending.length) return base;
+    const now = Date.now();
+    const recentUserNorms = base
+      .slice(-8)
+      .filter((t) => t && t.role === "user")
+      .map((t) => normalizeOptimisticText(t.text));
+    const kept = pending.filter((opt) => {
+      if (!opt || !opt.text) return false;
+      if ((now - Number(opt.sentAt || 0)) > 60000) return false;
+      const optNorm = normalizeOptimisticText(opt.text);
+      if (!optNorm) return false;
+      const matched = recentUserNorms.some(
+        (u) => u && (u === optNorm || u.includes(optNorm) || optNorm.includes(u))
+      );
+      return !matched;
+    });
+    if (kept.length) {
+      state.readerOptimisticTurns.set(sessionId, kept);
+      return base.concat(kept);
+    }
+    state.readerOptimisticTurns.delete(sessionId);
+    return base;
+  }
+
+  function addReaderOptimisticUserTurn(sessionId, text) {
+    const clean = String(text || "").trim();
+    if (!sessionId || !clean) return;
+    if (!state.readerOptimisticTurns) state.readerOptimisticTurns = new Map();
+    const list = state.readerOptimisticTurns.get(sessionId) || [];
+    list.push({
+      role: "user",
+      text: clean,
+      ts: Math.floor(Date.now() / 1000),
+      optimistic: true,
+      sentAt: Date.now(),
+    });
+    state.readerOptimisticTurns.set(sessionId, list.slice(-5));
+    const drawer = $("replyReaderDrawer");
+    if (
+      state.readerImmersive
+      && drawer
+      && !drawer.hidden
+      && state.readerSessionMeta
+      && state.readerSessionMeta.id === sessionId
+    ) {
+      const base = (state.readerLastTurns || []).filter((t) => !t || !t.optimistic);
+      state.readerLastTurns = mergeOptimisticUserTurns(sessionId, base);
+      renderReplyReaderContent(state.readerLastTurns, false);
+    }
+  }
+
   function syncOpenReaderWithSessions(sessions) {
     const drawer = $("replyReaderDrawer");
     const meta = state.readerSessionMeta;
@@ -2921,7 +2980,11 @@
       renderImmersiveQueueBar();
     }
     const sig = computeReaderSessionSig(matched);
-    if (state.readerLastSessionSig && sig !== state.readerLastSessionSig) {
+    const hasPendingOpt = !!(
+      state.readerOptimisticTurns
+      && (state.readerOptimisticTurns.get(meta.id) || []).length > 0
+    );
+    if ((state.readerLastSessionSig && sig !== state.readerLastSessionSig) || hasPendingOpt) {
       state.readerLastSessionSig = sig;
       if (lc === "succeeded") markSessionRead(meta.id);
       fetchReplyTurns(state.readerLoadedTurns || 3, false, { silent: true });
@@ -2970,7 +3033,8 @@
       const prevLoaded = state.readerLoadedTurns || 0;
       const prevCount = (state.readerLastTurns || []).length;
       const prevFp = computeTurnsFingerprint(state.readerLastTurns);
-      const nextTurnsList = turns.length ? turns : (res.full_reply ? [{ role: "assistant", text: res.full_reply }] : []);
+      const rawNextTurns = turns.length ? turns : (res.full_reply ? [{ role: "assistant", text: res.full_reply }] : []);
+      const nextTurnsList = mergeOptimisticUserTurns(reqSessionId, rawNextTurns);
       const nextFp = computeTurnsFingerprint(nextTurnsList);
       state.readerFullReplyText = res.full_reply || (turns.length ? turns[turns.length - 1].text : "");
       state.readerLoadedTurns = turnsCount;
@@ -9908,6 +9972,20 @@
             showSnack(t("chat.sent_queued"), 3600);
           } else {
             showSnack(sel ? t("chat.sent_targeted", { target: targetDesc }) : t("chat.sent_generic", { target: targetDesc }));
+          }
+          if (
+            !res.queued
+            && !res.new_session
+            && state.readerImmersive
+            && $("replyReaderDrawer")
+            && !$("replyReaderDrawer").hidden
+            && state.readerSessionMeta
+            && (!sel || sel.id === state.readerSessionMeta.id)
+          ) {
+            const optText = pendingText
+              || (pendingSkills.length ? pendingSkills.join(" ") : "")
+              || (pendingAtts.length ? `[${pendingAtts.length}]` : "");
+            if (optText) addReaderOptimisticUserTurn(state.readerSessionMeta.id, optText);
           }
           renderComposerState();
           fetchComposerState(true);
