@@ -1637,8 +1637,7 @@
                 ? '<span class="badge">' + (pairLang === 'en' ? 'Multi-Account' : '独立登录') + '</span>'
                 : '<span class="badge">' + (pairLang === 'en' ? 'Cached' : '历史快照') + '</span>');
           if (apct != null) {
-            const delAttr = (!acc.is_active && acc.id) ? ('data-del-cx-row="' + escHtml(acc.id) + '"') : '';
-            addPctRow('Codex' + (acc.label ? ' · ' + acc.label : ''), planBadge + stateBadge, asub, apct, delAttr);
+            addPctRow('Codex' + (acc.label ? ' · ' + acc.label : ''), planBadge + stateBadge, asub, apct, '');
           }
         });
       } else {

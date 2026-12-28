@@ -1225,5 +1225,53 @@ class TestWorkBuddyCredits(unittest.TestCase):
             self.assertTrue(still_valid["ok"])
 
 
+class TestDesktopConsoleAndCrossPlatformSmoke(unittest.TestCase):
+    """Smoke regressions for adopted desktop console, tray, updater & clipboard-free injector features."""
+
+    def test_desktop_pair_console_ux_and_security_invariants(self):
+        root = Path(__file__).resolve().parent
+        html = (root / "pair_console.html").read_text(encoding="utf-8")
+        tray = (root / "tray_app.py").read_text(encoding="utf-8")
+
+        # 5th sidebar tab About & Updates; zero-idle frosted QR expiry overlay; auto-refresh on pair
+        self.assertIn('id="view-about"', html)
+        self.assertIn('id="qr-expired-mask"', html)
+        self.assertIn("pair_consumed_seq", html)
+
+        # Device list: hover IP tooltip, inline rename endpoint, version pill
+        self.assertIn("/api/local-clients/rename", html)
+        self.assertIn("client-ver-tag", html)
+        self.assertIn("row.title = tipParts.join", html)
+
+        # Settings: Auto (Recommended) ASR source, Open Uploads Folder, clickable Agent footer
+        self.assertIn('value="auto"', html)
+        self.assertIn("/api/open-uploads", html)
+        self.assertIn("/api/local-agents/launch", html)
+
+        # No redundant "打开日志目录" in tray menu; no legacy disable-token button or Codex multi-account row delete
+        self.assertNotIn("打开日志目录", tray)
+        self.assertNotIn("data-del-cx-row", html)
+        self.assertNotIn("/api/pair-disable", html)
+
+    def test_clipboard_free_injection_and_macos_updater_invariants(self):
+        root = Path(__file__).resolve().parent
+        swift = (root / "macos_injector.swift").read_text(encoding="utf-8")
+        win = (root / "win_injector.py").read_text(encoding="utf-8")
+        upd = (root / "updater.py").read_text(encoding="utf-8")
+
+        # macOS clipboard-free direct Unicode injection (prevents stale clipboard cross-posting)
+        self.assertIn("func typeUnicodeFast(", swift)
+        self.assertIn("keyboardSetUnicodeString", swift)
+
+        # Windows WorkBuddy-app.exe + UIA composer focus + clipboard-free KEYEVENTF_UNICODE (Issue #9)
+        self.assertIn("WorkBuddy-app.exe", win)
+        self.assertIn("def _try_uia_focus_composer(", win)
+        self.assertIn("KEYEVENTF_UNICODE", win)
+
+        # macOS auto-updater quits old VoPort.app before replacing bundle with ditto & relaunching
+        self.assertIn('ditto "$MNT/VoPort.app" "/Applications/VoPort.app.new"', upd)
+        self.assertIn('open -n "/Applications/VoPort.app"', upd)
+
+
 if __name__ == "__main__":
     unittest.main()

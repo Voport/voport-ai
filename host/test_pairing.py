@@ -309,6 +309,11 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self._env_patch = mock.patch.dict(os.environ, {"VOPORT_CONFIG_DIR": self._tmp.name})
         self._env_patch.start()
         self.state = ms.MobileCompanionState(auth_token="", no_asr=True)
+        self.state.quota_store = ms.quota_store.QuotaStore(db_path=Path(self._tmp.name) / "voport.db")
+        self.state._revoked_clients_path = Path(self._tmp.name) / "revoked_clients.json"
+        self.state._known_clients_path = Path(self._tmp.name) / "known_clients.json"
+        self.state._revoked_clients = set()
+        self.state._connected_clients = {}
         # Avoid triggering live swiftc/AX compilation during HTTP endpoint unit tests on clean CI runners
         self.state.injector = None
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), ms.make_handler(self.state, 0))
@@ -405,18 +410,27 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertTrue(len(new_token) >= 16)
         self.assertEqual(pairing.load_token(), new_token)
 
-        # /api/health now requires X-VoPort-Token (also accepts legacy X-Passport-Token)
+        # /api/health now rejects missing, wrong, and legacy shared master tokens;
+        # requires an independent per-device vpdev_ token obtained via /api/pair-exchange.
         st, _, _ = self._req("GET", "/api/health")
         self.assertEqual(st, 401)
         st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": "wrong-token"})
         self.assertEqual(st, 401)
-        st, _, raw = self._req("GET", "/api/health", headers={"X-VoPort-Token": new_token})
+        st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": new_token})
+        self.assertEqual(st, 401)
+
+        pair_code = rotated["pair_code"]
+        ex_res = self.state.exchange_pair_code(pair_code, client_id="test_dev_1", client_name="Test Phone", ip="127.0.0.1")
+        self.assertTrue(ex_res["ok"])
+        dev_token = ex_res["device_token"]
+
+        st, _, raw = self._req("GET", "/api/health", headers={"X-VoPort-Token": dev_token})
         self.assertEqual(st, 200)
         health_authed = json.loads(raw.decode("utf-8"))
         self.assertTrue(health_authed["auth_required"])
         self.assertEqual(health_authed["service"], "voport-mobile")
-        st_legacy, _, _ = self._req("GET", "/api/health", headers={"X-Passport-Token": new_token})
-        self.assertEqual(st_legacy, 200)
+        st_legacy_hdr, _, _ = self._req("GET", "/api/health", headers={"X-Passport-Token": dev_token})
+        self.assertEqual(st_legacy_hdr, 200)
 
         # /api/pair-info remains accessible from localhost without token
         st, _, raw = self._req("GET", "/api/pair-info")
@@ -430,10 +444,10 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertFalse(disabled["ok"])
         self.assertEqual(pairing.load_token(), new_token)
 
-        # /api/health still requires the active token
+        # /api/health still requires the active device token
         st, _, _ = self._req("GET", "/api/health")
         self.assertEqual(st, 401)
-        st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": new_token})
+        st, _, _ = self._req("GET", "/api/health", headers={"X-VoPort-Token": dev_token})
         self.assertEqual(st, 200)
 
     def test_lightweight_mode_asr_disabled_response(self):
@@ -599,6 +613,10 @@ class TestPairingServerEndpoints(unittest.TestCase):
     def test_reply_media_requires_auth_and_allowlist_without_wildcard_cors(self):
         orig_tok = self.state.auth_token
         self.state.auth_token = "secret-media-tok"
+        pair_code = self.state.pair_info(self.port)["pair_code"]
+        dev_tok = self.state.exchange_pair_code(
+            pair_code, client_id="media_dev", client_name="Media Test", ip="127.0.0.1"
+        )["device_token"]
         try:
             with tempfile.TemporaryDirectory() as td:
                 secret_png = Path(td) / "secret.png"
@@ -610,16 +628,16 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 self.assertEqual(status, 401)
                 self.assertNotIn("access-control-allow-origin", hdrs)
 
-                # 2. Valid token, but arbitrary disk path NOT in reply allowlist -> 403
-                status, hdrs, _ = self._req("GET", f"{q}&token=secret-media-tok")
+                # 2. Valid device token, but arbitrary disk path NOT in reply allowlist -> 403
+                status, hdrs, _ = self._req("GET", q, headers={"X-VoPort-Token": dev_tok})
                 self.assertEqual(status, 403)
                 self.assertNotIn("access-control-allow-origin", hdrs)
 
-                # 3. Register image via reply result -> now allowed with valid token, no ACAO: *, has nosniff
+                # 3. Register image via reply result -> now allowed with valid device token, no ACAO: *, has nosniff
                 self.state.register_reply_media_from_result({
                     "turns": [{"role": "assistant", "text": "ok", "images": [{"src": str(secret_png)}]}]
                 })
-                status, hdrs, body = self._req("GET", f"{q}&token=secret-media-tok")
+                status, hdrs, body = self._req("GET", q, headers={"X-VoPort-Token": dev_tok})
                 hdrs_l = {k.lower(): v for k, v in hdrs.items()}
                 self.assertEqual(status, 200)
                 self.assertEqual(body, b"\x89PNG\r\n\x1a\nfake")
@@ -633,7 +651,9 @@ class TestPairingServerEndpoints(unittest.TestCase):
                     self.state._upload_dir = Path(td)
                     up_png = Path(td) / "uploaded.png"
                     up_png.write_bytes(b"\x89PNG\r\n\x1a\nup")
-                    status, _, body = self._req("GET", f"/api/reply-media?path={up_png}&token=secret-media-tok")
+                    status, _, body = self._req(
+                        "GET", f"/api/reply-media?path={up_png}", headers={"X-VoPort-Token": dev_tok}
+                    )
                     self.assertEqual(status, 200)
                     self.assertEqual(body, b"\x89PNG\r\n\x1a\nup")
                 finally:

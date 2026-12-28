@@ -593,4 +593,19 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   const stylesComposeCss = fs.readFileSync(path.join(wwwDir, "styles-compose.css"), "utf8");
   assert.match(stylesComposeCss, /\.battle-sheet-card[\s\S]{0,400}--inset-top/, "Battle Record sheet must respect --inset-top safe area");
   assert.match(stylesCss, /\.img-lightbox-close[\s\S]{0,300}--inset-top/, "Image lightbox close button must respect --inset-top safe area");
+
+  // 6. i18n plan labels, Retina SVG Mermaid zoom & header-based auth media hydration
+  assert.match(appJs, /function localizePlanLabel\(/, "Wallet plan labels (Trial/Pay-as-you-go) must be localized via localizePlanLabel");
+  assert.match(appJs, /st\.baseW \* st\.fitScale \* st\.scale[\s\S]{0,120}svg\.style\.width\s*=\s*`\$\{w\}px`/, "Mermaid zoom must resize real SVG layout dimensions for crisp Retina rendering");
+  assert.match(appJs, /function hydrateAuthReplyImages\(/, "Reply media must hydrate images via authenticated fetch header");
+  assert.match(appJs, /X-VoPort-Client-Version/, "Web/App requests must report X-VoPort-Client-Version");
+
+  // 7. Android MainActivity WebView hardening & consistent client identity headers
+  const mainActivity = fs.readFileSync(
+    path.resolve(wwwDir, "..", "..", "java", "com", "voport", "app", "MainActivity.java"),
+    "utf8"
+  );
+  assert.match(mainActivity, /shouldOverrideUrlLoading/, "Android WebView must guard external navigation via shouldOverrideUrlLoading");
+  assert.match(mainActivity, /getClientVersionLabel\(\)/, "Android MainActivity must report client version label");
+  assert.match(mainActivity, /replace\("\+", "%20"\)/, "Android URLEncoder client headers must encode spaces as %20 instead of '+'");
 });
