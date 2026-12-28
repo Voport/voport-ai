@@ -145,7 +145,7 @@ def _extract_image_refs(content: Any) -> list[dict[str, str]]:
             if not isinstance(item, dict):
                 continue
             itype = str(item.get("type") or "").lower()
-            if itype in ("input_image", "image", "image_url", "output_image"):
+            if itype in ("input_image", "image", "image_url", "output_image", "localimage"):
                 u = item.get("image_url") or item.get("url") or item.get("path") or item.get("file_path") or item.get("local_path")
                 if isinstance(u, dict):
                     u = u.get("url") or u.get("path") or ""
@@ -162,6 +162,45 @@ def _extract_image_refs(content: Any) -> list[dict[str, str]]:
         for m in _LOCAL_IMG_LINE_RE.finditer(content):
             _add(m.group(1))
     return found
+
+
+_ATTACH_BLOCK_HEADER_RE = re.compile(r"(?:^|\n{1,2})参考附件路径[：:]\s*\n((?:[ \t]*-[ \t]+[^\n]+\n?)+)", re.MULTILINE)
+
+
+def _hydrate_user_attachment_images(turns: list[dict[str, Any]]) -> None:
+    """Convert VoPort '参考附件路径：' image bullets in user turns into real inline image thumbnails
+    and strip the raw image paths from visible prose (keeping non-image files intact)."""
+    for turn in turns:
+        if not isinstance(turn, dict) or turn.get("role") != "user":
+            continue
+        txt = str(turn.get("text") or "")
+        if "参考附件路径" not in txt:
+            continue
+
+        extracted: list[dict[str, str]] = []
+
+        def _replace_block(m: re.Match[str]) -> str:
+            block_lines = m.group(1).splitlines()
+            kept_lines: list[str] = []
+            for raw_line in block_lines:
+                line = raw_line.strip()
+                if not line:
+                    continue
+                item_path = re.sub(r"^-\s+", "", line).strip()
+                norm_img = _normalize_image_src(item_path)
+                if norm_img:
+                    alt = Path(norm_img).name[:80] if not norm_img.startswith("data:") else ""
+                    extracted.append({"src": norm_img, "alt": alt})
+                else:
+                    kept_lines.append(raw_line)
+            if kept_lines:
+                return "\n\n参考附件路径：\n" + "\n".join(kept_lines)
+            return ""
+
+        new_txt = _ATTACH_BLOCK_HEADER_RE.sub(_replace_block, txt).strip()
+        if extracted:
+            _merge_images(turn, extracted)
+            turn["text"] = new_txt
 
 
 def _merge_images(target: dict[str, Any], incoming: list[dict[str, str]]) -> None:
@@ -1044,6 +1083,7 @@ def get_session_full_reply(
     else:
         turns, has_earlier = _read_generic_jsonl_full_turns(agent_id, raw_sid, h, want_messages=want)
 
+    _hydrate_user_attachment_images(turns)
     trimmed, full_reply, truncated, has_more = _trim_turns(turns, max_turns=max_turns)
     return {
         "ok": True,

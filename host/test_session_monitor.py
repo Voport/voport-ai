@@ -1778,6 +1778,35 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(full["turns"][1]["role"], "assistant")
             self.assertEqual(full["turns"][1]["text"], "已完成路由拆分并通过单测。")
 
+    def test_hydrate_user_attachment_images_strips_image_paths_keeps_non_images(self):
+        import reply_reader as rr
+
+        turns = [
+            {
+                "role": "user",
+                "text": (
+                    "帮我看看这两张截图\n\n"
+                    "参考附件路径：\n"
+                    "- /Users/ava/.voport/uploads/shot1.png\n"
+                    "- /Users/ava/.voport/uploads/spec.pdf\n"
+                    "- /Users/ava/.voport/uploads/shot2.jpg"
+                ),
+            },
+            {
+                "role": "user",
+                "text": "只有图片\n\n参考附件路径：\n- /Users/ava/.voport/uploads/only.webp",
+            },
+        ]
+        rr._hydrate_user_attachment_images(turns)
+        self.assertEqual(
+            [im["src"] for im in turns[0]["images"]],
+            ["/Users/ava/.voport/uploads/shot1.png", "/Users/ava/.voport/uploads/shot2.jpg"],
+        )
+        self.assertIn("spec.pdf", turns[0]["text"])
+        self.assertNotIn("shot1.png", turns[0]["text"])
+        self.assertEqual(turns[1]["text"], "只有图片")
+        self.assertEqual([im["src"] for im in turns[1]["images"]], ["/Users/ava/.voport/uploads/only.webp"])
+
 
 if __name__ == "__main__":
     unittest.main()

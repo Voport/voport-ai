@@ -2962,18 +2962,21 @@
     return base;
   }
 
-  function addReaderOptimisticUserTurn(sessionId, text) {
+  function addReaderOptimisticUserTurn(sessionId, text, images) {
     const clean = String(text || "").trim();
-    if (!sessionId || !clean) return;
+    const imgList = Array.isArray(images) ? images.filter((im) => im && im.src) : [];
+    if (!sessionId || (!clean && !imgList.length)) return;
     if (!state.readerOptimisticTurns) state.readerOptimisticTurns = new Map();
     const list = state.readerOptimisticTurns.get(sessionId) || [];
-    list.push({
+    const entry = {
       role: "user",
       text: clean,
       ts: Math.floor(Date.now() / 1000),
       optimistic: true,
       sentAt: Date.now(),
-    });
+    };
+    if (imgList.length) entry.images = imgList;
+    list.push(entry);
     state.readerOptimisticTurns.set(sessionId, list.slice(-5));
     const drawer = $("replyReaderDrawer");
     if (
@@ -10077,9 +10080,13 @@
             && (!sel || sel.id === state.readerSessionMeta.id)
           ) {
             const optText = pendingText
-              || (pendingSkills.length ? pendingSkills.join(" ") : "")
-              || (pendingAtts.length ? `[${pendingAtts.length}]` : "");
-            if (optText) addReaderOptimisticUserTurn(state.readerSessionMeta.id, optText);
+              || (pendingSkills.length ? pendingSkills.join(" ") : "");
+            const optImages = pendingAtts
+              .filter((a) => a && a.thumb)
+              .map((a) => ({ src: a.previewUrl || a.thumb, alt: a.name || "" }));
+            if (optText || optImages.length) {
+              addReaderOptimisticUserTurn(state.readerSessionMeta.id, optText, optImages);
+            }
           }
           renderComposerState();
           fetchComposerState(true);

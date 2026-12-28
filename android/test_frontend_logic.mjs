@@ -582,7 +582,7 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   // 3. Full-screen chat must render instant 0ms optimistic user bubble & reconcile with host logs
   assert.match(appJs, /function addReaderOptimisticUserTurn\(/, "Full-screen chat must define addReaderOptimisticUserTurn");
   assert.match(appJs, /function mergeOptimisticUserTurns\(/, "Full-screen chat must reconcile/dedupe optimistic turns");
-  assert.match(appJs, /addReaderOptimisticUserTurn\(state\.readerSessionMeta\.id,\s*optText\)/, "submitChat must immediately render optimistic user bubble in immersive mode");
+  assert.match(appJs, /addReaderOptimisticUserTurn\(state\.readerSessionMeta\.id,\s*optText,\s*optImages\)/, "submitChat must immediately render optimistic user bubble (with images) in immersive mode");
 
   // 4. Paste-link & Web hashchange must support one-time pair_code exchange without stale-token boot race
   assert.match(appJs, /if \(parsed\.pairCode\)\s*\{[\s\S]{0,160}handleQrPairing\(s\)/, "Paste pairing link must auto-exchange one-time pair_code");
