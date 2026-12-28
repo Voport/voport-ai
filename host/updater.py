@@ -417,7 +417,7 @@ def start_desktop_update_async(*, force_check: bool = True) -> dict[str, Any]:
                 status="downloading",
                 progress=5,
                 target_version=str(info.get("latest_version") or tag),
-                message=f"正在下载 {asset_name} ({tag})…",
+                message="正在下载更新…",
             )
             file_path = download_verified_asset(
                 tag,
@@ -426,23 +426,23 @@ def start_desktop_update_async(*, force_check: bool = True) -> dict[str, Any]:
                 progress_cb=lambda pct: _set_apply_state(
                     status="verifying" if pct >= 100 else "downloading",
                     progress=pct,
-                    message="正在校验 SHA-256…" if pct >= 100 else f"正在下载 {asset_name} ({pct}%)…",
+                    message="正在校验安装包…" if pct >= 100 else "正在下载更新…",
                 ),
             )
-            _set_apply_state(status="installing", progress=100, message="校验通过，正在启动安装程序…")
+            _set_apply_state(status="installing", progress=100, message="正在安装更新…")
             if sys.platform == "win32":
-                action = _install_windows_exe(file_path)
-                _set_apply_state(status="ready", progress=100, message=f"已启动静默升级（{action}），请稍候自动重启…")
+                _install_windows_exe(file_path)
+                _set_apply_state(status="ready", progress=100, message="正在安装并重启，请稍候…")
             elif sys.platform == "darwin":
                 action = _install_macos_dmg(file_path)
                 msg = (
-                    "正在自动更新 /Applications/VoPort.app 并重启…"
+                    "正在安装并重启，请稍候…"
                     if action == "replacing_app"
-                    else "已打开新版 DMG，请将 VoPort.app 拖入 Applications 完成更新"
+                    else "已打开安装包，请拖入“应用程序”完成更新"
                 )
                 _set_apply_state(status="ready", progress=100, message=msg)
             else:
-                _set_apply_state(status="ready", progress=100, message=f"已下载至 {file_path}")
+                _set_apply_state(status="ready", progress=100, message="更新包已下载完成")
         except Exception as exc:
             _set_apply_state(status="error", error=str(exc), message=f"升级失败：{exc}")
 

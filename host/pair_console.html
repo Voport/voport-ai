@@ -290,6 +290,11 @@
   }
   .qr-expired-title { font-size: 13px; font-weight: 700; color: #111318; }
   .qr-expired-sub { font-size: 11.5px; color: #5b6472; }
+  .release-inline-link {
+    font-size: 11.5px; font-weight: 500; color: var(--ink-3); text-decoration: none;
+    margin-left: 2px; transition: color 0.15s ease;
+  }
+  .release-inline-link:hover { color: var(--accent); }
   .client-dot {
     display: inline-block; width: 8px; height: 8px; border-radius: 999px;
     flex-shrink: 0; margin-right: 7px; vertical-align: middle;
@@ -785,16 +790,19 @@
         <div class="list-card" id="update-card">
           <div class="list-row">
             <div class="row-main">
-              <div class="row-title"><span data-i18n="sys_ver_title">VoPort 桌面端版本</span><span id="update-ver-badge" class="badge">v__VOPORT_APP_VERSION_ESC__</span></div>
-              <div class="row-desc" id="update-status-desc">当前运行 VoPort AI v__VOPORT_APP_VERSION_ESC__，从 GitHub Releases 自动校验 SHA-256。</div>
+              <div class="row-title">
+                <span data-i18n="sys_ver_title">VoPort 桌面端版本</span>
+                <span id="update-ver-badge" class="badge">v__VOPORT_APP_VERSION_ESC__</span>
+                <a id="release-page-link" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener" class="release-inline-link" data-i18n="release_notes_link">更新日志 ↗</a>
+              </div>
+              <div class="row-desc" id="update-status-desc" data-i18n="sys_ver_idle">已是最新版本</div>
               <div id="update-progress-wrap" class="progress-wrap" style="display:none;">
                 <div class="progress-track"><div id="update-progress-bar" class="progress-fill"></div></div>
               </div>
             </div>
             <div class="row-actions">
               <button type="button" id="check-update-btn" data-i18n="btn_check_update">检查更新</button>
-              <button type="button" class="primary" id="apply-update-btn" style="display:none;" data-i18n="btn_apply_update">升级到最新版本</button>
-              <a id="release-page-link" href="__VOPORT_APK_URL_ESC__" target="_blank" rel="noopener" class="link-btn">Releases ↗</a>
+              <button type="button" class="primary" id="apply-update-btn" style="display:none;" data-i18n="btn_apply_update">立即升级</button>
             </div>
           </div>
           <div class="list-row">
@@ -1016,8 +1024,10 @@
       btn_rotate: '轮换令牌',
       g_system: '系统与版本',
       sys_ver_title: 'VoPort 桌面端版本',
+      sys_ver_idle: '已是最新版本',
+      release_notes_link: '更新日志 ↗',
       btn_check_update: '检查更新',
-      btn_apply_update: '升级到最新版本',
+      btn_apply_update: '立即升级',
       sys_env_title: '系统权限与日志',
       btn_open_logs: '打开日志目录',
       star_title: '喜欢 VoPort AI？送我们一颗 ★ Star',
@@ -1083,8 +1093,10 @@
       btn_rotate: 'Rotate Token',
       g_system: 'System & Version',
       sys_ver_title: 'VoPort Desktop Version',
+      sys_ver_idle: 'Up to date',
+      release_notes_link: 'Changelog ↗',
       btn_check_update: 'Check Updates',
-      btn_apply_update: 'Install Update',
+      btn_apply_update: 'Update Now',
       sys_env_title: 'Permissions & Logs',
       btn_open_logs: 'Open Logs Folder',
       star_title: 'Enjoying VoPort AI? Give us a ★ Star',
@@ -2119,20 +2131,36 @@
   function renderUpdateState(data) {
     if (!data) return;
     if (data.release_url && releasePageLink) releasePageLink.href = data.release_url;
+    const isEn = pairLang === 'en';
     const st = data.apply_state || {};
     if (st.status && st.status !== 'idle') {
       const pct = Math.max(0, Math.min(100, Number(st.progress || 0)));
-      if (updateProgressWrap) updateProgressWrap.style.display = (st.status === 'downloading' || st.status === 'verifying' || st.status === 'installing') ? 'block' : 'none';
+      const inFlight = (st.status === 'downloading' || st.status === 'verifying' || st.status === 'installing');
+      if (updateProgressWrap) updateProgressWrap.style.display = inFlight ? 'block' : 'none';
       if (updateProgressBar) updateProgressBar.style.width = pct + '%';
-      if (updateStatusDesc && st.message) updateStatusDesc.textContent = st.message;
+      if (checkUpdateBtn) checkUpdateBtn.style.display = 'none';
+      if (applyUpdateBtn) {
+        applyUpdateBtn.style.display = 'inline-flex';
+        applyUpdateBtn.disabled = inFlight || st.status === 'ready';
+        if (st.status === 'downloading') applyUpdateBtn.textContent = isEn ? ('Downloading ' + pct + '%') : ('下载中 ' + pct + '%');
+        else if (st.status === 'verifying') applyUpdateBtn.textContent = isEn ? 'Verifying…' : '正在校验…';
+        else if (st.status === 'installing' || st.status === 'ready') applyUpdateBtn.textContent = isEn ? 'Installing…' : '正在安装…';
+        else applyUpdateBtn.textContent = isEn ? 'Retry Update' : '重试升级';
+      }
+      if (updateStatusDesc) {
+        if (st.status === 'downloading') updateStatusDesc.textContent = isEn ? 'Downloading update…' : '正在下载更新…';
+        else if (st.status === 'verifying') updateStatusDesc.textContent = isEn ? 'Verifying installer…' : '正在校验安装包…';
+        else if (st.status === 'installing' || st.status === 'ready') updateStatusDesc.textContent = isEn ? 'Installing & restarting, please wait…' : '正在安装并重启，请稍候…';
+        else if (st.message) updateStatusDesc.textContent = st.message;
+      }
       if (st.status === 'ready' || st.status === 'error') {
         if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
-        if (applyUpdateBtn) applyUpdateBtn.disabled = false;
+        if (st.status === 'error' && applyUpdateBtn) applyUpdateBtn.disabled = false;
       }
       return;
     }
     if (!data.ok) {
-      if (updateStatusDesc) updateStatusDesc.textContent = '检查更新失败：' + (data.error || '网络不可用');
+      if (updateStatusDesc) updateStatusDesc.textContent = isEn ? 'Update check failed. Check your network.' : '检查更新失败，请检查网络。';
       return;
     }
     if (data.has_update) {
@@ -2141,14 +2169,17 @@
         updateVerBadge.style.background = '#dbeafe';
         updateVerBadge.style.color = '#1d4ed8';
       }
-      if (updateStatusDesc) updateStatusDesc.textContent = '发现新版本 ' + data.latest_tag + '（当前 v' + data.current_version + '），点击下方按钮直接从 GitHub 拉取并校验升级。';
+      if (updateStatusDesc) updateStatusDesc.textContent = isEn ? 'Update ready. Click to install.' : '新版本已就绪，点击右侧一键升级';
+      if (checkUpdateBtn) checkUpdateBtn.style.display = 'none';
       if (applyUpdateBtn) {
         applyUpdateBtn.style.display = 'inline-flex';
-        applyUpdateBtn.textContent = '立即升级到 ' + data.latest_tag;
+        applyUpdateBtn.disabled = false;
+        applyUpdateBtn.textContent = isEn ? 'Update Now' : '立即升级';
       }
     } else {
-      if (updateVerBadge) updateVerBadge.textContent = 'v' + data.current_version + ' · 最新';
-      if (updateStatusDesc) updateStatusDesc.textContent = '当前已是最新版本（' + (data.latest_tag || ('v' + data.current_version)) + '）。';
+      if (updateVerBadge) updateVerBadge.textContent = 'v' + data.current_version;
+      if (updateStatusDesc) updateStatusDesc.textContent = isEn ? 'Up to date' : '已是最新版本';
+      if (checkUpdateBtn) checkUpdateBtn.style.display = 'inline-flex';
       if (applyUpdateBtn) applyUpdateBtn.style.display = 'none';
     }
   }
