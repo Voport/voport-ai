@@ -395,7 +395,7 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
             self.__class__.ag2_running = False
             self.__class__.ag2_updated = 1798276200.0
             self.__class__.ag2_extra_turn = True
-            page.evaluate("() => { document.getElementById('refreshBtn')?.click(); }")
+            page.evaluate("() => { window.dispatchEvent(new Event('focus')); }")
             page.wait_for_selector("#readerBgBanner:not([hidden])", timeout=6000)
 
             banner_geom = page.evaluate("""() => {
@@ -455,7 +455,7 @@ class TestVisualAndBehavioralE2E(unittest.TestCase):
             self.__class__.ag2_running = False
             self.__class__.ag2_extra_turn = True
             self.__class__.ag2_updated = 1798276400.0
-            page.evaluate("() => { document.getElementById('refreshBtn')?.click(); }")
+            page.evaluate("() => { window.dispatchEvent(new Event('focus')); }")
             page.wait_for_selector("#readerScrollBottomBtn.has-new-reply:not([hidden])", timeout=6000)
 
             self._maybe_snap(page, "04_new_reply_pill")

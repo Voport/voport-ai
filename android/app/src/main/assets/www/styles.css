@@ -8299,6 +8299,15 @@ html.immersive-chat-lock body {
   border-radius: 14px;
 }
 
+/* Native-only settings items shown muted/greyed in Web mode (click shows "Not supported on Web") */
+.is-web-unsupported {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+.is-web-unsupported * {
+  cursor: not-allowed;
+}
+
 
 
 

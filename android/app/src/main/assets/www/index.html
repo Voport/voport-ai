@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=316">
+  <link rel="stylesheet" href="styles.css?v=317">
   <link rel="stylesheet" href="styles-compose.css?v=310">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -514,7 +514,7 @@
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.5.0 <span class="mono">(Build 310)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.5.0 <span class="mono">(Build 311)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -699,7 +699,7 @@
               </article>
 
               <!-- Dynamic App Launcher Icon Picker -->
-              <article class="settings-card">
+              <article class="settings-card" data-native-only="1">
                 <div class="settings-card-head">
                   <h2 class="settings-heading" data-i18n="set.app_icon_title">应用桌面图标</h2>
                   <span class="settings-sub" data-i18n="set.app_icon_sub">自由更换手机桌面上的 VoPort 图标（切换后返回桌面约 1~2 秒生效）</span>
@@ -794,7 +794,7 @@
                     <button type="button" data-notify-choice="off" data-i18n="set.notify_off">都关闭</button>
                   </div>
                 </div>
-                <div class="settings-switch-row">
+                <div class="settings-switch-row" data-native-only="1">
                   <div class="switch-text">
                     <span class="field-label" data-i18n="set.external_badge">桌面图标未读红点</span>
                     <span class="settings-sub" data-i18n="settings.badge_sub">有已完成但未点开阅读的回复时，在手机桌面 VoPort 图标上显示角标红点</span>
@@ -807,7 +807,7 @@
                 </div>
                 <div class="notify-action-row">
                   <button id="notifyTestBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_test_btn">发送测试通知</button>
-                  <button id="notifySettingsBtn" class="notify-mini-btn" type="button" data-i18n="set.notify_sys_btn">系统通知设置</button>
+                  <button id="notifySettingsBtn" class="notify-mini-btn" type="button" data-native-only="1" data-i18n="set.notify_sys_btn">系统通知设置</button>
                 </div>
               </article>
 
@@ -881,7 +881,7 @@
                     <button type="button" data-screen-timeout-min="30" data-i18n="time.min_30">30 分钟</button>
                   </div>
                 </div>
-                <div class="settings-switch-row">
+                <div class="settings-switch-row" data-native-only="1">
                   <div class="switch-text">
                     <span class="field-label" data-i18n="set.haptic">点击震动反馈</span>
                     <span class="settings-sub" data-i18n="settings.haptics_toggle_sub">关闭后所有按钮点击、切换与待响应提醒均不再震动</span>
@@ -1377,6 +1377,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=319"></script>
+  <script src="app.js?v=320"></script>
 </body>
 </html>

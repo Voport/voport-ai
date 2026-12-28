@@ -8,6 +8,7 @@
   2. **AgentPager (`agentpager`)**: Zero-radius OLED 8-bit pixel terminal matrix with amber accents.
   3. **Impeccable (`impeccable`)**: Borderless warm-paper editorial serif with terracotta hairlines.
   4. **Apex (`classic`)**: 20-segment RPM linear racing telemetry gauges.
+- **Multi-Device Home Overview (Scheme C)**: On 2+ paired computers, Quotas defaults to **All Devices (`全部设备`)** following the user's drag-sorted computer order, with a 2-state **By Device / By Agent** toggle next to Battle Record. Sparse single-account devices collapse into compact horizontal cards (`hm-sparse-card`), offline hosts render inline retry/scan cards without obscuring online hosts, top-right exposes a minimal QR scan icon (`#scanTopBtn`), and refresh moves to damped **Pull-to-Refresh** (`#homePtrIndicator`) across all 4 skins.
 - **Full-Screen Chat (Default Input Mode)**: Clean collapsed session list → tap any session to open full-screen GFM Markdown chat with per-reply timestamps + copy icon, floating `↓` scroll-to-bottom button, live `■ Stop` & `↻ Retry` controls, and unified upward 4-tab `+` tray.
 - **Scoped Settings Directory (Scheme B)**: Top **My Computers** object list (tap to switch, tap `皮肤与 Agent ›` for all-in-one per-computer connection/rename/delete/agents/skin) + **Global Preferences** + **About & Updates**; full-width Level-2 pages on phone portrait (`< 720px`) and automatic left-right split layout on wide screens (`>= 720px`).
 

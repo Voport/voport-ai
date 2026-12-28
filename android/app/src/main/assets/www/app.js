@@ -5727,53 +5727,6 @@
     }
   }
 
-  function renderDiscoveredHosts() {
-    const box = $("discoveredBox");
-    const list = $("discoveredList");
-    const fresh = state.discoveredHosts.filter((item) => !state.devices.some((d) => deviceHasHost(d, item.host)));
-    if (!fresh.length) {
-      box.hidden = true;
-      return;
-    }
-    box.hidden = false;
-    list.innerHTML = fresh.map((item, i) => `
-      <div class="device-row">
-        <div class="device-main">
-          <span class="device-name-line">
-            <span class="device-name">${escapeHtml((item.hostname || item.host).split(".")[0])}</span>
-            <span class="device-os-tag">${escapeHtml(item.os || "Desktop")}</span>
-          </span>
-          <span class="device-host mono">${escapeHtml(item.host)}</span>
-        </div>
-        <button class="btn-mini" type="button" data-add-disc="${i}">${escapeHtml(t("settings.add_connect"))}</button>
-      </div>
-    `).join("");
-
-    list.querySelectorAll("[data-add-disc]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const item = fresh[Number(btn.dataset.addDisc)];
-        if (!item) return;
-        haptic("click");
-        const hp = normalizeHostPort(item.host);
-        const dev = normalizeDevice({
-          id: "dev_" + Date.now(),
-          name: (item.hostname || hp).split(".")[0],
-          host: hp,
-          hosts: [hp],
-          os: item.os || "Desktop",
-          token: "",
-        });
-        state.devices.push(dev);
-        state.activeDeviceId = dev.id;
-        saveDevices();
-        renderDeviceList();
-        renderDiscoveredHosts();
-        const ok = await connectToDevice(dev, true, false);
-        showSnack(ok ? `已添加并连接到 ${dev.name}` : `已添加 ${dev.name}，但暂无法连通`);
-      });
-    });
-  }
-
   function renderAgentToggleList() {
     const container = $("agentToggleList");
     if (!container) return;
@@ -6219,48 +6172,6 @@
     return !!(ag && Array.isArray(ag.groups) && ag.groups.length > 0);
   }
 
-  function renderCodexExtraAccountsHtml(cx) {
-    const all = (cx && Array.isArray(cx.accounts)) ? cx.accounts : [];
-    const others = all.filter((a) => a && !a.is_active && Array.isArray(a.windows) && a.windows.length > 0);
-    if (!others.length) return "";
-    return `
-      <div class="codex-extra-accounts">
-        <div class="cx-acc-head">
-          <span class="cx-acc-title">${escapeHtml(t("quota.other_codex_accounts"))}</span>
-          <span class="cx-acc-count mono">${others.length}</span>
-        </div>
-        <div class="cx-acc-list">
-          ${others.map((acc) => {
-            const parts = splitQuotaWindows(acc.windows);
-            const mainW = parts.weekly || parts.h5 || acc.windows[0];
-            const secW = (parts.weekly && parts.h5) ? parts.h5 : null;
-            const mainPct = mainW && typeof mainW.remaining_pct === "number" ? formatPctNum(mainW.remaining_pct) + "%" : "--";
-            const mainLvl = mainW ? levelForPct(mainW.remaining_pct) : "ok";
-            const badgeTxt = acc.has_codex_home ? t("quota.acc_live") : t("quota.acc_cached");
-            const planTag = acc.plan_type ? `<span class="cx-acc-plan mono">${escapeHtml(String(acc.plan_type).toUpperCase())}</span>` : "";
-            const subParts = [];
-            if (acc.email_masked && acc.email_masked !== acc.label) subParts.push(acc.email_masked);
-            if (secW && typeof secW.remaining_pct === "number") subParts.push(`${secW.label || "5h"} ${formatPctNum(secW.remaining_pct)}%`);
-            if (mainW && mainW.reset_label) subParts.push(mainW.reset_label);
-            return `
-              <div class="cx-acc-row">
-                <div class="cx-acc-left">
-                  <div class="cx-acc-name-row">
-                    <span class="cx-acc-name">${escapeHtml(acc.label || acc.email_masked || "Codex")}</span>
-                    ${planTag}
-                    <span class="cx-acc-mode" data-live="${acc.has_codex_home ? "1" : "0"}">${escapeHtml(badgeTxt)}</span>
-                  </div>
-                  ${subParts.length ? `<span class="cx-acc-sub mono">${escapeHtml(subParts.join(" · "))}</span>` : ""}
-                </div>
-                <span class="cx-acc-pct mono" data-level="${mainLvl}">${escapeHtml(mainPct)}</span>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      </div>
-    `;
-  }
-
   function renderExtraAgentsHtml(data) {
     const heroCreditIds = new Set(getHeroCreditAgents(data).map((x) => x.ag.id));
     const hasCxHero = hasCodexLiveQuota(data);
@@ -6415,7 +6326,6 @@
           <span>${escapeHtml(t("quota.extra_credits"))}</span>
           <span class="mono" style="color:var(--ink);font-weight:700">${escapeHtml(formatCredits(cx))}</span>
         </div>
-        ${renderCodexExtraAccountsHtml(cx)}
       </section>
     ` : "";
 
@@ -6551,7 +6461,6 @@
           <div class="dial-cx-foot">
             <span class="dial-credit-pill mono">Credits ${escapeHtml(formatCredits(cx))}</span>
           </div>
-          ${renderCodexExtraAccountsHtml(cx)}
         </article>
       `;
     })() : `
@@ -6566,7 +6475,6 @@
           </div>
         </div>
       </article>
-      ${renderCodexExtraAccountsHtml(cx)}
     `) : "";
 
     const tasteCredits = getHeroCreditAgents(data);
@@ -6673,7 +6581,6 @@
         <div class="gauge-section">
           <div class="gauge-stack">${cxParts.ordered.map((w) => buildLinearGaugeRow(w, "codex", false)).join("")}</div>
           <div class="detail-foot"><span>${escapeHtml(t("quota.extra_credits"))}</span><span class="credit-val mono">${escapeHtml(formatCredits(cx))}</span></div>
-          ${renderCodexExtraAccountsHtml(cx)}
         </div>
       </article>
     ` : "";
@@ -6807,7 +6714,6 @@
             <span class="ap-detail-k" data-tone="cyan">CREDIT</span>
             <span class="ap-detail-v">${escapeHtml(formatCredits(cx))}</span>
           </div>
-          ${renderCodexExtraAccountsHtml(cx)}
         </div>
       </article>
     ` : "";
@@ -7536,8 +7442,6 @@
     const reqSeq = state.deviceSwitchSeq;
     const reqDevId = state.activeDeviceId;
     const reqBaseUrl = state.activeBaseUrl;
-    const btn = $("refreshBtn");
-    if (btn) btn.classList.add("spinning");
     try {
       const data = await apiJson("/api/quotas" + (force ? "?force=1" : ""), { timeoutMs: 35000 });
       if (reqSeq !== state.deviceSwitchSeq || reqDevId !== state.activeDeviceId || reqBaseUrl !== state.activeBaseUrl) {
@@ -7555,8 +7459,6 @@
       if (reqSeq === state.deviceSwitchSeq && reqDevId === state.activeDeviceId) {
         showBanner("刷新额度失败", String(err.message || err), true);
       }
-    } finally {
-      if (btn) btn.classList.remove("spinning");
     }
   }
 
@@ -7849,17 +7751,6 @@
     if ($("kpiRunning")) $("kpiRunning").textContent = String(sum.running || 0);
     if ($("kpiWaiting")) $("kpiWaiting").textContent = String(sum.waiting || 0);
     if ($("kpiDone")) $("kpiDone").textContent = String(sum.finished ?? sum.succeeded ?? 0);
-
-    if ($("activityHostSummary")) {
-      if (bundle.hasData) {
-        const hostDesc = bundle.deviceCount > 1
-          ? t("activity.all_devices", { online: bundle.onlineHosts, total: bundle.deviceCount })
-          : (state.activeHostLabel || "当前电脑");
-        $("activityHostSummary").textContent = t("activity.summary_line", { host: hostDesc, n: sum.total || 0 });
-      } else {
-        $("activityHostSummary").textContent = t("activity.waiting_host");
-      }
-    }
     if ($("activitySyncTime")) {
       $("activitySyncTime").textContent = bundle.hasData ? (bundle.updated_at_label || "") : "";
     }
@@ -11770,7 +11661,7 @@
         if (native && typeof native.openNotificationSettings === "function") {
           try { native.openNotificationSettings(); } catch (_) {}
         } else {
-          showSnack("请在 Android 系统设置中管理通知");
+          showSnack(t("set.web_unsupported"));
         }
       });
     }
@@ -11781,7 +11672,7 @@
         prefSet("external_badge_enabled", state.externalBadgeEnabled ? "1" : "0");
         updateNotifyUi();
         syncUnreadBadge();
-        showSnack(state.externalBadgeEnabled ? "已开启桌面图标未读红点" : "已关闭桌面图标未读红点");
+        showSnack(state.externalBadgeEnabled ? t("set.ext_badge_on") : t("set.ext_badge_off"));
       });
     }
     $("connPill").addEventListener("click", (e) => { e.stopPropagation(); haptic("click"); toggleHostDropdown(); });
@@ -11829,8 +11720,8 @@
           updateInteractionPrefsUi();
           syncNativeScreenTimeoutPolicy();
           const msg = nextMode === "never"
-            ? "使用期间屏幕将保持常亮（永不息屏）"
-            : (nextMode === "custom" ? `已设为无操作 ${state.screenTimeoutMinutes} 分钟后息屏` : "息屏策略已恢复跟随系统设置");
+            ? t("set.timeout_never_toast")
+            : (nextMode === "custom" ? t("set.timeout_custom_toast", { m: state.screenTimeoutMinutes }) : t("set.timeout_system_toast"));
           showSnack(msg);
         });
       });
@@ -11846,7 +11737,7 @@
           prefSet("screen_timeout_mode", "custom");
           updateInteractionPrefsUi();
           syncNativeScreenTimeoutPolicy();
-          showSnack(`已设为无操作 ${mins} 分钟后息屏`);
+          showSnack(t("set.timeout_custom_toast", { m: mins }));
         });
       });
     });
@@ -12011,6 +11902,7 @@
       });
     }
     if ($("scanTopBtn")) {
+      $("scanTopBtn").setAttribute("aria-label", t("home.scan_aria"));
       $("scanTopBtn").addEventListener("click", () => {
         haptic("click");
         launchQrScanner();
@@ -12029,12 +11921,14 @@
       });
     }
     bindHomePullToRefresh();
-    if ($("refreshBtn")) {
-      $("refreshBtn").addEventListener("click", () => {
-        haptic("click");
-        if (!state.activeBaseUrl) connectAndSync(true);
-        else if (state.tab === "activity") fetchSessions(true);
-        else { fetchQuotas(true); fetchSessions(true); }
+    if (!native) {
+      document.querySelectorAll('[data-native-only="1"]').forEach((el) => {
+        el.classList.add("is-web-unsupported");
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          showSnack(t("set.web_unsupported"));
+        }, true);
       });
     }
     if ($("desktopOnlyBtn")) {
@@ -12996,20 +12890,6 @@
       });
     }
 
-    // Multi-device add form (merged into pastePairLinkBtn; keep safe guard if toggle exists)
-    if ($("toggleAddDeviceBtn")) {
-      $("toggleAddDeviceBtn").addEventListener("click", () => {
-        haptic("click");
-        const form = $("addDeviceForm");
-        form.hidden = !form.hidden;
-        if (!form.hidden) {
-          $("devNameInput").value = "";
-          $("devHostInput").value = "";
-          $("devTokenInput").value = "";
-          $("devNameInput").focus();
-        }
-      });
-    }
     $("cancelAddDeviceBtn").addEventListener("click", () => { $("addDeviceForm").hidden = true; });
     if ($("webQrFileInput")) {
       $("webQrFileInput").addEventListener("change", (e) => {
@@ -13088,12 +12968,6 @@
       const ok = await connectToDevice(dev, true, false);
       showPairResultModal(dev, ok);
     });
-
-    if ($("discoverBtn")) {
-      $("discoverBtn").addEventListener("click", async () => {
-        haptic("click");
-      });
-    }
 
     // Discord-style push-to-talk: slide-left to trash (cancel), slide-up to lock hands-free
     const micBtn = $("micBtn");
@@ -13333,8 +13207,8 @@
           prefSet("desk_max_items", state.deskMaxItems);
           updateInteractionPrefsUi();
           if (state.deskMode) renderDeskMode();
-          const labelMap = { auto: "自动满屏（无滚动条）", all: "全部最新活跃" };
-          showSnack(`沉浸看板显示条数：${labelMap[state.deskMaxItems] || (state.deskMaxItems + " 条")}`);
+          const labelMap = { auto: t("set.desk_limit_auto"), all: t("set.desk_limit_all") };
+          showSnack(t("set.desk_limit_toast", { val: labelMap[state.deskMaxItems] || String(state.deskMaxItems) }));
         });
       });
     });

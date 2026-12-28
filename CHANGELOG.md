@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Multi-Device Home Overview (Scheme C), Top-Right QR Scan & Pull-to-Refresh**: On 2+ paired computers, the Home Quotas tab now defaults to an **All Devices** overview with a **By Device / By Agent** toggle across all 4 skins (Taste / AgentPager / Impeccable / Classic). Single-account sparse devices collapse into compact horizontal summary cards, cross-device Agent views highlight the host with the most remaining quota, offline hosts stay isolated inline, the top-right bar exposes a minimal QR scan button, and Home refresh uses damped pull-to-refresh.
+- **Per-Session Delta Battle Record & Calibrated USD Pricing (`schema_version = 2`)**: Replaced cumulative cross-day `MAX` bucketing with a per-session watermark ledger (`session_usage_ledger`) so multi-day sessions only record true daily deltas, calibrated GPT-5/Codex cached input reference pricing (`$1.25 / $0.125 / $10.00` per 1M tokens), stored pure USD directly, and added automatic self-healing v1 → v2 migration preserving balance history.
+- **64px Tap-to-Preview Compose Thumbnails & Clipboard-Free Mobile Image Rendering**: Enlarged compose image thumbnails to `64×64px` with tap-to-preview lightbox and a dedicated `×` remove button, and hydrated uploaded `参考附件路径：` images inline in mobile chat bubbles without touching the desktop clipboard.
+
+### Fixed
+- **iOS Web/PWA Full-Screen Chat Textarea Scroll Viewport Lock**: Tracked `visualViewport.offsetTop` in `syncImmersiveViewport()` and contained `.dc-textarea` overscroll so scrolling long text inside the composer never detaches the drawer above the status bar or exposes the underlying session list.
+- **Codebase Hygiene & Web Settings Alignment**: Removed retired Codex multi-account frontend dead code and stale LAN-scan listeners, localized remaining Settings toasts across all 6 languages, and muted Android-native-only Settings items in Web mode with a localized "Not supported on Web" toast.
+
 ## [1.5.0] - 2026-12-28
 
 **Big milestone! VoPort AI hits `1.5.0` — and this one is all about two things we care deeply about: reading AI answers should feel like a joy, and controlling your computer from your phone should feel rock-solid safe.**

@@ -418,22 +418,6 @@
       "ko": "QR 페어링",
       "es": "Escanear QR"
     },
-    "set.add_device": {
-      "en": "+ Add",
-      "zh-CN": "+ 添加电脑",
-      "zh-TW": "+ 新增電腦",
-      "ja": "+ PC を追加",
-      "ko": "+ 기기 추가",
-      "es": "+ Añadir"
-    },
-    "set.manual_toggle": {
-      "en": "Advanced: Enter address manually",
-      "zh-CN": "高级：手动输入地址",
-      "zh-TW": "進階：手動輸入位址",
-      "ja": "詳細：アドレスを手動入力",
-      "ko": "고급: 주소 수동 입력",
-      "es": "Avanzado: introducir dirección manualmente"
-    },
     "auth.re_pair_short": {
       "en": "Re-pair needed",
       "zh-CN": "需重新扫码",
@@ -3930,14 +3914,6 @@
       "ko": "QR 스캔으로 컴퓨터 연결",
       "es": "Escanear para conectar PC"
     },
-    "onboard.web_cta": {
-      "en": "Connect via Address / Token",
-      "zh-CN": "输入电脑地址连接",
-      "zh-TW": "輸入電腦位址連線",
-      "ja": "PCアドレスを入力して接続",
-      "ko": "컴퓨터 주소로 연결",
-      "es": "Conectar con dirección / token"
-    },
     "onboard.web_hint": {
       "en": "On iOS / browser, you can also scan the desktop Web QR directly with your system camera.",
       "zh-CN": "提示：在 iPhone / 浏览器中，也可直接用系统相机扫电脑端「浏览器直连码」自动绑定。",
@@ -4098,14 +4074,6 @@
       "ko": "{cur} 잔액",
       "es": "Saldo {cur}"
     },
-    "quota.wallet_total": {
-      "en": "Total {val}",
-      "zh-CN": "总额 {val}",
-      "zh-TW": "總額 {val}",
-      "ja": "合計 {val}",
-      "ko": "총액 {val}",
-      "es": "Total {val}"
-    },
     "quota.wallet_ready": {
       "en": "ACTIVE",
       "zh-CN": "充裕",
@@ -4113,14 +4081,6 @@
       "ja": "利用可",
       "ko": "정상",
       "es": "ACTIVO"
-    },
-    "quota.wallet_low": {
-      "en": "LOW",
-      "zh-CN": "偏低",
-      "zh-TW": "偏低",
-      "ja": "残少",
-      "ko": "부족",
-      "es": "BAJO"
     },
     "quota.wallet_empty": {
       "en": "EMPTY",
@@ -4586,14 +4546,6 @@
       "ko": "인식할 수 없는 QR 코드입니다. PC의 VoPort 페어링 QR을 스캔해 주세요.",
       "es": "Código QR no reconocido. Escanea el QR de vinculación de VoPort en tu equipo."
     },
-    "pair.paste_link_btn": {
-      "zh-CN": "粘贴配对链接",
-      "zh-TW": "貼上配對連結",
-      "en": "Paste Pairing Link",
-      "ja": "ペアリングリンクを貼付",
-      "ko": "페어링 링크 붙여넣기",
-      "es": "Pegar enlace"
-    },
     "pair.paste_link_ok": {
       "zh-CN": "已自动解析配对链接，点击保存即可连接",
       "zh-TW": "已自動解析配對連結，點擊儲存即可連線",
@@ -4601,14 +4553,6 @@
       "ja": "ペアリングリンクを解析しました・保存で接続",
       "ko": "페어링 링크가 입력되었습니다 · 저장하여 연결",
       "es": "Enlace analizado — pulsa Guardar para conectar"
-    },
-    "pair.paste_link_empty": {
-      "zh-CN": "剪贴板中未找到 VoPort 配对链接，可直接粘贴到上方地址栏",
-      "zh-TW": "剪貼簿中未找到 VoPort 配對連結，可直接貼到上方地址欄",
-      "en": "No VoPort pairing link in clipboard — paste it directly into the address field above.",
-      "ja": "クリップボードにVoPortリンクがありません。上のアドレス欄に直接貼り付けてください。",
-      "ko": "클립보드에 VoPort 링크가 없습니다. 위 주소란에 직접 붙여넣어 주세요.",
-      "es": "No hay ningún enlace de VoPort en el portapapeles; pégalo en el campo de dirección."
     },
     "battle.entry_btn": {
       "zh-CN": "战绩可查",
@@ -5138,14 +5082,6 @@
       "ko": "최신 버전으로 업데이트",
       "es": "Actualizar ahora"
     },
-    "quota.other_codex_accounts": {
-      "zh-CN": "其他 Codex 账号",
-      "zh-TW": "其他 Codex 帳號",
-      "en": "Other Codex Accounts",
-      "ja": "その他の Codex アカウント",
-      "ko": "다른 Codex 계정",
-      "es": "Otras cuentas de Codex"
-    },
     "quota.acc_live": {
       "zh-CN": "实时",
       "zh-TW": "即時",
@@ -5569,6 +5505,78 @@
       "ja": "オフライン · 再接続またはスキャン",
       "ko": "오프라인 · 재연결 또는 스캔",
       "es": "Sin conexión · Reintentar o QR"
+    },
+    "set.web_unsupported": {
+      "zh-CN": "Web 端暂不支持",
+      "zh-TW": "Web 端暫不支援",
+      "en": "Not supported on Web",
+      "ja": "Web版では未対応",
+      "ko": "웹에서는 지원되지 않음",
+      "es": "No compatible en Web"
+    },
+    "set.ext_badge_on": {
+      "zh-CN": "已开启桌面图标未读红点",
+      "zh-TW": "已開啟桌面圖示未讀紅點",
+      "en": "App icon unread badge enabled",
+      "ja": "アプリアイコンの未読バッジをオンにしました",
+      "ko": "앱 아이콘 읽지 않음 배지 켜짐",
+      "es": "Insignia de no leídos activada"
+    },
+    "set.ext_badge_off": {
+      "zh-CN": "已关闭桌面图标未读红点",
+      "zh-TW": "已關閉桌面圖示未讀紅點",
+      "en": "App icon unread badge disabled",
+      "ja": "アプリアイコンの未読バッジをオフにしました",
+      "ko": "앱 아이콘 읽지 않음 배지 꺼짐",
+      "es": "Insignia de no leídos desactivada"
+    },
+    "set.timeout_never_toast": {
+      "zh-CN": "使用期间屏幕将保持常亮",
+      "zh-TW": "使用期間螢幕將保持常亮",
+      "en": "Screen will stay awake while in use",
+      "ja": "使用中は画面を常時点灯します",
+      "ko": "사용 중 화면이 꺼지지 않습니다",
+      "es": "La pantalla permanecerá encendida"
+    },
+    "set.timeout_custom_toast": {
+      "zh-CN": "已设为无操作 {m} 分钟后息屏",
+      "zh-TW": "已設為無操作 {m} 分鐘後息屏",
+      "en": "Screen timeout set to {m} min",
+      "ja": "{m}分間無操作で消灯します",
+      "ko": "{m}분 미사용 시 화면 꺼짐",
+      "es": "Apagado tras {m} min sin actividad"
+    },
+    "set.timeout_system_toast": {
+      "zh-CN": "息屏策略已恢复跟随系统设置",
+      "zh-TW": "息屏策略已恢復跟隨系統設定",
+      "en": "Screen timeout set to follow system",
+      "ja": "システム設定に従うように戻しました",
+      "ko": "시스템 화면 꺼짐 설정을 따릅니다",
+      "es": "Tiempo de pantalla según el sistema"
+    },
+    "set.desk_limit_auto": {
+      "zh-CN": "自动满屏",
+      "zh-TW": "自動滿屏",
+      "en": "Auto fit",
+      "ja": "自動フィット",
+      "ko": "자동 맞춤",
+      "es": "Ajuste automático"
+    },
+    "set.desk_limit_all": {
+      "zh-CN": "全部最新活跃",
+      "zh-TW": "全部最新活躍",
+      "en": "All active",
+      "ja": "すべて表示",
+      "ko": "전체 활성",
+      "es": "Todos activos"
+    },
+    "set.desk_limit_toast": {
+      "zh-CN": "沉浸看板显示条数：{val}",
+      "zh-TW": "沉浸看板顯示條數：{val}",
+      "en": "Desk display limit: {val}",
+      "ja": "デスク表示件数：{val}",
+      "ko": "데스크 표시 수: {val}",
+      "es": "Límite de vista Desk: {val}"
     }
   }
 }

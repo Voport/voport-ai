@@ -510,11 +510,10 @@ test("iOS Web/PWA sound engine synthesizes PCM WAV via HTMLAudioElement with pla
   assert.match(appJs, /if \(audio\.src !== uri\)/, "Must guard currentTime reset when assigning new src on iOS WebKit");
 });
 
-test("Codex multi-account extra list is rendered across all 4 Home skins", () => {
-  assert.match(appJs, /function renderCodexExtraAccountsHtml\(/, "renderCodexExtraAccountsHtml helper must exist");
-  const matches = appJs.match(/renderCodexExtraAccountsHtml\(cx\)/g) || [];
-  assert.ok(matches.length >= 4, `Expected renderCodexExtraAccountsHtml(cx) in all 4 skins, found ${matches.length}`);
-  assert.match(stylesCss, /\.codex-extra-accounts\b/, "CSS must style .codex-extra-accounts");
+test("Retired Codex multi-account extra list & LAN blind-scan dead code stay removed", () => {
+  assert.doesNotMatch(appJs, /function renderCodexExtraAccountsHtml\(/, "Retired renderCodexExtraAccountsHtml must stay removed");
+  assert.doesNotMatch(appJs, /function renderDiscoveredHosts\(/, "Retired LAN blind-scan renderDiscoveredHosts must stay removed");
+  assert.doesNotMatch(appJs, /\$\("discoverBtn"\)|\$\("toggleAddDeviceBtn"\)|\$\("refreshBtn"\)/, "Dead DOM refs must stay removed");
 });
 
 test("Battle Record (战绩可查) entry, drawer, multi-device cache & 180-day API are wired", () => {
@@ -654,4 +653,7 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(stylesCss, /:root\[data-skin="agentpager"\] \.hm-sparse-card/, "AgentPager skin must style multi-device Home components");
   assert.match(stylesCss, /:root\[data-skin="impeccable"\] \.hm-sparse-card/, "Impeccable skin must style multi-device Home components");
   assert.match(stylesCss, /:root\[data-skin="classic"\] \.hm-sparse-card/, "Classic skin must style multi-device Home components");
+  assert.match(appJs, /if \(!data \|\| typeof data !== "object"\)[\s\S]{0,420}isHomeAllDevicesMode\(\)[\s\S]{0,300}renderHomeAllDevicesOverview\(\)/, "Partial offline in All-Devices mode must preserve remaining online hosts");
+  assert.match(indexHtml, /data-native-only="1"/, "Android-native-only Settings items must be marked data-native-only for Web grey-out");
+  assert.match(appJs, /is-web-unsupported[\s\S]{0,220}set\.web_unsupported/, "Web mode must mute native-only Settings items and show localized toast on tap");
 });
