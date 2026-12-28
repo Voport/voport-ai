@@ -7257,18 +7257,22 @@
     if (balanceRows.length) {
       html += `
         <div class="hm-ledger-card">
-          ${balanceRows.map(({ dev, ag, info }) => `
+          ${balanceRows.map(({ dev, ag, info }) => {
+            const subLine = walletSublineText(info);
+            const isZero = info.balanceLevel === "crit" || Number(info.credits || 0) <= 0;
+            return `
             <button class="hm-ledger-row" type="button" data-talk-agent="${escapeHtml(ag.id)}" data-talk-dev="${escapeHtml(dev.id)}">
               <div class="hm-ledger-left">
                 <span class="hm-agent-ico sm">${iconHtml(ag.icon, ag.name)}</span>
                 <div class="hm-ledger-meta">
                   <span class="hm-ledger-name">${escapeHtml(ag.name)} <span class="hm-dev-chip">${escapeHtml(getDeviceDisplayName(dev))}</span></span>
-                  ${info.sub ? `<span class="hm-ledger-sub">${escapeHtml(info.sub)}</span>` : ""}
+                  ${subLine ? `<span class="hm-ledger-sub">${escapeHtml(subLine)}</span>` : ""}
                 </div>
               </div>
-              <span class="hm-ledger-amt mono ${info.isZero ? "is-zero" : ""}">${escapeHtml(info.amount)}</span>
+              <span class="hm-ledger-amt mono ${isZero ? "is-zero" : ""}">${escapeHtml(info.displayVal || "")}</span>
             </button>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       `;
     }

@@ -649,6 +649,7 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /function renderHomeAllDevicesOverview\(\)/, "app.js must define multi-device Home overview renderer");
   assert.match(appJs, /function renderSparseDeviceCardHtml\(/, "Sparse single-account devices must render compact horizontal card");
   assert.match(appJs, /function renderHomeByAgentHtml\(/, "By-Agent cross-device comparison renderer must be defined");
+  assert.match(appJs, /const subLine = walletSublineText\(info\);[\s\S]{0,800}info\.displayVal/, "By-Agent balance ledger must render real displayVal and walletSublineText");
   assert.match(appJs, /function bindHomePullToRefresh\(\)/, "Home pull-to-refresh gesture must be wired");
   assert.match(stylesCss, /:root\[data-skin="agentpager"\] \.hm-sparse-card/, "AgentPager skin must style multi-device Home components");
   assert.match(stylesCss, /:root\[data-skin="impeccable"\] \.hm-sparse-card/, "Impeccable skin must style multi-device Home components");
