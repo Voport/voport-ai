@@ -5000,7 +5000,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     ".ico": "image/x-icon",
                 }
                 ctype = mime_map.get(ext, "application/octet-stream")
-                cache_ctl = "no-cache" if ext in (".html", ".js", ".css", ".json") else "public, max-age=3600"
+                cache_ctl = "no-store, no-cache, must-revalidate" if ext in (".html", ".js", ".css", ".json") else "public, max-age=3600"
                 try:
                     data = target.read_bytes()
                 except OSError:
@@ -5490,6 +5490,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 req_cname = str(body_obj.get("client_name") or cname or "").strip()
                 res = state.exchange_pair_code(pair_code, client_id=req_cid, client_name=req_cname, ip=ip)
                 st = int(res.pop("status", 200 if res.get("ok") else 401))
+                if not res.get("ok"):
+                    print(
+                        f"[mobile] pair-exchange rejected ip={ip} status={st} code={res.get('error_code', '')}",
+                        flush=True,
+                    )
                 self._send_json(res, status=st)
                 return
             if parsed.path == "/api/pair-ack":

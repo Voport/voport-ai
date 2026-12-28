@@ -4190,12 +4190,15 @@
     }
     if (hashPairCode) {
       const targetWebDev = dev;
+      // Clear stale revoked token before exchanging so boot's connectAndSync never races with old creds
+      targetWebDev.token = "";
+      saveDevices();
       const exBody = JSON.stringify({
         pair_code: hashPairCode,
         client_id: getWebClientId(),
         client_name: getWebClientName(),
       });
-      nativeRequest("POST", `${window.location.origin}/api/pair-exchange`, exBody, 4500, "")
+      return nativeRequest("POST", `${window.location.origin}/api/pair-exchange`, exBody, 4500, "")
         .then((r) => {
           let data = null;
           try { data = r && r.body ? JSON.parse(r.body) : null; } catch (_) {}
@@ -4204,7 +4207,7 @@
             if (data.name && !targetWebDev.name) targetWebDev.name = data.name;
             if (data.os && !targetWebDev.os) targetWebDev.os = normalizeOsName(data.os);
             saveDevices();
-            connectToDevice(targetWebDev, true, false);
+            return connectToDevice(targetWebDev, true, false);
           } else {
             showSnack(t("pair.code_expired"), 4500);
           }
@@ -4213,6 +4216,7 @@
     } else if (hashToken) {
       nativeRequest("POST", `${window.location.origin}/api/pair-ack`, "{}", 3000, hashToken).catch(() => {});
     }
+    return null;
   }
 
   function nativeRequest(method, url, bodyJson, timeoutMs, token) {
@@ -12770,7 +12774,7 @@
 
   function boot() {
     loadDevices();
-    bootstrapWebModeDevice();
+    const webBootstrapPromise = bootstrapWebModeDevice();
     loadEnabledAgents();
     state.globalSkinChoice = prefGet("skin", "taste");
     state.globalThemeChoice = prefGet("theme", "system");
@@ -12825,8 +12829,16 @@
       setTimeout(() => bootOv.classList.add("phase-brand"), 780);
     }
     setTimeout(() => dismissBootOverlay(true), BOOT_MAX_WAIT_MS);
-    connectAndSync(false);
+    if (!webBootstrapPromise) {
+      connectAndSync(false);
+    }
   }
+
+  window.addEventListener("hashchange", () => {
+    if (!native && window.location && /pair_code=|token=/.test(String(window.location.hash || ""))) {
+      bootstrapWebModeDevice();
+    }
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.deskMode) {
