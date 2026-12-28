@@ -935,10 +935,6 @@ def run_tray(
 
         threading.Thread(target=_run, name="tray-restart-bridge", daemon=True).start()
 
-    def _on_open_logs(_icon: Any, _item: Any) -> None:
-        if not open_logs_folder():
-            _safe_notify(icon, "VoPort AI", "无法打开日志目录 (~/.voport)。")
-
     from i18n import t as _t
     from version import APP_VERSION as _APP_VERSION
 
@@ -947,7 +943,6 @@ def run_tray(
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(_t("host.tray.open_pair"), _on_open_pair, default=True),
         pystray.MenuItem("重启桥接服务", _on_restart_bridge),
-        pystray.MenuItem("打开日志目录", _on_open_logs),
         pystray.MenuItem(f"检查更新 (v{_APP_VERSION})", _on_check_updates),
         pystray.MenuItem("检查/下载离线语音模型", _on_download_models),
     ]
