@@ -363,18 +363,41 @@ def _install_macos_dmg(dmg_path: Path) -> str:
 
     script = f"""#!/bin/sh
 set -e
+LOG="$HOME/.voport/update.log"
+mkdir -p "$HOME/.voport"
+exec >"$LOG" 2>&1
+echo "[updater] Starting macOS update at $(date)"
 sleep 1.2
 MNT=$(mktemp -d /tmp/voport-mnt.XXXXXX)
+cleanup() {{
+  hdiutil detach -force -quiet "$MNT" 2>/dev/null || true
+  rmdir "$MNT" 2>/dev/null || true
+}}
+trap cleanup EXIT
 hdiutil attach -nobrowse -quiet -mountpoint "$MNT" "{dmg_path}"
-if [ -d "$MNT/VoPort.app" ]; then
-  rm -rf "/Applications/VoPort.app.new"
-  cp -R "$MNT/VoPort.app" "/Applications/VoPort.app.new"
-  rm -rf "/Applications/VoPort.app"
-  mv "/Applications/VoPort.app.new" "/Applications/VoPort.app"
+if [ ! -d "$MNT/VoPort.app" ]; then
+  echo "[updater] VoPort.app not found inside DMG"
+  exit 1
 fi
-hdiutil detach -quiet "$MNT" || true
-rmdir "$MNT" || true
-open "/Applications/VoPort.app"
+rm -rf "/Applications/VoPort.app.new"
+ditto "$MNT/VoPort.app" "/Applications/VoPort.app.new"
+xattr -dr com.apple.quarantine "/Applications/VoPort.app.new" 2>/dev/null || true
+# Stop the old VoPort.app processes so tray.lock & HTTP port are released before relaunch
+pkill -TERM -f "/Applications/VoPort.app/Contents/MacOS/VoPort" 2>/dev/null || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if ! pgrep -f "/Applications/VoPort.app/Contents/MacOS/VoPort" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.3
+done
+pkill -KILL -f "/Applications/VoPort.app/Contents/MacOS/VoPort" 2>/dev/null || true
+sleep 0.4
+rm -rf "/Applications/VoPort.app"
+mv "/Applications/VoPort.app.new" "/Applications/VoPort.app"
+cleanup
+trap - EXIT
+open -n "/Applications/VoPort.app"
+echo "[updater] Relaunched /Applications/VoPort.app successfully"
 """
     script_path = Path(tempfile.gettempdir()) / f"voport_apply_update_{os.getpid()}.sh"
     script_path.write_text(script, encoding="utf-8")
