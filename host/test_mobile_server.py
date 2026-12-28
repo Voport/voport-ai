@@ -766,8 +766,11 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             state = self._state()
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
             state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
             state._revoked_clients = set()
+            state._connected_clients = {}
 
             state.record_connected_client("and_phone1", "Demo Phone A", "192.0.2.11")
             state.record_connected_client("and_phone2", "Demo Phone B", "192.0.2.12")

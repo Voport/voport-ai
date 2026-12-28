@@ -1187,9 +1187,11 @@ class MobileCompanionState:
         self._upload_dir = self._state_dir / "uploads"
         self._desktop_prefs_path = self._state_dir / "desktop_prefs.json"
         self._revoked_clients_path = self._state_dir / "revoked_clients.json"
+        self._known_clients_path = self._state_dir / "known_clients.json"
         self._clients_lock = threading.Lock()
-        self._connected_clients: dict[str, dict[str, Any]] = {}
         self._revoked_clients: set[str] = self._load_revoked_clients()
+        self._connected_clients: dict[str, dict[str, Any]] = self._load_known_clients()
+        self._known_clients_saved_mono = 0.0
         self._pair_code_lock = threading.Lock()
         self._pair_codes: dict[str, float] = {}
         self._auth_fail_lock = threading.Lock()
@@ -1227,6 +1229,7 @@ class MobileCompanionState:
             pass
         with self._clients_lock:
             self._connected_clients.clear()
+            self._save_known_clients()
         with self._pair_code_lock:
             self._pair_codes.clear()
         return fresh
@@ -2367,6 +2370,46 @@ class MobileCompanionState:
         with self._clients_lock:
             return cid in self._revoked_clients
 
+    def _load_known_clients(self) -> dict[str, dict[str, Any]]:
+        try:
+            if not self._known_clients_path.is_file():
+                return {}
+            data = json.loads(self._known_clients_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return {}
+            out: dict[str, dict[str, Any]] = {}
+            for cid, info in data.items():
+                if not isinstance(info, dict):
+                    continue
+                k = str(cid or "").strip()
+                if not k or k in self._revoked_clients:
+                    continue
+                out[k] = {
+                    "client_id": k,
+                    "client_name": str(info.get("client_name") or k)[:64],
+                    "ip": str(info.get("ip") or "")[:64],
+                    "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
+                    "last_seen_label": str(info.get("last_seen_label") or ""),
+                }
+            return out
+        except Exception:
+            return {}
+
+    def _save_known_clients(self) -> None:
+        try:
+            self._known_clients_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self._known_clients_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._connected_clients, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, self._known_clients_path)
+            if os.name != "nt":
+                try:
+                    os.chmod(self._known_clients_path, 0o600)
+                except OSError:
+                    pass
+            self._known_clients_saved_mono = time.monotonic()
+        except Exception:
+            pass
+
     def record_connected_client(self, client_id: str, client_name: str, ip: str) -> None:
         cid = (client_id or "").strip()
         if not cid:
@@ -2375,6 +2418,9 @@ class MobileCompanionState:
         lbl = datetime.now(tz=LOCAL_TZ).strftime("%H:%M:%S")
         clean_name = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])
         with self._clients_lock:
+            is_new = cid not in self._connected_clients
+            prev = self._connected_clients.get(cid)
+            changed = is_new or (prev and (prev.get("client_name") != clean_name or prev.get("ip") != (ip or "")))
             self._connected_clients[cid] = {
                 "client_id": cid,
                 "client_name": clean_name,
@@ -2382,6 +2428,8 @@ class MobileCompanionState:
                 "last_seen_epoch": now_ep,
                 "last_seen_label": lbl,
             }
+            if changed or (time.monotonic() - self._known_clients_saved_mono) >= 30.0:
+                self._save_known_clients()
 
     def revoke_client(self, client_id: str) -> dict[str, Any]:
         cid = (client_id or "").strip()
@@ -2395,6 +2443,7 @@ class MobileCompanionState:
             self._revoked_clients.add(cid)
             self._connected_clients.pop(cid, None)
             self._save_revoked_clients()
+            self._save_known_clients()
         return self.get_local_clients_summary()
 
     def unrevoke_client(self, client_id: str) -> None:
@@ -2430,8 +2479,6 @@ class MobileCompanionState:
                 if cid in self._revoked_clients:
                     continue
                 age = now_ep - float(info.get("last_seen_epoch") or 0)
-                if age > 24 * 3600 and cid not in by_id:
-                    continue
                 prev = by_id.get(cid)
                 if prev is None or float(info.get("last_seen_epoch") or 0) >= prev["last_seen_epoch"]:
                     by_id[cid] = {
@@ -2444,7 +2491,7 @@ class MobileCompanionState:
                         "independent_token": bool(prev and prev.get("independent_token")),
                     }
             revoked_cnt = len(self._revoked_clients)
-        items = sorted(by_id.values(), key=lambda x: x["last_seen_epoch"], reverse=True)
+        items = sorted(by_id.values(), key=lambda x: (1 if x["online"] else 0, x["last_seen_epoch"]), reverse=True)
         return {"ok": True, "clients": items, "revoked_count": revoked_cnt}
 
     def _load_desktop_prefs(self) -> None:

@@ -290,6 +290,14 @@
   }
   .qr-expired-title { font-size: 13px; font-weight: 700; color: #111318; }
   .qr-expired-sub { font-size: 11.5px; color: #5b6472; }
+  .client-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 999px;
+    flex-shrink: 0; margin-right: 7px; vertical-align: middle;
+  }
+  .client-dot.is-online { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18); }
+  .client-dot.is-offline { background: #64748b; opacity: 0.55; }
+  .console-item-row.is-offline .client-title-text { color: var(--ink-3); }
+  .console-item-row.is-offline .client-meta-text { color: var(--ink-3); opacity: 0.78; }
   :root[data-theme="dark"] .qr-mat.is-expired { background: #181d27; border-color: rgba(255, 255, 255, 0.10); }
   :root[data-theme="dark"] .qr-mat.is-expired #qr-box { filter: invert(1) blur(1.8px); opacity: 0.18; }
   :root[data-theme="dark"] .qr-expired-mask { background: rgba(15, 19, 28, 0.52); color: #f1f5f9; }
@@ -2038,16 +2046,27 @@
       return;
     }
     arr.forEach(function(c) {
+      const isOnline = !!c.online;
       const row = document.createElement('div');
-      row.className = 'console-item-row';
+      row.className = 'console-item-row' + (isOnline ? '' : ' is-offline');
       const left = document.createElement('div');
       left.style.cssText = 'min-width:0;flex:1;';
       const title = document.createElement('div');
-      title.style.cssText = 'font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-      title.textContent = (c.online ? '● ' : '○ ') + (c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机'));
+      title.className = 'client-title-text';
+      title.style.cssText = 'display:flex;align-items:center;font-size:13px;color:' + (isOnline ? 'var(--ink)' : 'var(--ink-3)') + ';font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      const dot = document.createElement('span');
+      dot.className = 'client-dot ' + (isOnline ? 'is-online' : 'is-offline');
+      dot.title = isOnline ? (pairLang === 'en' ? 'Online' : '在线') : (pairLang === 'en' ? 'Offline' : '离线');
+      const nameSpan = document.createElement('span');
+      nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;';
+      nameSpan.textContent = c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机');
+      title.appendChild(dot);
+      title.appendChild(nameSpan);
       const meta = document.createElement('div');
-      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;';
-      meta.textContent = (c.ip || '--') + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
+      meta.className = 'client-meta-text';
+      meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;padding-left:15px;';
+      const stateTxt = isOnline ? (pairLang === 'en' ? 'Online' : '在线') : (pairLang === 'en' ? 'Offline' : '离线');
+      meta.textContent = stateTxt + ' · ' + (c.ip || '--') + (pairLang === 'en' ? ' · Last seen ' : ' · 最近活跃 ') + (c.last_seen_label || '--');
       left.appendChild(title);
       left.appendChild(meta);
       const btn = document.createElement('button');
