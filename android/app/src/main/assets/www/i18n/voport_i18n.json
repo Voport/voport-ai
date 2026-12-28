@@ -5153,6 +5153,238 @@
       "ja": "キャッシュ",
       "ko": "캐시",
       "es": "Caché"
+    },
+    "plan.trial": {
+      "zh-CN": "体验版",
+      "zh-TW": "體驗版",
+      "en": "Trial",
+      "ja": "体験版",
+      "ko": "체험판",
+      "es": "Prueba"
+    },
+    "plan.free": {
+      "zh-CN": "免费版",
+      "zh-TW": "免費版",
+      "en": "Free",
+      "ja": "無料プラン",
+      "ko": "무료",
+      "es": "Gratis"
+    },
+    "plan.pro": {
+      "zh-CN": "专业版",
+      "zh-TW": "專業版",
+      "en": "Pro",
+      "ja": "Pro",
+      "ko": "Pro",
+      "es": "Pro"
+    },
+    "plan.personal": {
+      "zh-CN": "个人版",
+      "zh-TW": "個人版",
+      "en": "Personal",
+      "ja": "個人プラン",
+      "ko": "개인용",
+      "es": "Personal"
+    },
+    "plan.standard": {
+      "zh-CN": "标准版",
+      "zh-TW": "標準版",
+      "en": "Standard",
+      "ja": "スタンダード",
+      "ko": "스탠다드",
+      "es": "Estándar"
+    },
+    "plan.team": {
+      "zh-CN": "团队版",
+      "zh-TW": "團隊版",
+      "en": "Team",
+      "ja": "チーム",
+      "ko": "팀",
+      "es": "Equipo"
+    },
+    "plan.enterprise": {
+      "zh-CN": "企业版",
+      "zh-TW": "企業版",
+      "en": "Enterprise",
+      "ja": "エンタープライズ",
+      "ko": "엔터프라이즈",
+      "es": "Empresa"
+    },
+    "plan.ultimate": {
+      "zh-CN": "旗舰版",
+      "zh-TW": "旗艦版",
+      "en": "Ultimate",
+      "ja": "アルティメット",
+      "ko": "얼티밋",
+      "es": "Ultimate"
+    },
+    "plan.payg": {
+      "zh-CN": "按量付费",
+      "zh-TW": "按量付費",
+      "en": "Pay-as-you-go",
+      "ja": "従量課金",
+      "ko": "종량제",
+      "es": "Pago por uso"
+    },
+    "common.copied": {
+      "zh-CN": "已复制",
+      "zh-TW": "已複製",
+      "en": "Copied",
+      "ja": "コピー済み",
+      "ko": "복사됨",
+      "es": "Copiado"
+    },
+    "reader.no_reply": {
+      "zh-CN": "暂无回复内容",
+      "zh-TW": "暫無回覆內容",
+      "en": "No reply yet",
+      "ja": "返信はまだありません",
+      "ko": "아직 답변이 없습니다",
+      "es": "Aún no hay respuesta"
+    },
+    "reader.copy_empty": {
+      "zh-CN": "暂无可复制的内容",
+      "zh-TW": "暫無可複製的內容",
+      "en": "Nothing to copy",
+      "ja": "コピーする内容がありません",
+      "ko": "복사할 내용이 없습니다",
+      "es": "Nada para copiar"
+    },
+    "reader.code_copied": {
+      "zh-CN": "已复制代码块",
+      "zh-TW": "已複製程式碼區塊",
+      "en": "Code block copied",
+      "ja": "コードブロックをコピーしました",
+      "ko": "코드 블록이 복사되었습니다",
+      "es": "Bloque de código copiado"
+    },
+    "set.scope_device": {
+      "zh-CN": "这一页一站式管理该电脑的连接、Agent 与专属皮肤",
+      "zh-TW": "此頁一站式管理該電腦的連線、Agent 與專屬外觀",
+      "en": "Manage connection, Agents, and skin for this computer",
+      "ja": "このPCの接続・Agent・スキンを一括管理",
+      "ko": "이 컴퓨터의 연결, Agent 및 스킨을 한곳에서 관리",
+      "es": "Administra conexión, Agents y tema de este equipo"
+    },
+    "set.scope_global": {
+      "zh-CN": "全局设置 · 对所有电脑生效",
+      "zh-TW": "全域設定 · 對所有電腦生效",
+      "en": "Global settings · Applies to all computers",
+      "ja": "グローバル設定 · すべてのPCに適用",
+      "ko": "전역 설정 · 모든 컴퓨터에 적용",
+      "es": "Ajustes globales · Aplica a todos los equipos"
+    },
+    "set.cat_display": {
+      "zh-CN": "显示与语言",
+      "zh-TW": "顯示與語言",
+      "en": "Display & Language",
+      "ja": "表示と言語",
+      "ko": "화면 및 언어",
+      "es": "Pantalla e idioma"
+    },
+    "set.cat_input": {
+      "zh-CN": "对话与输入",
+      "zh-TW": "對話與輸入",
+      "en": "Chat & Input",
+      "ja": "チャットと入力",
+      "ko": "대화 및 입력",
+      "es": "Chat y entrada"
+    },
+    "set.cat_alerts": {
+      "zh-CN": "通知与提示音",
+      "zh-TW": "通知與提示音",
+      "en": "Alerts & Sounds",
+      "ja": "通知とサウンド",
+      "ko": "알림 및 사운드",
+      "es": "Alertas y sonidos"
+    },
+    "set.cat_general": {
+      "zh-CN": "通用与设备",
+      "zh-TW": "一般與裝置",
+      "en": "General & Device",
+      "ja": "一般とデバイス",
+      "ko": "일반 및 기기",
+      "es": "General y dispositivo"
+    },
+    "set.cat_about": {
+      "zh-CN": "软件版本与更新",
+      "zh-TW": "軟體版本與更新",
+      "en": "Version & Updates",
+      "ja": "バージョンと更新",
+      "ko": "버전 및 업데이트",
+      "es": "Versión y actualizaciones"
+    },
+    "set.device_conn_heading": {
+      "zh-CN": "{name} · 连接状态",
+      "zh-TW": "{name} · 連線狀態",
+      "en": "{name} · Connection",
+      "ja": "{name} · 接続状態",
+      "ko": "{name} · 연결 상태",
+      "es": "{name} · Conexión"
+    },
+    "set.confirm_del_desc": {
+      "zh-CN": "确定要移除电脑「{name}」吗？移除后可随时重新扫码配对。",
+      "zh-TW": "確定要移除電腦「{name}」嗎？移除後可隨時重新掃碼配對。",
+      "en": "Remove \"{name}\"? You can re-pair anytime by scanning its QR code.",
+      "ja": "「{name}」を削除しますか？QRコードをスキャンしていつでも再ペアリングできます。",
+      "ko": "\"{name}\"을(를) 제거하시겠습니까? 언제든 QR 코드로 다시 연결할 수 있습니다.",
+      "es": "¿Eliminar \"{name}\"? Puedes volver a vincularlo escaneando el QR."
+    },
+    "set.device_removed": {
+      "zh-CN": "已移除该电脑",
+      "zh-TW": "已移除該電腦",
+      "en": "Computer removed",
+      "ja": "PCを削除しました",
+      "ko": "컴퓨터가 제거되었습니다",
+      "es": "Equipo eliminado"
+    },
+    "chat.sent_new_session": {
+      "zh-CN": "已新建会话并发送至 {target}",
+      "zh-TW": "已新建會話並傳送至 {target}",
+      "en": "Started new session & sent to {target}",
+      "ja": "新規セッションを作成して {target} に送信しました",
+      "ko": "새 세션을 시작하여 {target}에 전송됨",
+      "es": "Nueva sesión creada y enviada a {target}"
+    },
+    "chat.sent_interrupted": {
+      "zh-CN": "已打断当前任务并直接发送至 {target}",
+      "zh-TW": "已中斷目前任務並直接傳送至 {target}",
+      "en": "Interrupted & sent directly to {target}",
+      "ja": "現在のタスクを中断して {target} に直接送信しました",
+      "ko": "현재 작업을 중단하고 {target}에 바로 전송됨",
+      "es": "Interrumpido y enviado directamente a {target}"
+    },
+    "chat.sent_queued": {
+      "zh-CN": "任务执行中，已加入该会话排队（可点「直接发」插队）",
+      "zh-TW": "任務執行中，已加入該會話排隊（可點「直接發」插隊）",
+      "en": "Agent busy — queued for this session (tap Send Now to steer)",
+      "ja": "実行中のためキューに追加しました（「今すぐ送信」で割り込み可）",
+      "ko": "작업 중이라 대기열에 추가됨 (바로 보내기로 즉시 전송 가능)",
+      "es": "En curso — en cola para esta sesión (pulsa Enviar ahora)"
+    },
+    "chat.sent_targeted": {
+      "zh-CN": "已定向发送至 {target}",
+      "zh-TW": "已定向傳送至 {target}",
+      "en": "Sent to {target}",
+      "ja": "{target} に送信しました",
+      "ko": "{target}에 전송됨",
+      "es": "Enviado a {target}"
+    },
+    "chat.sent_generic": {
+      "zh-CN": "已发送至 {target}",
+      "zh-TW": "已傳送至 {target}",
+      "en": "Sent to {target}",
+      "ja": "{target} に送信しました",
+      "ko": "{target}에 전송됨",
+      "es": "Enviado a {target}"
+    },
+    "chat.send_failed": {
+      "zh-CN": "发送失败",
+      "zh-TW": "傳送失敗",
+      "en": "Send failed",
+      "ja": "送信に失敗しました",
+      "ko": "전송 실패",
+      "es": "Error al enviar"
     }
   }
 }

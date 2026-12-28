@@ -1996,12 +1996,12 @@
       codeInnerHtml = escapeHtml(cleanCode);
     }
     const langLabel = escapeHtml(lang || "code");
-    return `<div class="md-code-wrap"><div class="md-code-head"><span class="md-code-lang">${langLabel}</span><button type="button" class="md-code-copy" data-copy-code="1">复制</button></div><pre class="md-pre"><code>${codeInnerHtml}</code></pre></div>`;
+    return `<div class="md-code-wrap"><div class="md-code-head"><span class="md-code-lang">${langLabel}</span><button type="button" class="md-code-copy" data-copy-code="1">${escapeHtml(t("common.copy"))}</button></div><pre class="md-pre"><code>${codeInnerHtml}</code></pre></div>`;
   }
 
   function renderSimpleMarkdown(rawText) {
     const src = String(rawText || "").replace(/\r\n/g, "\n").trim();
-    if (!src) return `<p class="draft-empty">暂无回复内容</p>`;
+    if (!src) return `<p class="draft-empty">${escapeHtml(t("reader.no_reply"))}</p>`;
     // Parse CommonMark line-start fenced code blocks (3+ backticks) so inline ``` never opens a block
     const segments = [];
     const allLines = src.split("\n");
@@ -2254,7 +2254,7 @@
 
   function copyTurnText(text, btnEl) {
     const txt = String(text || "").trim();
-    if (!txt) { showSnack("暂无可复制的内容"); return; }
+    if (!txt) { showSnack(t("reader.copy_empty")); return; }
     const done = () => {
       haptic("success");
       showSnack(t("reader.copied"));
@@ -2262,7 +2262,7 @@
         const origHtml = btnEl.dataset.origHtml || btnEl.innerHTML;
         btnEl.dataset.origHtml = origHtml;
         btnEl.classList.add("is-copied");
-        btnEl.innerHTML = `<span aria-hidden="true">✓</span><span>已复制</span>`;
+        btnEl.innerHTML = `<span aria-hidden="true">✓</span><span>${escapeHtml(t("common.copied"))}</span>`;
         setTimeout(() => {
           btnEl.classList.remove("is-copied");
           btnEl.innerHTML = origHtml;
@@ -2393,11 +2393,11 @@
           }
         } catch (_) {}
         const prev = btn.textContent;
-        btn.textContent = "已复制";
+        btn.textContent = t("common.copied");
         btn.classList.add("is-copied");
-        showSnack("已复制代码块");
+        showSnack(t("reader.code_copied"));
         setTimeout(() => {
-          btn.textContent = prev || "复制";
+          btn.textContent = prev || t("common.copy");
           btn.classList.remove("is-copied");
         }, 1600);
       });
@@ -5103,7 +5103,7 @@
     state.deletingDeviceId = dev.id;
     const name = getDeviceDisplayName(dev);
     if ($("confirmDelDesc")) {
-      $("confirmDelDesc").textContent = `确定要移除电脑「${name}」吗？移除后可随时重新扫码配对。`;
+      $("confirmDelDesc").textContent = t("set.confirm_del_desc", { name });
     }
     if ($("confirmDeleteDeviceModal")) $("confirmDeleteDeviceModal").hidden = false;
   }
@@ -5126,7 +5126,7 @@
     renderDeviceList();
     renderHostDropdown();
     closeSettingsDetail();
-    showSnack("已移除该电脑");
+    showSnack(t("set.device_removed"));
   }
 
   function renderDiscoveredHosts() {
@@ -5523,10 +5523,40 @@
       balanceLevel,
       statusLabel,
       unitLabel: isCurrency ? t("quota.wallet_balance", { cur: currency }) : t("quota.credits_unit"),
-      plan: String(q.plan || ""),
+      plan: localizePlanLabel(q.plan),
       stale: !!q.stale,
       pct,
     };
+  }
+
+  function localizePlanLabel(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const replacements = [
+      ["按量付费", t("plan.payg")],
+      ["按量付費", t("plan.payg")],
+      ["体验版", t("plan.trial")],
+      ["體驗版", t("plan.trial")],
+      ["免费版", t("plan.free")],
+      ["免費版", t("plan.free")],
+      ["专业版", t("plan.pro")],
+      ["專業版", t("plan.pro")],
+      ["个人版", t("plan.personal")],
+      ["個人版", t("plan.personal")],
+      ["标准版", t("plan.standard")],
+      ["標準版", t("plan.standard")],
+      ["团队版", t("plan.team")],
+      ["團隊版", t("plan.team")],
+      ["企业版", t("plan.enterprise")],
+      ["企業版", t("plan.enterprise")],
+      ["旗舰版", t("plan.ultimate")],
+      ["旗艦版", t("plan.ultimate")],
+    ];
+    let out = s;
+    for (const [src, dst] of replacements) {
+      if (out.includes(src)) out = out.split(src).join(dst);
+    }
+    return out;
   }
 
   function walletSublineText(info) {
@@ -9456,13 +9486,13 @@
           haptic("success");
           const targetDesc = res.routed_label || res.app_name || getAgentMeta(state.agent).name;
           if (res.new_session) {
-            showSnack(`已新建会话并发送至 ${targetDesc}`, 3200);
+            showSnack(t("chat.sent_new_session", { target: targetDesc }), 3200);
           } else if (res.interrupted) {
-            showSnack(`已打断当前任务并直接发送至 ${targetDesc}`, 3200);
+            showSnack(t("chat.sent_interrupted", { target: targetDesc }), 3200);
           } else if (res.queued) {
-            showSnack(`任务执行中，已加入该会话排队（可在会话卡片点「立即发送」）`, 3600);
+            showSnack(t("chat.sent_queued"), 3600);
           } else {
-            showSnack(sel ? `已定向发送至 ${targetDesc}` : `已发送至 ${targetDesc}`);
+            showSnack(sel ? t("chat.sent_targeted", { target: targetDesc }) : t("chat.sent_generic", { target: targetDesc }));
           }
           renderComposerState();
           fetchComposerState(true);
@@ -9478,7 +9508,7 @@
           const agName = getAgentMeta(state.agent).name;
           const errMsg = res.error_code === "app_not_running"
             ? t("chat.app_not_running", { agent: agName })
-            : (res.error || "发送失败");
+            : (res.error || t("chat.send_failed"));
           showSnack(errMsg, 5000);
         }
         return;
@@ -9847,19 +9877,19 @@
       panel.classList.toggle("active", active);
     });
     const curDev = getActiveDevice();
-    const curDevName = curDev ? getDeviceDisplayName(curDev) : "当前电脑";
+    const curDevName = curDev ? getDeviceDisplayName(curDev) : "";
     const metaMap = {
-      devices: [curDevName, "这一页一站式管理该电脑的连接、Agent 与专属皮肤"],
-      display: ["显示与语言", "全局设置 · 对所有电脑生效"],
-      input: ["对话与输入", "全局设置 · 对所有电脑生效"],
-      alerts: ["通知与提示音", "全局设置 · 对所有电脑生效"],
-      general: ["通用与设备", "全局设置 · 对所有电脑生效"],
-      about: ["软件版本与更新", "VoPort AI Mobile"],
+      devices: [curDevName, t("set.scope_device")],
+      display: [t("set.cat_display"), t("set.scope_global")],
+      input: [t("set.cat_input"), t("set.scope_global")],
+      alerts: [t("set.cat_alerts"), t("set.scope_global")],
+      general: [t("set.cat_general"), t("set.scope_global")],
+      about: [t("set.cat_about"), "VoPort AI Mobile"],
     };
     const [dTitle, dScope] = metaMap[next] || metaMap.devices;
     if ($("settingsDetailTitle")) $("settingsDetailTitle").textContent = dTitle;
     if ($("settingsDetailScope")) $("settingsDetailScope").textContent = dScope;
-    if ($("deviceDetailHeading")) $("deviceDetailHeading").textContent = `${curDevName} · 连接状态`;
+    if ($("deviceDetailHeading")) $("deviceDetailHeading").textContent = t("set.device_conn_heading", { name: curDevName });
     if ($("deviceDetailActions")) $("deviceDetailActions").hidden = !curDev || !!curDev.builtin;
     if (resetScroll && state.tab === "settings" && $("mainScroll")) {
       $("mainScroll").scrollTop = 0;

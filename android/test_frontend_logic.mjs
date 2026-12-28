@@ -221,6 +221,7 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   };
 
   const sandbox = {
+    t: (k) => k,
     escapeHtml: (s) => String(s || "")
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;"),
