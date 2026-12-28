@@ -1065,7 +1065,15 @@ class TestWorkBuddyCredits(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             state = ms.MobileCompanionState(no_asr=True, auth_token="tok-svg-test")
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+            state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
+            state._revoked_clients = set()
+            state._connected_clients = {}
             state._upload_dir = Path(td) / "uploads"
+            pair_info = state.pair_info(8768)
+            ex = state.exchange_pair_code(pair_info["pair_code"], client_id="svg_dev", client_name="SVG Test", ip="127.0.0.1")
+            dev_tok = ex["device_token"]
             up = state.save_uploaded_bytes("xss.svg", b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', mime="image/svg+xml")
             svg_path = Path(up["path"])
             if os.name != "nt":
@@ -1078,7 +1086,7 @@ class TestWorkBuddyCredits(unittest.TestCase):
             t.start()
             try:
                 conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-                conn.request("GET", f"/api/reply-media?path={svg_path}", headers={"X-VoPort-Token": "tok-svg-test"})
+                conn.request("GET", f"/api/reply-media?path={svg_path}", headers={"X-VoPort-Token": dev_tok})
                 resp = conn.getresponse()
                 resp.read()
                 self.assertEqual(resp.status, 200)
@@ -1115,18 +1123,26 @@ class TestWorkBuddyCredits(unittest.TestCase):
             state._revoked_clients = set()
             state._connected_clients = {}
 
-            # Regression: synthetic ip:... fallback must not create a ghost device when a real client
-            # exists on the same IP, and URL-encoded '+' in client_name decodes to spaces.
-            state.record_connected_client("and_real1", "Pixel+7+Pro", "192.168.61.1", client_version="v1.5.0 (b299)")
-            state.record_connected_client("ip:192.168.61.1", "", "192.168.61.1")
-            # Follow-up request without client_version preserves the last known version
+            # Regression: client_version is strictly sanitized (strips control/HTML/BiDi chars)
+            # and URL-encoded '+' in client_name decodes to spaces.
+            state.record_connected_client(
+                "and_real1", "Pixel+7+Pro", "192.168.61.1", client_version="v1.5.0 (b299)<script>\r\n\u202e"
+            )
+            # Follow-up request without client_version preserves the last known sanitized version
             state.record_connected_client("and_real1", "Pixel 7 Pro", "192.168.61.1")
-            self.assertEqual(list(state._connected_clients.keys()), ["and_real1"])
             self.assertEqual(state._connected_clients["and_real1"]["client_name"], "Pixel 7 Pro")
-            self.assertEqual(state._connected_clients["and_real1"]["client_version"], "v1.5.0 (b299)")
+            self.assertEqual(state._connected_clients["and_real1"]["client_version"], "v1.5.0 (b299)script")
             summary_v = state.get_local_clients_summary()
-            self.assertEqual(summary_v["clients"][0]["client_version"], "v1.5.0 (b299)")
+            self.assertEqual(summary_v["clients"][0]["client_version"], "v1.5.0 (b299)script")
             state._connected_clients.clear()
+
+            # Legacy shared master token MUST be rejected by default (independent vpdev_ tokens only)
+            ok_legacy, st_legacy, code_legacy, _ = state.verify_request_token(
+                "master-secret-xyz", client_id="legacy_dev", ip="192.168.1.50"
+            )
+            self.assertFalse(ok_legacy)
+            self.assertEqual(st_legacy, 401)
+            self.assertEqual(code_legacy, "invalid_token")
 
             # 1. Issue two separate one-time pair_codes for Phone A and Phone B
             info_a = state.pair_info(8768)
@@ -1167,30 +1183,38 @@ class TestWorkBuddyCredits(unittest.TestCase):
             ok_b2, st_b2, _, _ = state.verify_request_token(tok_b, client_id="phone_b", ip="192.168.1.11")
             self.assertTrue(ok_b2 and st_b2 == 200)
 
-            # 3. 401 brute-force rate limit triggers after 10 failures from same IP
-            attacker_ip = "192.168.1.99"
+            # 3. Separate IP rate-limit buckets:
+            #    (a) Stale-token 401 flood blocks auth bucket, NOT /api/pair-exchange bucket
+            nat_ip = "192.168.1.99"
             for _ in range(10):
-                state.verify_request_token("wrong-token", ip=attacker_ip)
-            allowed, retry_after = state.check_auth_rate_limit(attacker_ip)
+                state.verify_request_token("wrong-token", ip=nat_ip)
+            allowed, retry_after = state.check_auth_rate_limit(nat_ip)
             self.assertFalse(allowed)
             self.assertGreater(retry_after, 0)
 
-            # Invalid pair_code from rate-limited IP is still blocked with 429
-            bad_ex = state.exchange_pair_code("vpcode_fake_guess", client_id="x", ip=attacker_ip)
-            self.assertFalse(bad_ex["ok"])
-            self.assertEqual(bad_ex.get("status"), 429)
-
-            # Valid one-time pair_code scanned from the desktop screen MUST succeed even if
-            # another phone on the same NAT IP triggered rate-limiting after token rotation,
-            # and must clear the IP rate-limit immediately.
+            #    (b) Valid QR scan on same NAT IP succeeds immediately & clears auth bucket
             info_c = state.pair_info(8768)
             good_ex = state.exchange_pair_code(
-                info_c["pair_code"], client_id="phone_c", client_name="Phone C", ip=attacker_ip
+                info_c["pair_code"], client_id="phone_c", client_name="Phone C", ip=nat_ip
             )
             self.assertTrue(good_ex["ok"])
             self.assertTrue(good_ex["device_token"].startswith("vpdev_"))
-            allowed_after, _ = state.check_auth_rate_limit(attacker_ip)
+            allowed_after, _ = state.check_auth_rate_limit(nat_ip)
             self.assertTrue(allowed_after)
+
+            #    (c) Brute-forcing /api/pair-exchange triggers its own bucket BEFORE lookup (5 fails -> 429)
+            brute_ip = "192.168.1.200"
+            for _ in range(5):
+                r_bad = state.exchange_pair_code("vpcode_wrong_guess", client_id="x", ip=brute_ip)
+                self.assertEqual(r_bad.get("status"), 401)
+            info_d = state.pair_info(8768)
+            # Even a valid pair_code from the brute-forcing IP is blocked at the gate with 429
+            blocked_ex = state.exchange_pair_code(info_d["pair_code"], client_id="x", ip=brute_ip)
+            self.assertFalse(blocked_ex["ok"])
+            self.assertEqual(blocked_ex.get("status"), 429)
+            # And the valid pair_code was NOT consumed because rate-limit ran BEFORE lookup!
+            still_valid = state.exchange_pair_code(info_d["pair_code"], client_id="phone_d", ip="192.168.1.201")
+            self.assertTrue(still_valid["ok"])
 
 
 if __name__ == "__main__":

@@ -887,6 +887,16 @@ LOCALHOST_ADDRS = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1"})
 LOCALHOST_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
 
 
+def _sanitize_client_version(raw: str) -> str:
+    """Strictly whitelist client-reported version metadata (display-only, never trusted for auth)."""
+    text = unquote_plus(str(raw or "")).strip()
+    if not text:
+        return ""
+    cleaned = re.sub(r"[^A-Za-z0-9._() -]+", "", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:28]
+
+
 def _extract_host_without_port(raw_host: str) -> str:
     h = (raw_host or "").strip().lower()
     if not h:
@@ -1197,6 +1207,9 @@ class MobileCompanionState:
         self._auth_fail_lock = threading.Lock()
         self._auth_failures: dict[str, list[float]] = {}
         self._auth_blocked_until: dict[str, float] = {}
+        self._pair_fail_lock = threading.Lock()
+        self._pair_failures: dict[str, list[float]] = {}
+        self._pair_blocked_until: dict[str, float] = {}
         self._upload_cleanup_lock = threading.Lock()
         self._upload_cleanup_enabled = True
         self._upload_cleanup_days = 7
@@ -1235,6 +1248,9 @@ class MobileCompanionState:
         with self._auth_fail_lock:
             self._auth_failures.clear()
             self._auth_blocked_until.clear()
+        with self._pair_fail_lock:
+            self._pair_failures.clear()
+            self._pair_blocked_until.clear()
         return fresh
 
     def check_auth_rate_limit(self, ip: str) -> tuple[bool, int]:
@@ -1265,6 +1281,35 @@ class MobileCompanionState:
         with self._auth_fail_lock:
             self._auth_failures.pop(key, None)
             self._auth_blocked_until.pop(key, None)
+
+    def check_pair_rate_limit(self, ip: str) -> tuple[bool, int]:
+        """Dedicated pre-lookup rate-limit bucket for /api/pair-exchange (isolated from token auth)."""
+        key = (ip or "").strip() or "unknown"
+        now = time.monotonic()
+        with self._pair_fail_lock:
+            until = self._pair_blocked_until.get(key, 0.0)
+            if until > now:
+                return False, max(1, int(until - now))
+            if key in self._pair_blocked_until:
+                self._pair_blocked_until.pop(key, None)
+        return True, 0
+
+    def record_pair_failure(self, ip: str) -> None:
+        key = (ip or "").strip() or "unknown"
+        now = time.monotonic()
+        with self._pair_fail_lock:
+            arr = [ts for ts in self._pair_failures.get(key, []) if (now - ts) <= 60.0]
+            arr.append(now)
+            self._pair_failures[key] = arr
+            if len(arr) >= 5:
+                self._pair_blocked_until[key] = now + 60.0
+                self._pair_failures.pop(key, None)
+
+    def clear_pair_failures(self, ip: str) -> None:
+        key = (ip or "").strip() or "unknown"
+        with self._pair_fail_lock:
+            self._pair_failures.pop(key, None)
+            self._pair_blocked_until.pop(key, None)
 
     def issue_pair_code(self, ttl_sec: float = 120.0) -> tuple[str, int]:
         """Issue a short-lived, single-use pairing code for QR/link exchange."""
@@ -1311,7 +1356,20 @@ class MobileCompanionState:
         client_version: str = "",
         ip: str = "",
     ) -> dict[str, Any]:
-        """Atomically burn a one-time pair_code and issue an independent per-device token."""
+        """Atomically burn a one-time pair_code and issue an independent per-device token.
+
+        Enforces its own dedicated IP rate-limit bucket BEFORE checking `_pair_codes`,
+        isolated from regular token-auth 401s so stale phones polling on the same NAT IP
+        cannot block legitimate QR re-pairing after token rotation.
+        """
+        allowed, retry_after = self.check_pair_rate_limit(ip)
+        if not allowed:
+            return {
+                "ok": False,
+                "status": 429,
+                "error_code": "rate_limited",
+                "error": f"配对尝试次数过多，请 {retry_after} 秒后重试",
+            }
         code = (pair_code or "").strip()
         now = time.monotonic()
         exp = None
@@ -1323,24 +1381,14 @@ class MobileCompanionState:
                 elif cand is not None:
                     self._pair_codes.pop(code, None)
         if exp is None or exp < now:
-            allowed, retry_after = self.check_auth_rate_limit(ip)
-            if not allowed:
-                return {
-                    "ok": False,
-                    "status": 429,
-                    "error_code": "rate_limited",
-                    "error": f"认证失败次数过多，请 {retry_after} 秒后重试",
-                }
-            self.record_auth_failure(ip)
+            self.record_pair_failure(ip)
             return {
                 "ok": False,
                 "status": 401,
                 "error_code": "pair_code_invalid",
                 "error": "配对二维码已过期或已使用，请刷新电脑端二维码后重扫",
             }
-        # A valid 144-bit one-time pair_code from the desktop screen proves physical presence:
-        # always clear any stale-token rate-limit on this NAT/LAN IP so legitimate re-pairing
-        # after token rotation is never blocked by other devices polling with old tokens.
+        self.clear_pair_failures(ip)
         self.clear_auth_failures(ip)
         cid = (client_id or "").strip()[:80] or f"dev_{secrets.token_hex(8)}"
         cname = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])
@@ -1398,7 +1446,8 @@ class MobileCompanionState:
                 "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
             )
 
-        if tok and hmac.compare_digest(tok, master):
+        allow_legacy_master = os.environ.get("VOPORT_ALLOW_LEGACY_MASTER_TOKEN") == "1"
+        if allow_legacy_master and tok and hmac.compare_digest(tok, master):
             if client_id and self.is_client_revoked(client_id):
                 return (
                     False,
@@ -1412,7 +1461,7 @@ class MobileCompanionState:
             return True, 200, "", ""
 
         self.record_auth_failure(ip)
-        return False, 401, "invalid_token", "访问令牌无效（请检查设备 Token）"
+        return False, 401, "invalid_token", "访问令牌无效或已升级为独立设备令牌，请重新扫码配对"
 
     def pair_info(self, port: int, preferred_host: str | None = None) -> dict[str, Any]:
         hosts = pairing.sort_hosts_for_pairing(local_lan_ips())
@@ -2406,7 +2455,7 @@ class MobileCompanionState:
                 out[k] = {
                     "client_id": k,
                     "client_name": raw_cn,
-                    "client_version": str(info.get("client_version") or "")[:32],
+                    "client_version": _sanitize_client_version(str(info.get("client_version") or "")),
                     "ip": str(info.get("ip") or "")[:64],
                     "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
                     "last_seen_label": str(info.get("last_seen_label") or ""),
@@ -2446,19 +2495,11 @@ class MobileCompanionState:
         if clean_name and "+" in clean_name and " " not in clean_name:
             clean_name = unquote_plus(clean_name)[:64]
         clean_name = clean_name or (f"手机 ({ip})" if ip else cid[:16])
-        clean_ver = (client_version or "").strip()[:32]
+        clean_ver = _sanitize_client_version(client_version)
         with self._clients_lock:
-            # Never fabricate a phantom "ip:..." device when a real named client is already known
-            # from the same IP (e.g. legacy attachment/APK sub-requests missing X-VoPort-Client-Id).
-            if cid.startswith("ip:"):
-                if any(
-                    not k.startswith("ip:") and (not ip or info.get("ip") == ip)
-                    for k, info in self._connected_clients.items()
-                ):
-                    return
             is_new = cid not in self._connected_clients
             prev = self._connected_clients.get(cid)
-            final_ver = clean_ver or (str(prev.get("client_version") or "")[:32] if prev else "")
+            final_ver = clean_ver or (_sanitize_client_version(str(prev.get("client_version") or "")) if prev else "")
             changed = is_new or (
                 prev
                 and (
@@ -4851,8 +4892,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
             return cid, cname, ip
 
         def _client_version(self) -> str:
-            raw_ver = (self.headers.get("X-VoPort-Client-Version") or "").strip()
-            return unquote_plus(raw_ver)[:32] if raw_ver else ""
+            return _sanitize_client_version(self.headers.get("X-VoPort-Client-Version") or "")
 
         def _check_auth(self, allow_revoked: bool = False) -> bool:
             del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
@@ -5515,7 +5555,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 pair_code = str(body_obj.get("pair_code") or "").strip()
                 req_cid = str(body_obj.get("client_id") or cid or "").strip()
                 req_cname = str(body_obj.get("client_name") or cname or "").strip()
-                req_cver = str(body_obj.get("client_version") or cver or "").strip()
+                req_cver = _sanitize_client_version(str(body_obj.get("client_version") or cver or ""))
                 res = state.exchange_pair_code(
                     pair_code, client_id=req_cid, client_name=req_cname, client_version=req_cver, ip=ip
                 )
