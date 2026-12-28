@@ -526,6 +526,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   background-size: 18px 18px;
 }
 
+:root[data-ime="open"] .app-shell { bottom: calc(var(--ime-bottom) + 12px); }
 :root[data-ime="open"] .bottom-nav { display: none; }
 :root[data-ime="open"] .main-content { padding-bottom: 14px; }
 :root[data-ime="open"] .snackbar { bottom: calc(var(--ime-bottom) + 14px); }
@@ -1619,8 +1620,11 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 #replyReaderDrawer.is-immersive-chat .dc-composer-wrap {
   padding-bottom: calc(10px + max(var(--ime-bottom, 0px), var(--inset-bottom, 0px), var(--safe-bottom, env(safe-area-inset-bottom, 0px))));
 }
+:root[data-ime="open"] #replyReaderDrawer.is-immersive-chat .dc-composer-wrap {
+  padding-bottom: calc(18px + var(--ime-bottom, 0px));
+}
 #replyReaderDrawer.is-immersive-chat.kb-open .dc-composer-wrap {
-  padding-bottom: calc(8px + var(--ime-bottom, 0px));
+  padding-bottom: calc(16px + var(--ime-bottom, 0px));
 }
 #replyReaderDrawer.is-immersive-chat.vv-shrunk .dc-composer-wrap {
   padding-bottom: 8px !important;
