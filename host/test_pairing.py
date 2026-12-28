@@ -673,6 +673,9 @@ class TestPairingServerEndpoints(unittest.TestCase):
         html_text = raw.decode("utf-8")
         self.assertNotIn("qr-tab-web", html_text)
         self.assertNotIn("qr-tab-app", html_text)
+        # Connected square modules & crisp finder eyes guarantee jsQR iOS Web photo-scan decode
+        self.assertIn("h1.02v1.02h-1.02z", html_text)
+        self.assertIn('rx="1.1"', html_text)
         self.assertIn('id="pair-uri"', html_text)
         self.assertIn("/m/#", html_text)
         self.assertIn("hosts=", html_text)

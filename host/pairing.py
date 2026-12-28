@@ -590,14 +590,15 @@ def render_terminal_qr(
 def render_svg_qr(
     data: str | bytes,
     ecc: str = "M",
-    border: int = 3,
+    border: int = 4,
     module_size: int = 8,
     dark: str = "#0f172a",
     light: str = "#ffffff",
     logo: bool = True,
 ) -> str:
-    """Render a Telegram-style stylized SVG QR code (squircle finder eyes, rounded dot matrix,
-    and a centered monochrome VoPort waveform + paper-plane emblem)."""
+    """Render a crisp, high-reliability SVG QR code (subtle squircle finder eyes,
+    connected solid square modules for 100% jsQR / iOS Web photo-scan & camera compatibility,
+    4-module ISO quiet zone, and a centered monochrome VoPort emblem)."""
     import math
 
     matrix = _encode_auto_ecc(data, ecc=ecc)
@@ -608,8 +609,9 @@ def render_svg_qr(
 
     mid = (size - 1) / 2.0
     use_logo = bool(logo and size >= 25)
-    # Keep center cutout <= ~4% of total modules (well inside ECC M 15% recovery)
-    cut_r = max(3.1, min(4.3, size * 0.105)) if use_logo else 0.0
+    # Keep center cutout compact (<= ~3% of total modules) so ECC M (15%) retains
+    # generous recovery headroom for phone camera glare, moire, and jsQR photo decoding.
+    cut_r = max(2.8, min(3.8, size * 0.085)) if use_logo else 0.0
 
     def _in_finder(r: int, c: int) -> bool:
         return (
@@ -618,8 +620,6 @@ def render_svg_qr(
             or (r >= size - 7 and c < 7)
         )
 
-    dot_r = 0.43
-    dot_d = dot_r * 2.0
     path_parts: list[str] = []
     for r, row in enumerate(matrix):
         for c, val in enumerate(row):
@@ -627,24 +627,18 @@ def render_svg_qr(
                 continue
             if use_logo and math.hypot(r - mid, c - mid) <= cut_r:
                 continue
-            cx = c + pad + 0.5
-            cy = r + pad + 0.5
-            path_parts.append(
-                f"M{cx - dot_r:.2f} {cy:.2f}"
-                f"a{dot_r:.2f} {dot_r:.2f} 0 1 0 {dot_d:.2f} 0"
-                f"a{dot_r:.2f} {dot_r:.2f} 0 1 0 -{dot_d:.2f} 0"
-            )
+            path_parts.append(f"M{c + pad} {r + pad}h1.02v1.02h-1.02z")
 
-    # Three Telegram-style squircle finder eyes
+    # Three crisp squircle finder eyes (subtle rx preserves ISO 1:1:3:1:1 scan ratios for jsQR)
     finder_origins = (
         (pad, pad),
         (size - 7 + pad, pad),
         (pad, size - 7 + pad),
     )
     finder_svg = "".join(
-        f'<rect x="{x0 + 0.5:.1f}" y="{y0 + 0.5:.1f}" width="6" height="6" rx="1.85" '
+        f'<rect x="{x0 + 0.5:.1f}" y="{y0 + 0.5:.1f}" width="6" height="6" rx="1.1" '
         f'fill="none" stroke="{dark}" stroke-width="1"/>'
-        f'<rect x="{x0 + 2:.1f}" y="{y0 + 2:.1f}" width="3" height="3" rx="0.95" fill="{dark}"/>'
+        f'<rect x="{x0 + 2:.1f}" y="{y0 + 2:.1f}" width="3" height="3" rx="0.6" fill="{dark}"/>'
         for x0, y0 in finder_origins
     )
 

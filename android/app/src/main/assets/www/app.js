@@ -10342,9 +10342,11 @@
       const cv = document.createElement("canvas");
       const ctx = cv.getContext("2d", { willReadFrequently: true });
       const passes = [
-        { maxDim: 1200, crop: 1.0 },
+        { maxDim: 1400, crop: 1.0 },
         { maxDim: 960, crop: 0.65 },
+        { maxDim: 800, crop: 0.48 },
         { maxDim: 720, crop: 1.0 },
+        { maxDim: 480, crop: 0.8 },
       ];
       for (const pass of passes) {
         const sw = Math.max(1, Math.round(iw * pass.crop));
