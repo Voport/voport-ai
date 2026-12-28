@@ -5029,7 +5029,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 }
 .img-lightbox-counter {
   position: absolute;
-  top: max(22px, calc(env(safe-area-inset-top) + 4px));
+  top: max(22px, calc(max(var(--inset-top, 0px), env(safe-area-inset-top, 0px)) + 4px));
   left: 50%;
   transform: translateX(-50%);
   padding: 4px 12px;
@@ -5072,7 +5072,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 }
 .img-lightbox-close {
   position: absolute;
-  top: max(18px, env(safe-area-inset-top));
+  top: max(18px, max(var(--inset-top, 0px), env(safe-area-inset-top, 0px)));
   right: 18px;
   width: 38px;
   height: 38px;
