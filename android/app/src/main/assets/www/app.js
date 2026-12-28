@@ -1659,10 +1659,46 @@
     }
     const isLocalPath = s.startsWith("/") || /^[A-Za-z]:[\\/]/.test(s) || s.startsWith("~/");
     if (isLocalPath && state.readerTargetBaseUrl) {
-      const tok = state.readerTargetToken ? `&token=${encodeURIComponent(state.readerTargetToken)}` : "";
-      return `${state.readerTargetBaseUrl}/api/reply-media?path=${encodeURIComponent(s)}${tok}`;
+      return `${state.readerTargetBaseUrl}/api/reply-media?path=${encodeURIComponent(s)}`;
     }
     return "";
+  }
+
+  const _authMediaBlobCache = new Map();
+  function hydrateAuthReplyImages(container) {
+    if (!container) return;
+    const tok = state.readerTargetToken || state.activeToken || "";
+    container.querySelectorAll("img[data-preview-img]").forEach((img) => {
+      const orig = img.getAttribute("data-preview-img") || img.getAttribute("src") || "";
+      if (!orig || !orig.includes("/api/reply-media") || orig.startsWith("blob:")) return;
+      if (_authMediaBlobCache.has(orig)) {
+        const cached = _authMediaBlobCache.get(orig);
+        img.src = cached;
+        img.setAttribute("data-preview-img", cached);
+        return;
+      }
+      if (!tok || typeof fetch !== "function") return;
+      fetch(orig, {
+        headers: {
+          "X-VoPort-Token": tok,
+          "X-VoPort-Client-Id": getWebClientId(),
+        },
+      })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((blob) => {
+          if (!blob) return;
+          const bUrl = URL.createObjectURL(blob);
+          if (_authMediaBlobCache.size > 60) {
+            const firstKey = _authMediaBlobCache.keys().next().value;
+            try { URL.revokeObjectURL(_authMediaBlobCache.get(firstKey)); } catch (_) {}
+            _authMediaBlobCache.delete(firstKey);
+          }
+          _authMediaBlobCache.set(orig, bUrl);
+          img.src = bUrl;
+          img.setAttribute("data-preview-img", bUrl);
+        })
+        .catch(() => {});
+    });
   }
 
   const lightboxState = { items: [], index: 0 };
@@ -2402,6 +2438,7 @@
         }, 1600);
       });
     });
+    hydrateAuthReplyImages(body);
     body.querySelectorAll("[data-preview-img]").forEach((img) => {
       img.addEventListener("click", (e) => {
         e.preventDefault();
@@ -3805,6 +3842,7 @@
     const hostPort = String(window.location.host || "").trim();
     if (!hostPort) return;
     let hashToken = "";
+    let hashPairCode = "";
     let hashName = "";
     let hashOs = "";
     let hashHosts = [];
@@ -3813,6 +3851,7 @@
       try {
         const params = new URLSearchParams(rawHash);
         hashToken = (params.get("token") || "").trim();
+        hashPairCode = (params.get("pair_code") || "").trim();
         hashName = (params.get("name") || "").trim();
         hashOs = (params.get("os") || "").trim();
         const hostsRaw = (params.get("hosts") || "").trim();
@@ -3821,7 +3860,7 @@
             .filter((hp) => isPlausibleHostname(extractHostname(hp)));
         }
       } catch (_) {}
-      if (hashToken || hashName || hashHosts.length) {
+      if (hashToken || hashPairCode || hashName || hashHosts.length) {
         try {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
         } catch (_) {}
@@ -3868,7 +3907,29 @@
       }
       if (changed) saveDevices();
     }
-    if (hashToken) {
+    if (hashPairCode) {
+      const targetWebDev = dev;
+      const exBody = JSON.stringify({
+        pair_code: hashPairCode,
+        client_id: getWebClientId(),
+        client_name: getWebClientName(),
+      });
+      nativeRequest("POST", `${window.location.origin}/api/pair-exchange`, exBody, 4500, "")
+        .then((r) => {
+          let data = null;
+          try { data = r && r.body ? JSON.parse(r.body) : null; } catch (_) {}
+          if (r && r.ok && data && data.ok && data.device_token) {
+            targetWebDev.token = data.device_token;
+            if (data.name && !targetWebDev.name) targetWebDev.name = data.name;
+            if (data.os && !targetWebDev.os) targetWebDev.os = normalizeOsName(data.os);
+            saveDevices();
+            connectToDevice(targetWebDev, true, false);
+          } else {
+            showSnack(t("pair.code_expired"), 4500);
+          }
+        })
+        .catch(() => {});
+    } else if (hashToken) {
       nativeRequest("POST", `${window.location.origin}/api/pair-ack`, "{}", 3000, hashToken).catch(() => {});
     }
   }
@@ -4558,10 +4619,11 @@
       const name = rawName || extractHostname(hosts[0]);
       const os = normalizeOsName(params.get("os"));
       const token = params.get("token") || "";
-      return { name, os, hosts, token, isUri: true };
+      const pairCode = (params.get("pair_code") || "").trim();
+      return { name, os, hosts, token, pairCode, isUri: true };
     }
 
-    // Support Universal Web + App pairing URLs: http(s)://ip:port/m/#token=...&name=...&os=...&hosts=...
+    // Support Universal Web + App pairing URLs: http(s)://ip:port/m/#pair_code=...&name=...&os=...&hosts=...
     if (/^https?:\/\//i.test(text)) {
       try {
         const u = new URL(text);
@@ -4572,6 +4634,7 @@
           const hashParams = new URLSearchParams(hashStr);
           const queryParams = u.searchParams;
           const token = hashParams.get("token") || queryParams.get("token") || "";
+          const pairCode = (hashParams.get("pair_code") || queryParams.get("pair_code") || "").trim();
           const rawName = (hashParams.get("name") || queryParams.get("name") || "").trim();
           const os = normalizeOsName(hashParams.get("os") || queryParams.get("os"));
           const hostPort = normalizeHostPort(`${hostname}:${portNum}`, 8768);
@@ -4591,7 +4654,8 @@
             os,
             hosts: hosts.length ? hosts : [hostPort],
             token,
-            isUri: !!(token || rawName || hostsParam || u.pathname.includes("/m")),
+            pairCode,
+            isUri: !!(token || pairCode || rawName || hostsParam || u.pathname.includes("/m")),
           };
         }
       } catch (_) {}
@@ -4797,7 +4861,7 @@
       if (parsed.isUri && cleanParsedName) existing.defaultName = cleanParsedName;
       existing.name = getDeviceDisplayName(existing);
       if (parsed.os && parsed.os !== "Desktop") existing.os = parsed.os;
-      if (parsed.isUri) existing.token = parsed.token;
+      if (parsed.isUri && parsed.token) existing.token = parsed.token;
       targetDev = existing;
     } else {
       targetDev = normalizeDevice({
@@ -4808,7 +4872,7 @@
         host: parsed.hosts[0],
         hosts: parsed.hosts,
         os: parsed.os,
-        token: parsed.token,
+        token: parsed.token || "",
       });
       state.devices.push(targetDev);
     }
@@ -4820,14 +4884,47 @@
     renderHostDropdown();
     showSnack(`正在连接：${getDeviceDisplayName(targetDev)}…`);
 
-    // Notify host of fresh QR pairing so any previously revoked client_id is cleanly restored
-    try {
-      await Promise.allSettled(
-        getDeviceHosts(targetDev).map((hp) =>
-          nativeRequest("POST", `http://${hp}/api/pair-ack`, "{}", 2200, targetDev.token || "")
-        )
-      );
-    } catch (_) {}
+    // Exchange one-time pair_code for this device's independent token
+    if (parsed.pairCode) {
+      let exchanged = null;
+      const exBody = JSON.stringify({
+        pair_code: parsed.pairCode,
+        client_id: getWebClientId(),
+        client_name: getWebClientName(),
+      });
+      for (const hp of getDeviceHosts(targetDev)) {
+        try {
+          const r = await nativeRequest("POST", `http://${hp}/api/pair-exchange`, exBody, 3500, "");
+          let d = null;
+          try { d = r && r.body ? JSON.parse(r.body) : null; } catch (_) {}
+          if (r && r.ok && d && d.ok && d.device_token) {
+            exchanged = d;
+            break;
+          }
+          if (d && d.error_code === "pair_code_invalid") {
+            showSnack(t("pair.code_expired"), 4500);
+            showPairResultModal(targetDev, false);
+            return;
+          }
+        } catch (_) {}
+      }
+      if (exchanged && exchanged.device_token) {
+        targetDev.token = exchanged.device_token;
+        saveDevices();
+      } else {
+        showSnack(t("pair.code_expired"), 4500);
+        showPairResultModal(targetDev, false);
+        return;
+      }
+    } else {
+      try {
+        await Promise.allSettled(
+          getDeviceHosts(targetDev).map((hp) =>
+            nativeRequest("POST", `http://${hp}/api/pair-ack`, "{}", 2200, targetDev.token || "")
+          )
+        );
+      } catch (_) {}
+    }
 
     const ok = await connectToDevice(targetDev, true, false);
     if (ok) haptic("success");

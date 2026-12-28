@@ -752,6 +752,7 @@ def build_pair_uri(
     port: int,
     hosts: Iterable[str],
     token: str = "",
+    pair_code: str = "",
 ) -> str:
     """Build canonical `voport://pair?...` URI matching Android scanner contract."""
     clean_name = (name or "VoPort-Host").strip() or "VoPort-Host"
@@ -763,6 +764,13 @@ def build_pair_uri(
     ordered_hosts = sort_hosts_for_pairing(hosts)
     hosts_param = ",".join(quote(h, safe=".:[]") for h in ordered_hosts)
     clean_token = (token or "").strip()
+    clean_code = (pair_code or "").strip()
+
+    auth_param = (
+        f"&pair_code={quote(clean_code, safe='')}"
+        if clean_code
+        else f"&token={quote(clean_token, safe='')}"
+    )
 
     return (
         f"{PAIR_SCHEME}://{PAIR_HOST}"
@@ -771,7 +779,7 @@ def build_pair_uri(
         f"&os={quote(clean_os, safe='')}"
         f"&port={port_int}"
         f"&hosts={hosts_param}"
-        f"&token={quote(clean_token, safe='')}"
+        f"{auth_param}"
     )
 
 
@@ -811,8 +819,9 @@ def parse_pair_uri(uri: str) -> dict[str, Any]:
     name = unquote((qs.get("name") or [""])[0]).strip()
     os_name = normalize_os_name(unquote((qs.get("os") or ["Linux"])[0]))
     token = unquote((qs.get("token") or [""])[0]).strip()
+    pair_code = unquote((qs.get("pair_code") or [""])[0]).strip()
 
-    return {
+    out: dict[str, Any] = {
         "v": version,
         "name": name,
         "os": os_name,
@@ -820,6 +829,9 @@ def parse_pair_uri(uri: str) -> dict[str, Any]:
         "hosts": hosts,
         "token": token,
     }
+    if pair_code:
+        out["pair_code"] = pair_code
+    return out
 
 
 # ---------------------------------------------------------------------------

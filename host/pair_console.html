@@ -1805,7 +1805,28 @@
       tokenVal.textContent = data.token;
     }
     renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
+    scheduleQrAutoRefresh(data.pair_code_ttl || 120);
   }
+
+  let _qrAutoRefreshTimer = null;
+  function scheduleQrAutoRefresh(ttlSec) {
+    if (_qrAutoRefreshTimer) clearTimeout(_qrAutoRefreshTimer);
+    const delayMs = Math.max(45000, (Number(ttlSec || 120) - 20) * 1000);
+    _qrAutoRefreshTimer = setTimeout(async function() {
+      if (document.hidden) {
+        scheduleQrAutoRefresh(60);
+        return;
+      }
+      try {
+        const res = await fetch('/api/pair-info', { cache: 'no-store' });
+        const data = await res.json();
+        if (res.ok && data && data.ok) applyInfo(data);
+      } catch (_) {
+        scheduleQrAutoRefresh(60);
+      }
+    }, delayMs);
+  }
+  scheduleQrAutoRefresh(120);
 
   async function callApi(path, method, successMsg) {
     rotateBtn.disabled = true;

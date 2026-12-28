@@ -5385,6 +5385,14 @@
       "ja": "送信に失敗しました",
       "ko": "전송 실패",
       "es": "Error al enviar"
+    },
+    "pair.code_expired": {
+      "zh-CN": "配对二维码已过期或已使用，请刷新电脑端二维码后重扫",
+      "zh-TW": "配對 QR Code 已過期或已使用，請重新整理電腦端 QR Code 後重掃",
+      "en": "Pairing QR expired or already used. Refresh the QR on your computer and scan again.",
+      "ja": "ペアリングQRコードの有効期限が切れたか使用済みです。PC側を更新して再スキャンしてください。",
+      "ko": "페어링 QR 코드가 만료되었거나 이미 사용되었습니다. PC에서 새로고침 후 다시 스캔하세요.",
+      "es": "El QR de vinculación caducó o ya fue usado. Actualiza el QR en tu equipo y escanea de nuevo."
     }
   }
 }

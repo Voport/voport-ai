@@ -957,7 +957,9 @@ class TestWorkBuddyCredits(unittest.TestCase):
         state = ms.MobileCompanionState(no_asr=True, auth_token="secret-tok-123")
         info = state.pair_info(8768)
         self.assertTrue(info["ok"])
-        self.assertIn("/m/#token=secret-tok-123", info["web_url"])
+        self.assertIn("/m/#pair_code=vpcode_", info["web_url"])
+        self.assertNotIn("secret-tok-123", info["web_url"])
+        self.assertNotIn("secret-tok-123", info["uri"])
         self.assertIn("os=", info["web_url"])
         self.assertIn("hosts=", info["web_url"])
         self.assertIn("<svg", info["web_svg"])
@@ -1100,6 +1102,58 @@ class TestWorkBuddyCredits(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_onetime_pair_code_per_device_token_and_true_revocation(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = ms.MobileCompanionState(no_asr=True, auth_token="master-secret-xyz")
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+
+            # 1. Issue two separate one-time pair_codes for Phone A and Phone B
+            info_a = state.pair_info(8768)
+            code_a = info_a["pair_code"]
+            ex_a = state.exchange_pair_code(code_a, client_id="phone_a", client_name="Phone A", ip="192.168.1.10")
+            self.assertTrue(ex_a["ok"])
+            tok_a = ex_a["device_token"]
+            self.assertTrue(tok_a.startswith("vpdev_"))
+
+            # Reusing the same QR screenshot pair_code MUST fail immediately
+            replay = state.exchange_pair_code(code_a, client_id="phone_a", client_name="Phone A", ip="192.168.1.10")
+            self.assertFalse(replay["ok"])
+            self.assertEqual(replay["error_code"], "pair_code_invalid")
+
+            info_b = state.pair_info(8768)
+            ex_b = state.exchange_pair_code(info_b["pair_code"], client_id="phone_b", client_name="Phone B", ip="192.168.1.11")
+            self.assertTrue(ex_b["ok"])
+            tok_b = ex_b["device_token"]
+            self.assertNotEqual(tok_a, tok_b)
+
+            # Both independent tokens authenticate cleanly
+            ok_a, st_a, _, _ = state.verify_request_token(tok_a, client_id="phone_a", ip="192.168.1.10")
+            ok_b, st_b, _, _ = state.verify_request_token(tok_b, client_id="phone_b", ip="192.168.1.11")
+            self.assertTrue(ok_a and st_a == 200)
+            self.assertTrue(ok_b and st_b == 200)
+
+            # 2. Revoke Phone A -> Phone A is permanently blocked EVEN WITH spoofed/empty client_id,
+            #    while Phone B keeps working uninterrupted!
+            state.revoke_client("phone_a")
+            ok_a2, st_a2, code_a2, _ = state.verify_request_token(tok_a, client_id="spoofed_new_id", ip="192.168.1.10")
+            self.assertFalse(ok_a2)
+            self.assertEqual(st_a2, 403)
+            self.assertEqual(code_a2, "device_revoked")
+
+            ok_a3, _, _, _ = state.verify_request_token(tok_a, client_id="", ip="192.168.1.10")
+            self.assertFalse(ok_a3)
+
+            ok_b2, st_b2, _, _ = state.verify_request_token(tok_b, client_id="phone_b", ip="192.168.1.11")
+            self.assertTrue(ok_b2 and st_b2 == 200)
+
+            # 3. 401 brute-force rate limit triggers after 10 failures from same IP
+            attacker_ip = "192.168.1.99"
+            for _ in range(10):
+                state.verify_request_token("wrong-token", ip=attacker_ip)
+            allowed, retry_after = state.check_auth_rate_limit(attacker_ip)
+            self.assertFalse(allowed)
+            self.assertGreater(retry_after, 0)
 
 
 if __name__ == "__main__":

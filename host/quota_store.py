@@ -12,6 +12,7 @@ Supports 5 built-in templates:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -473,6 +474,14 @@ class QuotaStore:
                         created_at INTEGER NOT NULL,
                         updated_at INTEGER NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS paired_devices (
+                        device_id TEXT PRIMARY KEY,
+                        device_name TEXT NOT NULL DEFAULT '',
+                        token_hash TEXT NOT NULL UNIQUE,
+                        created_at REAL NOT NULL,
+                        last_seen REAL NOT NULL,
+                        last_ip TEXT NOT NULL DEFAULT ''
+                    );
                     """
                 )
                 conn.commit()
@@ -906,6 +915,14 @@ class QuotaStore:
                     FROM codex_accounts
                     WHERE enabled = 1
                     ORDER BY is_active DESC, (CASE WHEN codex_home != '' THEN 0 ELSE 1 END) ASC, updated_at DESC
+                    CREATE TABLE IF NOT EXISTS paired_devices (
+                        device_id TEXT PRIMARY KEY,
+                        device_name TEXT NOT NULL DEFAULT '',
+                        token_hash TEXT NOT NULL UNIQUE,
+                        created_at REAL NOT NULL,
+                        last_seen REAL NOT NULL,
+                        last_ip TEXT NOT NULL DEFAULT ''
+                    );
                     """
                 ).fetchall()
             finally:
@@ -936,3 +953,140 @@ class QuotaStore:
                 "ok": bool(snap.get("ok")),
             })
         return out
+
+    # -------------------- Per-Device Independent Tokens --------------------
+
+    @staticmethod
+    def hash_device_token(raw_token: str) -> str:
+        return hashlib.sha256(str(raw_token or "").encode("utf-8")).hexdigest()
+
+    def issue_paired_device(
+        self,
+        device_id: str,
+        device_name: str,
+        raw_token: str,
+        ip: str = "",
+    ) -> dict[str, Any]:
+        did = str(device_id or "").strip()[:80]
+        if not did:
+            did = f"dev_{uuid.uuid4().hex[:12]}"
+        dname = str(device_name or "").strip()[:80] or did
+        thash = self.hash_device_token(raw_token)
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO paired_devices (device_id, device_name, token_hash, created_at, last_seen, last_ip)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(device_id) DO UPDATE SET
+                        device_name = excluded.device_name,
+                        token_hash = excluded.token_hash,
+                        last_seen = excluded.last_seen,
+                        last_ip = excluded.last_ip
+                    """,
+                    (did, dname, thash, now, now, str(ip or "").strip()[:64]),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        return {
+            "client_id": did,
+            "name": dname,
+            "ip": str(ip or "").strip(),
+            "created_at": now,
+            "last_seen": now,
+            "independent_token": True,
+        }
+
+    def verify_device_token(
+        self,
+        raw_token: str,
+        *,
+        ip: str = "",
+        client_name: str = "",
+    ) -> dict[str, Any] | None:
+        tok = str(raw_token or "").strip()
+        if not tok:
+            return None
+        thash = self.hash_device_token(tok)
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT device_id, device_name, created_at, last_seen, last_ip FROM paired_devices WHERE token_hash = ?",
+                    (thash,),
+                ).fetchone()
+                if not row:
+                    return None
+                did = str(row["device_id"])
+                dname = str(client_name or "").strip()[:80] or str(row["device_name"] or did)
+                last_ip = str(ip or "").strip()[:64] or str(row["last_ip"] or "")
+                # Throttle DB write to at most once every 15s per device
+                if (now - float(row["last_seen"] or 0)) >= 15.0 or last_ip != str(row["last_ip"] or "") or dname != str(row["device_name"] or ""):
+                    conn.execute(
+                        "UPDATE paired_devices SET device_name = ?, last_seen = ?, last_ip = ? WHERE device_id = ?",
+                        (dname, now, last_ip, did),
+                    )
+                    conn.commit()
+                return {
+                    "client_id": did,
+                    "name": dname,
+                    "ip": last_ip,
+                    "created_at": float(row["created_at"] or now),
+                    "last_seen": now,
+                    "independent_token": True,
+                }
+            finally:
+                conn.close()
+
+    def list_paired_devices(self) -> list[dict[str, Any]]:
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT device_id, device_name, created_at, last_seen, last_ip FROM paired_devices ORDER BY last_seen DESC"
+                ).fetchall()
+            finally:
+                conn.close()
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            last_seen = float(r["last_seen"] or 0)
+            age = max(0.0, now - last_seen) if last_seen > 0 else 9999.0
+            out.append({
+                "client_id": str(r["device_id"]),
+                "name": str(r["device_name"] or r["device_id"]),
+                "ip": str(r["last_ip"] or ""),
+                "first_seen": float(r["created_at"] or last_seen),
+                "last_seen": last_seen,
+                "active": age <= 300.0,
+                "age_sec": int(age),
+                "independent_token": True,
+            })
+        return out
+
+    def revoke_paired_device(self, device_id: str) -> bool:
+        did = str(device_id or "").strip()
+        if not did:
+            return False
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute("DELETE FROM paired_devices WHERE device_id = ?", (did,))
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def revoke_all_paired_devices(self) -> int:
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute("DELETE FROM paired_devices")
+                conn.commit()
+                return int(cur.rowcount or 0)
+            finally:
+                conn.close()

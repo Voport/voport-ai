@@ -17,6 +17,7 @@ import json
 import os
 import platform
 import re
+import secrets
 import shutil
 import socket
 import stat
@@ -1189,6 +1190,11 @@ class MobileCompanionState:
         self._clients_lock = threading.Lock()
         self._connected_clients: dict[str, dict[str, Any]] = {}
         self._revoked_clients: set[str] = self._load_revoked_clients()
+        self._pair_code_lock = threading.Lock()
+        self._pair_codes: dict[str, float] = {}
+        self._auth_fail_lock = threading.Lock()
+        self._auth_failures: dict[str, list[float]] = {}
+        self._auth_blocked_until: dict[str, float] = {}
         self._upload_cleanup_lock = threading.Lock()
         self._upload_cleanup_enabled = True
         self._upload_cleanup_days = 7
@@ -1215,26 +1221,199 @@ class MobileCompanionState:
         fresh = pairing.rotate_token()
         with self._auth_lock:
             self._auth_token = fresh
+        try:
+            self.quota_store.revoke_all_paired_devices()
+        except Exception:
+            pass
+        with self._clients_lock:
+            self._connected_clients.clear()
+        with self._pair_code_lock:
+            self._pair_codes.clear()
         return fresh
+
+    def check_auth_rate_limit(self, ip: str) -> tuple[bool, int]:
+        """Return (allowed, retry_after_sec) for per-IP 401 brute-force protection."""
+        key = (ip or "").strip() or "unknown"
+        now = time.monotonic()
+        with self._auth_fail_lock:
+            until = self._auth_blocked_until.get(key, 0.0)
+            if until > now:
+                return False, max(1, int(until - now))
+            if key in self._auth_blocked_until:
+                self._auth_blocked_until.pop(key, None)
+        return True, 0
+
+    def record_auth_failure(self, ip: str) -> None:
+        key = (ip or "").strip() or "unknown"
+        now = time.monotonic()
+        with self._auth_fail_lock:
+            arr = [ts for ts in self._auth_failures.get(key, []) if (now - ts) <= 60.0]
+            arr.append(now)
+            self._auth_failures[key] = arr
+            if len(arr) >= 10:
+                self._auth_blocked_until[key] = now + 60.0
+                self._auth_failures.pop(key, None)
+
+    def clear_auth_failures(self, ip: str) -> None:
+        key = (ip or "").strip() or "unknown"
+        with self._auth_fail_lock:
+            self._auth_failures.pop(key, None)
+            self._auth_blocked_until.pop(key, None)
+
+    def issue_pair_code(self, ttl_sec: float = 120.0) -> tuple[str, int]:
+        """Issue a short-lived, single-use pairing code for QR/link exchange."""
+        now = time.monotonic()
+        code = f"vpcode_{secrets.token_urlsafe(18)}"
+        ttl = max(30.0, float(ttl_sec))
+        with self._pair_code_lock:
+            expired = [k for k, exp in self._pair_codes.items() if exp <= now]
+            for k in expired:
+                self._pair_codes.pop(k, None)
+            # Keep at most 6 active codes so quick /pair refreshes don't invalidate a QR mid-scan
+            while len(self._pair_codes) >= 6:
+                oldest = min(self._pair_codes, key=lambda k: self._pair_codes[k])
+                self._pair_codes.pop(oldest, None)
+            self._pair_codes[code] = now + ttl
+        return code, int(ttl)
+
+    def _notify_new_device_paired(self, device_name: str, ip: str) -> None:
+        """Best-effort non-blocking desktop alert when a new mobile device pairs."""
+        safe_name = re.sub(r'["\\\r\n]', " ", str(device_name or "Mobile")).strip()[:48]
+        safe_ip = re.sub(r'["\\\r\n]', " ", str(ip or "")).strip()[:40]
+        print(f"[mobile] New device paired: {safe_name} ({safe_ip})", flush=True)
+        if sys.platform == "darwin" and os.environ.get("VOPORT_HOSTED_QUEUE_PATH") != "off":
+            try:
+                msg = f"{safe_name} ({safe_ip}) 已配对连接" if safe_ip else f"{safe_name} 已配对连接"
+                subprocess.Popen(
+                    ["osascript", "-e", f'display notification "{msg}" with title "VoPort AI"'],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                pass
+
+    def exchange_pair_code(
+        self,
+        pair_code: str,
+        client_id: str = "",
+        client_name: str = "",
+        ip: str = "",
+    ) -> dict[str, Any]:
+        """Atomically burn a one-time pair_code and issue an independent per-device token."""
+        allowed, retry_after = self.check_auth_rate_limit(ip)
+        if not allowed:
+            return {
+                "ok": False,
+                "status": 429,
+                "error_code": "rate_limited",
+                "error": f"认证失败次数过多，请 {retry_after} 秒后重试",
+            }
+        code = (pair_code or "").strip()
+        now = time.monotonic()
+        exp = None
+        if code:
+            with self._pair_code_lock:
+                exp = self._pair_codes.pop(code, None)
+        if exp is None or exp < now:
+            self.record_auth_failure(ip)
+            return {
+                "ok": False,
+                "status": 401,
+                "error_code": "pair_code_invalid",
+                "error": "配对二维码已过期或已使用，请刷新电脑端二维码后重扫",
+            }
+        self.clear_auth_failures(ip)
+        cid = (client_id or "").strip()[:80] or f"dev_{secrets.token_hex(8)}"
+        cname = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])
+        device_token = f"vpdev_{secrets.token_urlsafe(24)}"
+        self.quota_store.issue_paired_device(cid, cname, device_token, ip=ip)
+        self.unrevoke_client(cid)
+        self.record_connected_client(cid, cname, ip)
+        self._notify_new_device_paired(cname, ip)
+        return {
+            "ok": True,
+            "device_token": device_token,
+            "device_id": cid,
+            "name": self.hostname,
+            "os": self.os_name,
+        }
+
+    def verify_request_token(
+        self,
+        supplied: str,
+        *,
+        client_id: str = "",
+        client_name: str = "",
+        ip: str = "",
+    ) -> tuple[bool, int, str, str]:
+        """Verify either an independent per-device token (`vpdev_...`) or legacy master token.
+
+        Returns `(ok, http_status, error_code, error_message)`.
+        """
+        tok = (supplied or "").strip()
+        master = self.auth_token
+        if not master:
+            if client_id and self.is_client_revoked(client_id):
+                return (
+                    False,
+                    403,
+                    "device_revoked",
+                    "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
+                )
+            if client_id:
+                self.record_connected_client(client_id, client_name, ip)
+            return True, 200, "", ""
+
+        if tok.startswith("vpdev_"):
+            dev = self.quota_store.verify_device_token(tok, ip=ip, client_name=client_name)
+            if dev is not None:
+                self.clear_auth_failures(ip)
+                self.record_connected_client(dev["client_id"], dev["name"], ip)
+                return True, 200, "", ""
+            self.record_auth_failure(ip)
+            return (
+                False,
+                403,
+                "device_revoked",
+                "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
+            )
+
+        if tok and hmac.compare_digest(tok, master):
+            if client_id and self.is_client_revoked(client_id):
+                return (
+                    False,
+                    403,
+                    "device_revoked",
+                    "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
+                )
+            self.clear_auth_failures(ip)
+            if client_id:
+                self.record_connected_client(client_id, client_name, ip)
+            return True, 200, "", ""
+
+        self.record_auth_failure(ip)
+        return False, 401, "invalid_token", "访问令牌无效（请检查设备 Token）"
 
     def pair_info(self, port: int, preferred_host: str | None = None) -> dict[str, Any]:
         hosts = pairing.sort_hosts_for_pairing(local_lan_ips())
         self._ips_cached = list(hosts)
         self._ips_checked_at = time.monotonic()
         token = self.auth_token
+        pair_code, pair_code_ttl = self.issue_pair_code(120.0)
         uri = pairing.build_pair_uri(
             name=self.hostname,
             os_name=self.os_name,
             port=port,
             hosts=hosts,
-            token=token,
+            pair_code=pair_code,
         )
         svg = pairing.render_svg_qr(uri)
         pref = (preferred_host or "").strip()
         primary_host = pref if (pref and pref in hosts) else (hosts[0] if hosts else "127.0.0.1")
         frag_parts: list[str] = []
-        if token:
-            frag_parts.append(f"token={quote(token, safe='')}")
+        if pair_code:
+            frag_parts.append(f"pair_code={quote(pair_code, safe='')}")
         if self.hostname:
             frag_parts.append(f"name={quote(self.hostname, safe='')}")
         if self.os_name:
@@ -1261,6 +1440,8 @@ class MobileCompanionState:
             "port": port,
             "hosts": hosts,
             "token": token,
+            "pair_code": pair_code,
+            "pair_code_ttl": pair_code_ttl,
             "auth_required": bool(token),
         }
 
@@ -2206,6 +2387,10 @@ class MobileCompanionState:
         cid = (client_id or "").strip()
         if not cid:
             return {"ok": False, "error": "缺少 client_id"}
+        try:
+            self.quota_store.revoke_paired_device(cid)
+        except Exception:
+            pass
         with self._clients_lock:
             self._revoked_clients.add(cid)
             self._connected_clients.pop(cid, None)
@@ -2223,24 +2408,43 @@ class MobileCompanionState:
 
     def get_local_clients_summary(self) -> dict[str, Any]:
         now_ep = time.time()
+        by_id: dict[str, dict[str, Any]] = {}
+        try:
+            for pd in self.quota_store.list_paired_devices():
+                cid = pd["client_id"]
+                last_ep = float(pd.get("last_seen") or 0)
+                lbl = datetime.fromtimestamp(last_ep, tz=LOCAL_TZ).strftime("%H:%M:%S") if last_ep > 0 else ""
+                by_id[cid] = {
+                    "client_id": cid,
+                    "client_name": pd.get("name") or cid,
+                    "ip": pd.get("ip") or "",
+                    "last_seen_label": lbl,
+                    "last_seen_epoch": last_ep,
+                    "online": (now_ep - last_ep) <= 60.0 if last_ep > 0 else False,
+                    "independent_token": True,
+                }
+        except Exception:
+            pass
         with self._clients_lock:
-            items = []
             for cid, info in self._connected_clients.items():
                 if cid in self._revoked_clients:
                     continue
                 age = now_ep - float(info.get("last_seen_epoch") or 0)
-                if age > 24 * 3600:
+                if age > 24 * 3600 and cid not in by_id:
                     continue
-                items.append({
-                    "client_id": cid,
-                    "client_name": info.get("client_name") or cid,
-                    "ip": info.get("ip") or "",
-                    "last_seen_label": info.get("last_seen_label") or "",
-                    "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
-                    "online": age <= 60.0,
-                })
+                prev = by_id.get(cid)
+                if prev is None or float(info.get("last_seen_epoch") or 0) >= prev["last_seen_epoch"]:
+                    by_id[cid] = {
+                        "client_id": cid,
+                        "client_name": info.get("client_name") or (prev["client_name"] if prev else cid),
+                        "ip": info.get("ip") or (prev["ip"] if prev else ""),
+                        "last_seen_label": info.get("last_seen_label") or (prev["last_seen_label"] if prev else ""),
+                        "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
+                        "online": age <= 60.0,
+                        "independent_token": bool(prev and prev.get("independent_token")),
+                    }
             revoked_cnt = len(self._revoked_clients)
-        items.sort(key=lambda x: x["last_seen_epoch"], reverse=True)
+        items = sorted(by_id.values(), key=lambda x: x["last_seen_epoch"], reverse=True)
         return {"ok": True, "clients": items, "revoked_count": revoked_cnt}
 
     def _load_desktop_prefs(self) -> None:
@@ -4548,30 +4752,36 @@ def make_handler(state: MobileCompanionState, http_port: int):
             return cid, cname, ip
 
         def _check_auth(self, allow_revoked: bool = False) -> bool:
-            token = state.auth_token
-            if token:
-                supplied = (
-                    self.headers.get("X-VoPort-Token")
-                    or self.headers.get("X-Passport-Token")
-                    or ""
-                ).strip()
-                if not hmac.compare_digest(supplied, token):
-                    self._send_json({"ok": False, "error": "访问令牌无效（请检查设备 Token）"}, status=401)
-                    return False
+            del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
             cid, cname, ip = self._client_identity()
-            if cid:
-                if not allow_revoked and state.is_client_revoked(cid):
-                    self._send_json(
-                        {
-                            "ok": False,
-                            "error_code": "device_revoked",
-                            "error": "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
-                        },
-                        status=403,
-                    )
-                    return False
-                if not allow_revoked:
-                    state.record_connected_client(cid, cname, ip)
+            allowed, retry_after = state.check_auth_rate_limit(ip)
+            if not allowed:
+                self._send_json(
+                    {
+                        "ok": False,
+                        "error_code": "rate_limited",
+                        "error": f"认证失败次数过多，请 {retry_after} 秒后重试",
+                    },
+                    status=429,
+                )
+                return False
+            supplied = (
+                self.headers.get("X-VoPort-Token")
+                or self.headers.get("X-Passport-Token")
+                or ""
+            ).strip()
+            ok, status_code, err_code, err_msg = state.verify_request_token(
+                supplied,
+                client_id=cid,
+                client_name=cname,
+                ip=ip,
+            )
+            if not ok:
+                payload: dict[str, Any] = {"ok": False, "error": err_msg}
+                if err_code:
+                    payload["error_code"] = err_code
+                self._send_json(payload, status=status_code)
+                return False
             return True
 
         def _is_localhost(self, require_same_origin: bool = False) -> bool:
@@ -4769,17 +4979,27 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 return
             if parsed.path == "/api/reply-media":
                 qs = parse_qs(parsed.query)
-                # Always require token auth when enabled (no localhost bypass — prevents cross-origin local file exfiltration)
-                tok = state.auth_token
-                if tok:
+                # Always require token auth when enabled (supports independent device tokens & legacy token)
+                cid_m, cname_m, ip_m = self._client_identity()
+                allowed_m, retry_m = state.check_auth_rate_limit(ip_m)
+                if not allowed_m:
+                    self._send_json({"ok": False, "error_code": "rate_limited", "error": f"Too many attempts, retry in {retry_m}s"}, status=429, allow_cors=False)
+                    return
+                if state.auth_token:
                     supplied = (
                         self.headers.get("X-VoPort-Token")
                         or self.headers.get("X-Passport-Token")
                         or (qs.get("token") or [""])[0]
                         or ""
                     ).strip()
-                    if not hmac.compare_digest(supplied, tok):
-                        self._send_json({"ok": False, "error": "Unauthorized"}, status=401, allow_cors=False)
+                    ok_m, status_m, _, _ = state.verify_request_token(
+                        supplied,
+                        client_id=cid_m,
+                        client_name=cname_m,
+                        ip=ip_m,
+                    )
+                    if not ok_m:
+                        self._send_json({"ok": False, "error": "Unauthorized"}, status=status_m, allow_cors=False)
                         return
                 raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
                 if raw_p.lower().startswith("file://"):
@@ -5172,9 +5392,30 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 res = _updater.start_desktop_update_async(force_check=True)
                 self._send_json(res, allow_cors=False)
                 return
+            if parsed.path == "/api/pair-exchange":
+                # Exchange a short-lived one-time pair_code for an independent per-device token
+                if length > 16384:
+                    self._send_json({"ok": False, "error": "Payload too large"}, status=413)
+                    return
+                body_obj = {}
+                if length > 0:
+                    try:
+                        parsed_body = json.loads(self.rfile.read(length).decode("utf-8", errors="replace"))
+                        if isinstance(parsed_body, dict):
+                            body_obj = parsed_body
+                    except Exception:
+                        body_obj = {}
+                cid, cname, ip = self._client_identity()
+                pair_code = str(body_obj.get("pair_code") or "").strip()
+                req_cid = str(body_obj.get("client_id") or cid or "").strip()
+                req_cname = str(body_obj.get("client_name") or cname or "").strip()
+                res = state.exchange_pair_code(pair_code, client_id=req_cid, client_name=req_cname, ip=ip)
+                st = int(res.pop("status", 200 if res.get("ok") else 401))
+                self._send_json(res, status=st)
+                return
             if parsed.path == "/api/pair-ack":
-                # Fresh QR code pairing re-authorizes a previously revoked client_id
-                if not self._check_auth(allow_revoked=True):
+                # Legacy pairing ack: never unrevokes a revoked client (must scan a fresh pair_code)
+                if not self._check_auth(allow_revoked=False):
                     return
                 if length > 0 and length <= 16384:
                     try:
@@ -5183,7 +5424,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         pass
                 cid, cname, ip = self._client_identity()
                 if cid:
-                    state.unrevoke_client(cid)
                     state.record_connected_client(cid, cname, ip)
                 self._send_json({"ok": True, "client_id": cid})
                 return
@@ -5496,6 +5736,12 @@ def main() -> None:
         action="store_true",
         help="Do not print compact terminal pairing QR code on startup",
     )
+    p.add_argument(
+        "--enable-udp-discovery",
+        action="store_true",
+        default=os.environ.get("VOPORT_ENABLE_UDP_DISCOVERY", "").strip().lower() in ("1", "true", "yes"),
+        help="Opt-in legacy UDP LAN discovery responder (disabled by default for privacy)",
+    )
     args = p.parse_args()
 
     effective_token = resolve_startup_token(cli_token=args.token, auto_token=True)
@@ -5521,19 +5767,22 @@ def main() -> None:
 
     _start_log_cap_watchdog()
 
-    udp = UdpDiscoveryResponder(
-        args.bind, args.discover_port, args.port, state.hostname, state.os_name
-    )
-    udp.start()
+    udp = None
+    if args.enable_udp_discovery:
+        udp = UdpDiscoveryResponder(
+            args.bind, args.discover_port, args.port, state.hostname, state.os_name
+        )
+        udp.start()
 
     server = VoPortHTTPServer((args.bind, args.port), make_handler(state, args.port))
     pair_data = state.pair_info(args.port)
     ips = ", ".join(pair_data["hosts"]) or "unavailable"
     mode_tag = "lightweight (--no-asr)" if state.lightweight_mode else f"asr={args.asr}"
     auth_tag = "token=enabled" if pair_data["auth_required"] else "token=off"
+    udp_tag = f" / UDP :{udp.discover_port}" if udp is not None else " (UDP discovery off)"
     print(
         f"[mobile] VoPort Mobile Server ({state.os_name}, {mode_tag}, {auth_tag}) "
-        f"listening on HTTP :{args.port} / UDP :{udp.discover_port} | LAN IPs: {ips}",
+        f"listening on HTTP :{args.port}{udp_tag} | LAN IPs: {ips}",
         flush=True,
     )
     print(
@@ -5552,7 +5801,8 @@ def main() -> None:
         pass
     finally:
         server.server_close()
-        udp.close()
+        if udp is not None:
+            udp.close()
         state.close()
 
 
