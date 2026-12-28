@@ -416,16 +416,28 @@
     return key ? t(key) : "";
   }
 
+  function syncThemeColorMeta() {
+    try {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      if (!bg) return;
+      const old = document.querySelector('meta[name="theme-color"]');
+      const fresh = document.createElement("meta");
+      fresh.name = "theme-color";
+      fresh.content = bg;
+      if (old && old.parentNode) {
+        old.parentNode.replaceChild(fresh, old);
+      } else if (document.head) {
+        document.head.appendChild(fresh);
+      }
+    } catch (_) {}
+  }
+
   function applyDeviceAppearance(dev) {
     const target = dev || getActiveDevice();
     state.skinChoice = (target && target.skin) || state.globalSkinChoice || "taste";
     state.themeChoice = (target && target.theme) || state.globalThemeChoice || "system";
     applyTheme();
-    try {
-      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-      const tc = document.querySelector('meta[name="theme-color"]');
-      if (bg && tc) tc.setAttribute("content", bg);
-    } catch (_) {}
+    syncThemeColorMeta();
     const label = target ? getDeviceDisplayName(target) : "";
     if ($("skinCardSub")) {
       $("skinCardSub").textContent = label
@@ -5365,10 +5377,14 @@
     _bootOverlayDismissed = true;
     if (_bootDismissTimer) { clearTimeout(_bootDismissTimer); _bootDismissTimer = null; }
     document.body.classList.remove("vp-boot-active");
+    syncThemeColorMeta();
     const ov = $("vpBootOverlay");
     if (!ov) return;
     ov.classList.add("is-hidden");
-    setTimeout(() => { ov.hidden = true; }, 600);
+    setTimeout(() => {
+      ov.hidden = true;
+      syncThemeColorMeta();
+    }, 600);
   }
 
   function dismissBootOverlay(forceNow = false) {

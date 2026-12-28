@@ -1505,12 +1505,7 @@ body.vp-boot-active {
 
 .vp-boot-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: auto;
-  height: 100vh;
-  height: 100lvh;
+  inset: 0;
   z-index: 950;
   display: flex;
   flex-direction: column;
