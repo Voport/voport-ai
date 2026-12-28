@@ -2057,28 +2057,79 @@ func sendSubmitKey(shortcut: String) {
     }
 }
 
-func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoSend: Bool, submitShortcut: String = "") -> Bool {
-    // Allow focus/activation transition to settle BEFORE touching the pasteboard
-    // so external clipboard sync tools (e.g. RustDesk / Universal Clipboard) have
-    // almost zero window to overwrite the clipboard before Cmd+V lands.
-    usleep(120_000)
+func typeUnicodeFast(_ text: String) {
+    let src = CGEventSource(stateID: .privateState)
+    let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    let lines = normalized.components(separatedBy: "\n")
+    for (lineIdx, line) in lines.enumerated() {
+        if lineIdx > 0 {
+            // Shift+Return inserts a newline in chat composers without submitting
+            sendKey(keyCode: 0x24, flags: .maskShift)
+            usleep(12_000)
+        }
+        let units = Array(line.utf16)
+        var offset = 0
+        let chunkMax = 16
+        while offset < units.count {
+            var end = min(offset + chunkMax, units.count)
+            // Never split a UTF-16 surrogate pair across two events
+            if end < units.count && (units[end - 1] & 0xFC00) == 0xD800 {
+                end -= 1
+                if end == offset { end = min(offset + 2, units.count) }
+            }
+            var chunk = Array(units[offset..<end])
+            if let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
+               let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) {
+                down.flags = []
+                up.flags = []
+                down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+                up.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+                down.post(tap: .cghidEventTap)
+                usleep(4_000)
+                up.post(tap: .cghidEventTap)
+                usleep(6_000)
+            }
+            offset = end
+        }
+    }
+}
 
+func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoSend: Bool, submitShortcut: String = "") -> Bool {
+    // Allow focus/activation transition to settle before injecting text.
+    usleep(100_000)
+
+    let beforeVal: String? = targetEl.map { axString($0, kAXValueAttribute) }
+
+    // For normal messages (<= 600 UTF-16 units), inject directly via CGEvent Unicode
+    // without touching the system clipboard at all — completely immune to RustDesk,
+    // Universal Clipboard, or clipboard managers overwriting NSPasteboard mid-paste.
+    if text.utf16.count <= 600 {
+        typeUnicodeFast(text)
+        let verified = waitForPasteCommit(targetEl: targetEl, beforeVal: beforeVal, timeoutMs: 240)
+        if !verified {
+            usleep(140_000)
+        } else {
+            usleep(80_000)
+        }
+        if autoSend {
+            usleep(100_000)
+            sendSubmitKey(shortcut: submitShortcut)
+        }
+        return verified
+    }
+
+    // Long text (> 600 UTF-16 units): use NSPasteboard + Cmd+V with post-paste content check
     let pb = NSPasteboard.general
     let snapshot = snapshotPasteboard(pb)
-    let beforeVal: String? = targetEl.map { axString($0, kAXValueAttribute) }
 
     var changeAfterSet = writePlainTextToPasteboard(pb, text: text)
     usleep(25_000)
 
-    // Ensure clipboard still holds our fresh text immediately before pasting.
     if pb.string(forType: .string) != text {
         changeAfterSet = writePlainTextToPasteboard(pb, text: text)
         usleep(15_000)
     }
 
-    // Dispatch Paste STRICTLY ONCE.
-    // Never retry Paste when AXValue stays unchanged: Electron/ProseMirror/Lexical chat editors
-    // frequently report empty AXValue even after pasting, so retrying causes duplicate text!
     if !triggerMenuPaste(appEl) {
         // kVK_ANSI_V = 0x09
         sendKey(keyCode: 0x09, flags: .maskCommand)
@@ -2087,14 +2138,24 @@ func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoS
     let verified = waitForPasteCommit(targetEl: targetEl, beforeVal: beforeVal, timeoutMs: 360)
 
     if !verified {
-        // Fallback settle wait when AXValue is not exposed by the Electron renderer.
         usleep(260_000)
     } else {
-        // Extra safety margin after DOM update before touching pasteboard again.
         usleep(160_000)
     }
 
-    if autoSend {
+    // Safety guard: if the editor exposes AXValue and it clearly does NOT contain our text
+    // (e.g. external clipboard sync replaced the pasteboard), abort autoSend rather than
+    // sending stale content to the wrong agent.
+    var safeToSend = true
+    if verified, let el = targetEl {
+        let afterVal = axString(el, kAXValueAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+        let probe = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+        if !afterVal.isEmpty && !probe.isEmpty && !afterVal.contains(probe) {
+            safeToSend = false
+        }
+    }
+
+    if autoSend && safeToSend {
         usleep(120_000)
         sendSubmitKey(shortcut: submitShortcut)
     }
@@ -2102,7 +2163,7 @@ func pasteText(_ text: String, appEl: AXUIElement, targetEl: AXUIElement?, autoS
     if pb.changeCount == changeAfterSet && pb.string(forType: .string) == text {
         restorePasteboard(pb, snapshot: snapshot)
     }
-    return verified
+    return verified && safeToSend
 }
 
 func findRunningApp(bundleId: String) -> NSRunningApplication? {
