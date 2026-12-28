@@ -1268,6 +1268,7 @@
         xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
         xhr.setRequestHeader("X-VoPort-Client-Id", getWebClientId());
         xhr.setRequestHeader("X-VoPort-Client-Name", encodeURIComponent(getWebClientName()));
+        xhr.setRequestHeader("X-VoPort-Client-Version", encodeURIComponent(getWebClientVersion()));
         if (state.activeToken) xhr.setRequestHeader("X-VoPort-Token", state.activeToken);
         xhr.upload.onprogress = (ev) => {
           if (ev.lengthComputable && ev.total > 0) {
@@ -1959,6 +1960,7 @@
           "X-VoPort-Token": tok,
           "X-VoPort-Client-Id": getWebClientId(),
           "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
+          "X-VoPort-Client-Version": encodeURIComponent(getWebClientVersion()),
         },
       })
         .then((r) => (r.ok ? r.blob() : null))
@@ -4118,6 +4120,17 @@
     return "Web Browser";
   }
 
+  function getWebClientVersion() {
+    let ver = "";
+    try {
+      const foot = document.querySelector(".app-version-foot");
+      const m = foot && foot.textContent ? foot.textContent.match(/v(\d+\.\d+\.\d+)/i) : null;
+      if (m) ver = "v" + m[1];
+    } catch (_) {}
+    if (!ver) ver = "v1.5.0";
+    return native ? ver : ("Web " + ver);
+  }
+
   function bootstrapWebModeDevice() {
     if (native || !window.location || !/^https?:$/i.test(window.location.protocol)) return;
     const hostPort = String(window.location.host || "").trim();
@@ -4197,6 +4210,7 @@
         pair_code: hashPairCode,
         client_id: getWebClientId(),
         client_name: getWebClientName(),
+        client_version: getWebClientVersion(),
       });
       return nativeRequest("POST", `${window.location.origin}/api/pair-exchange`, exBody, 4500, "")
         .then((r) => {
@@ -4240,6 +4254,7 @@
     const headers = {
       "X-VoPort-Client-Id": getWebClientId(),
       "X-VoPort-Client-Name": encodeURIComponent(getWebClientName()),
+      "X-VoPort-Client-Version": encodeURIComponent(getWebClientVersion()),
     };
     if (bodyJson) headers["Content-Type"] = "application/json";
     if (tok) headers["X-VoPort-Token"] = tok;
@@ -5176,6 +5191,7 @@
         pair_code: parsed.pairCode,
         client_id: getWebClientId(),
         client_name: getWebClientName(),
+        client_version: getWebClientVersion(),
       });
       for (const hp of getDeviceHosts(targetDev)) {
         try {

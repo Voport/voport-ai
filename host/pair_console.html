@@ -2132,6 +2132,13 @@
       nameSpan.textContent = c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机');
       title.appendChild(dot);
       title.appendChild(nameSpan);
+      if (c.client_version) {
+        const verTag = document.createElement('span');
+        verTag.className = 'client-ver-tag';
+        verTag.style.cssText = 'flex-shrink:0;margin-left:7px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:500;font-family:var(--mono,ui-monospace,monospace);background:var(--surface-2,rgba(148,163,184,0.14));color:var(--ink-2);border:1px solid var(--border,rgba(148,163,184,0.22));line-height:1.45;';
+        verTag.textContent = c.client_version;
+        title.appendChild(verTag);
+      }
       const meta = document.createElement('div');
       meta.className = 'client-meta-text';
       meta.style.cssText = 'font-size:11px;color:var(--ink-2);margin-top:2px;padding-left:15px;';

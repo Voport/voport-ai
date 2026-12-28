@@ -1117,10 +1117,15 @@ class TestWorkBuddyCredits(unittest.TestCase):
 
             # Regression: synthetic ip:... fallback must not create a ghost device when a real client
             # exists on the same IP, and URL-encoded '+' in client_name decodes to spaces.
-            state.record_connected_client("and_real1", "Pixel+7+Pro", "192.168.61.1")
+            state.record_connected_client("and_real1", "Pixel+7+Pro", "192.168.61.1", client_version="v1.5.0 (b299)")
             state.record_connected_client("ip:192.168.61.1", "", "192.168.61.1")
+            # Follow-up request without client_version preserves the last known version
+            state.record_connected_client("and_real1", "Pixel 7 Pro", "192.168.61.1")
             self.assertEqual(list(state._connected_clients.keys()), ["and_real1"])
             self.assertEqual(state._connected_clients["and_real1"]["client_name"], "Pixel 7 Pro")
+            self.assertEqual(state._connected_clients["and_real1"]["client_version"], "v1.5.0 (b299)")
+            summary_v = state.get_local_clients_summary()
+            self.assertEqual(summary_v["clients"][0]["client_version"], "v1.5.0 (b299)")
             state._connected_clients.clear()
 
             # 1. Issue two separate one-time pair_codes for Phone A and Phone B

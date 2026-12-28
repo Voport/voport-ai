@@ -888,6 +888,7 @@ public class MainActivity extends Activity {
                 try {
                     String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
                     conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                    conn.setRequestProperty("X-VoPort-Client-Version", java.net.URLEncoder.encode(getClientVersionLabel(), "UTF-8").replace("+", "%20"));
                 } catch (Exception ignored) {}
                 conn.setFixedLengthStreamingMode(bytes.length);
                 try (OutputStream os = conn.getOutputStream()) {
@@ -906,6 +907,17 @@ public class MainActivity extends Activity {
                 if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    private String getClientVersionLabel() {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            String vn = (pi.versionName != null && !pi.versionName.isEmpty()) ? pi.versionName : "1.5.0";
+            long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            return code > 0 ? ("v" + vn + " (b" + code + ")") : ("v" + vn);
+        } catch (Exception ignored) {
+            return "v1.5.0";
+        }
     }
 
     private static String readAll(InputStream in) throws Exception {
@@ -1003,6 +1015,7 @@ public class MainActivity extends Activity {
                     try {
                         String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
                         conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                        conn.setRequestProperty("X-VoPort-Client-Version", java.net.URLEncoder.encode(getClientVersionLabel(), "UTF-8").replace("+", "%20"));
                     } catch (Exception ignored) {}
                     if (bodyJson != null && !bodyJson.isEmpty()) {
                         conn.setDoOutput(true);
@@ -1501,6 +1514,7 @@ public class MainActivity extends Activity {
                             try {
                                 String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
                                 conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                                conn.setRequestProperty("X-VoPort-Client-Version", java.net.URLEncoder.encode(getClientVersionLabel(), "UTF-8").replace("+", "%20"));
                             } catch (Exception ignored) {}
                         }
                         int code = conn.getResponseCode();
@@ -1611,6 +1625,7 @@ public class MainActivity extends Activity {
                     try {
                         String modelName = android.os.Build.MODEL != null ? android.os.Build.MODEL : "Android";
                         conn.setRequestProperty("X-VoPort-Client-Name", java.net.URLEncoder.encode(modelName, "UTF-8").replace("+", "%20"));
+                        conn.setRequestProperty("X-VoPort-Client-Version", java.net.URLEncoder.encode(getClientVersionLabel(), "UTF-8").replace("+", "%20"));
                     } catch (Exception ignored) {}
                     conn.setFixedLengthStreamingMode(pcm.length);
                     try (OutputStream os = conn.getOutputStream()) {

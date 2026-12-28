@@ -1308,6 +1308,7 @@ class MobileCompanionState:
         pair_code: str,
         client_id: str = "",
         client_name: str = "",
+        client_version: str = "",
         ip: str = "",
     ) -> dict[str, Any]:
         """Atomically burn a one-time pair_code and issue an independent per-device token."""
@@ -1346,7 +1347,7 @@ class MobileCompanionState:
         device_token = f"vpdev_{secrets.token_urlsafe(24)}"
         self.quota_store.issue_paired_device(cid, cname, device_token, ip=ip)
         self.unrevoke_client(cid)
-        self.record_connected_client(cid, cname, ip)
+        self.record_connected_client(cid, cname, ip, client_version=client_version)
         self._notify_new_device_paired(cname, ip)
         return {
             "ok": True,
@@ -1362,6 +1363,7 @@ class MobileCompanionState:
         *,
         client_id: str = "",
         client_name: str = "",
+        client_version: str = "",
         ip: str = "",
     ) -> tuple[bool, int, str, str]:
         """Verify either an independent per-device token (`vpdev_...`) or legacy master token.
@@ -1379,14 +1381,14 @@ class MobileCompanionState:
                     "该电脑已取消与本手机的关联，如需继续使用请重新扫码配对",
                 )
             if client_id:
-                self.record_connected_client(client_id, client_name, ip)
+                self.record_connected_client(client_id, client_name, ip, client_version=client_version)
             return True, 200, "", ""
 
         if tok.startswith("vpdev_"):
             dev = self.quota_store.verify_device_token(tok, ip=ip, client_name=client_name)
             if dev is not None:
                 self.clear_auth_failures(ip)
-                self.record_connected_client(dev["client_id"], dev["name"], ip)
+                self.record_connected_client(dev["client_id"], dev["name"], ip, client_version=client_version)
                 return True, 200, "", ""
             self.record_auth_failure(ip)
             return (
@@ -1406,7 +1408,7 @@ class MobileCompanionState:
                 )
             self.clear_auth_failures(ip)
             if client_id:
-                self.record_connected_client(client_id, client_name, ip)
+                self.record_connected_client(client_id, client_name, ip, client_version=client_version)
             return True, 200, "", ""
 
         self.record_auth_failure(ip)
@@ -2404,6 +2406,7 @@ class MobileCompanionState:
                 out[k] = {
                     "client_id": k,
                     "client_name": raw_cn,
+                    "client_version": str(info.get("client_version") or "")[:32],
                     "ip": str(info.get("ip") or "")[:64],
                     "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
                     "last_seen_label": str(info.get("last_seen_label") or ""),
@@ -2431,7 +2434,9 @@ class MobileCompanionState:
         except Exception:
             pass
 
-    def record_connected_client(self, client_id: str, client_name: str, ip: str) -> None:
+    def record_connected_client(
+        self, client_id: str, client_name: str, ip: str, client_version: str = ""
+    ) -> None:
         cid = (client_id or "").strip()
         if not cid:
             return
@@ -2441,6 +2446,7 @@ class MobileCompanionState:
         if clean_name and "+" in clean_name and " " not in clean_name:
             clean_name = unquote_plus(clean_name)[:64]
         clean_name = clean_name or (f"手机 ({ip})" if ip else cid[:16])
+        clean_ver = (client_version or "").strip()[:32]
         with self._clients_lock:
             # Never fabricate a phantom "ip:..." device when a real named client is already known
             # from the same IP (e.g. legacy attachment/APK sub-requests missing X-VoPort-Client-Id).
@@ -2452,10 +2458,19 @@ class MobileCompanionState:
                     return
             is_new = cid not in self._connected_clients
             prev = self._connected_clients.get(cid)
-            changed = is_new or (prev and (prev.get("client_name") != clean_name or prev.get("ip") != (ip or "")))
+            final_ver = clean_ver or (str(prev.get("client_version") or "")[:32] if prev else "")
+            changed = is_new or (
+                prev
+                and (
+                    prev.get("client_name") != clean_name
+                    or prev.get("ip") != (ip or "")
+                    or prev.get("client_version", "") != final_ver
+                )
+            )
             self._connected_clients[cid] = {
                 "client_id": cid,
                 "client_name": clean_name,
+                "client_version": final_ver,
                 "ip": ip or "",
                 "last_seen_epoch": now_ep,
                 "last_seen_label": lbl,
@@ -2498,6 +2513,7 @@ class MobileCompanionState:
                 by_id[cid] = {
                     "client_id": cid,
                     "client_name": pd.get("name") or cid,
+                    "client_version": "",
                     "ip": pd.get("ip") or "",
                     "last_seen_label": lbl,
                     "last_seen_epoch": last_ep,
@@ -2512,16 +2528,20 @@ class MobileCompanionState:
                     continue
                 age = now_ep - float(info.get("last_seen_epoch") or 0)
                 prev = by_id.get(cid)
+                ver = str(info.get("client_version") or "")[:32]
                 if prev is None or float(info.get("last_seen_epoch") or 0) >= prev["last_seen_epoch"]:
                     by_id[cid] = {
                         "client_id": cid,
                         "client_name": info.get("client_name") or (prev["client_name"] if prev else cid),
+                        "client_version": ver or (prev.get("client_version", "") if prev else ""),
                         "ip": info.get("ip") or (prev["ip"] if prev else ""),
                         "last_seen_label": info.get("last_seen_label") or (prev["last_seen_label"] if prev else ""),
                         "last_seen_epoch": float(info.get("last_seen_epoch") or 0),
                         "online": age <= 60.0,
                         "independent_token": bool(prev and prev.get("independent_token")),
                     }
+                elif prev is not None and ver and not prev.get("client_version"):
+                    prev["client_version"] = ver
             revoked_cnt = len(self._revoked_clients)
         items = sorted(by_id.values(), key=lambda x: (1 if x["online"] else 0, x["last_seen_epoch"]), reverse=True)
         return {"ok": True, "clients": items, "revoked_count": revoked_cnt}
@@ -4830,9 +4850,14 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 cid = f"ip:{ip}"
             return cid, cname, ip
 
+        def _client_version(self) -> str:
+            raw_ver = (self.headers.get("X-VoPort-Client-Version") or "").strip()
+            return unquote_plus(raw_ver)[:32] if raw_ver else ""
+
         def _check_auth(self, allow_revoked: bool = False) -> bool:
             del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
             cid, cname, ip = self._client_identity()
+            cver = self._client_version()
             allowed, retry_after = state.check_auth_rate_limit(ip)
             if not allowed:
                 self._send_json(
@@ -4853,6 +4878,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 supplied,
                 client_id=cid,
                 client_name=cname,
+                client_version=cver,
                 ip=ip,
             )
             if not ok:
@@ -4893,7 +4919,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 if allow_cors:
                     self.send_header("Access-Control-Allow-Origin", "*")
                     self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-                    self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name")
+                    self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name, X-VoPort-Client-Version")
                 self.end_headers()
                 self.wfile.write(body)
                 self.close_connection = True
@@ -4919,7 +4945,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name, X-VoPort-Client-Version")
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -5485,10 +5511,14 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     except Exception:
                         body_obj = {}
                 cid, cname, ip = self._client_identity()
+                cver = self._client_version()
                 pair_code = str(body_obj.get("pair_code") or "").strip()
                 req_cid = str(body_obj.get("client_id") or cid or "").strip()
                 req_cname = str(body_obj.get("client_name") or cname or "").strip()
-                res = state.exchange_pair_code(pair_code, client_id=req_cid, client_name=req_cname, ip=ip)
+                req_cver = str(body_obj.get("client_version") or cver or "").strip()
+                res = state.exchange_pair_code(
+                    pair_code, client_id=req_cid, client_name=req_cname, client_version=req_cver, ip=ip
+                )
                 st = int(res.pop("status", 200 if res.get("ok") else 401))
                 if not res.get("ok"):
                     print(
