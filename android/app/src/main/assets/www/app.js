@@ -4226,7 +4226,14 @@
     }
     const mergedInitHosts = sortHostsByPreference(dedupeHosts([hostPort, ...hashHosts], 8768));
     let dev = state.devices.find((d) => Array.isArray(d.hosts) && mergedInitHosts.some((hp) => d.hosts.includes(hp)));
+    // In iOS Home Screen PWA (isolated empty localStorage) with no fresh pair_code/token,
+    // never fabricate a tokenless placeholder device that loops on 401; let zero-device onboarding show.
+    if (!dev && !hashToken && !hashPairCode) {
+      return null;
+    }
+    let createdPlaceholder = false;
     if (!dev) {
+      createdPlaceholder = true;
       dev = {
         id: "web_dev_" + hostPort.replace(/[^a-zA-Z0-9]/g, "_"),
         name: hashName || window.location.hostname || "VoPort Host",
@@ -4267,9 +4274,7 @@
     }
     if (hashPairCode) {
       const targetWebDev = dev;
-      // Clear stale revoked token before exchanging so boot's connectAndSync never races with old creds
-      targetWebDev.token = "";
-      saveDevices();
+      const prevToken = targetWebDev.token || "";
       const exBody = JSON.stringify({
         pair_code: hashPairCode,
         client_id: getWebClientId(),
@@ -4286,11 +4291,32 @@
             if (data.os && !targetWebDev.os) targetWebDev.os = normalizeOsName(data.os);
             saveDevices();
             return connectToDevice(targetWebDev, true, false);
-          } else {
-            showSnack(t("pair.code_expired"), 4500);
           }
+          // Pair code expired/already used (e.g. iOS Home Screen bookmark replaying old #pair_code):
+          // If this PWA already holds a saved token, keep it and connect normally;
+          // otherwise drop the empty placeholder and immediately show zero-device onboarding.
+          if (prevToken) {
+            targetWebDev.token = prevToken;
+            saveDevices();
+            return connectAndSync(false);
+          }
+          if (createdPlaceholder && !targetWebDev.token) {
+            state.devices = state.devices.filter((d) => d.id !== targetWebDev.id);
+            if (state.activeDeviceId === targetWebDev.id) {
+              state.activeDeviceId = state.devices[0] ? state.devices[0].id : "";
+            }
+            saveDevices();
+            renderDeviceList();
+            renderHostDropdown();
+          }
+          dismissBootOverlay(true);
+          showSnack(t("pair.code_expired"), 4500);
+          return connectAndSync(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          dismissBootOverlay(true);
+          return connectAndSync(false);
+        });
     } else if (hashToken) {
       nativeRequest("POST", `${window.location.origin}/api/pair-ack`, "{}", 3000, hashToken).catch(() => {});
     }
@@ -6827,6 +6853,13 @@
   function renderQuotas(data) {
     state.quotas = data;
     dismissBootOverlay(false);
+    if (!data || typeof data !== "object") {
+      if ($("hostSummary")) $("hostSummary").textContent = state.activeTransport || t("common.disconnected");
+      if ($("lastSyncTime")) $("lastSyncTime").textContent = t("conn.synced_at", { time: "--:--:--" });
+      const canvas = $("quotaCanvas");
+      if (canvas) canvas.innerHTML = "";
+      return;
+    }
     $("hostSummary").textContent = state.activeTransport || t("common.connected");
     $("lastSyncTime").textContent = t("conn.synced_at", { time: data.fetched_at_label || "--:--:--" });
 

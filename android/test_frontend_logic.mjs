@@ -608,4 +608,9 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(mainActivity, /shouldOverrideUrlLoading/, "Android WebView must guard external navigation via shouldOverrideUrlLoading");
   assert.match(mainActivity, /getClientVersionLabel\(\)/, "Android MainActivity must report client version label");
   assert.match(mainActivity, /replace\("\+", "%20"\)/, "Android URLEncoder client headers must encode spaces as %20 instead of '+'");
+
+  // 8. iOS Home Screen PWA must never stay stuck loading on null quotas or replayed expired #pair_code
+  assert.match(appJs, /function renderQuotas\(data\)\s*\{[\s\S]{0,120}if \(!data \|\| typeof data !== "object"\)/, "renderQuotas(null) must guard against null data without throwing");
+  assert.match(appJs, /if \(!dev && !hashToken && !hashPairCode\)\s*\{\s*return null;/, "iOS PWA with empty localStorage must not fabricate a tokenless placeholder device");
+  assert.match(appJs, /if \(createdPlaceholder && !targetWebDev\.token\)[\s\S]{0,360}dismissBootOverlay\(true\)/, "iOS PWA replaying an expired bookmark #pair_code must dismiss boot overlay and fall back cleanly");
 });
