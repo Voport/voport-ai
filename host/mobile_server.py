@@ -1232,6 +1232,9 @@ class MobileCompanionState:
             self._save_known_clients()
         with self._pair_code_lock:
             self._pair_codes.clear()
+        with self._auth_fail_lock:
+            self._auth_failures.clear()
+            self._auth_blocked_until.clear()
         return fresh
 
     def check_auth_rate_limit(self, ip: str) -> tuple[bool, int]:
@@ -1308,21 +1311,25 @@ class MobileCompanionState:
         ip: str = "",
     ) -> dict[str, Any]:
         """Atomically burn a one-time pair_code and issue an independent per-device token."""
-        allowed, retry_after = self.check_auth_rate_limit(ip)
-        if not allowed:
-            return {
-                "ok": False,
-                "status": 429,
-                "error_code": "rate_limited",
-                "error": f"认证失败次数过多，请 {retry_after} 秒后重试",
-            }
         code = (pair_code or "").strip()
         now = time.monotonic()
         exp = None
         if code:
             with self._pair_code_lock:
-                exp = self._pair_codes.pop(code, None)
+                cand = self._pair_codes.get(code)
+                if cand is not None and cand >= now:
+                    exp = self._pair_codes.pop(code, None)
+                elif cand is not None:
+                    self._pair_codes.pop(code, None)
         if exp is None or exp < now:
+            allowed, retry_after = self.check_auth_rate_limit(ip)
+            if not allowed:
+                return {
+                    "ok": False,
+                    "status": 429,
+                    "error_code": "rate_limited",
+                    "error": f"认证失败次数过多，请 {retry_after} 秒后重试",
+                }
             self.record_auth_failure(ip)
             return {
                 "ok": False,
@@ -1330,6 +1337,9 @@ class MobileCompanionState:
                 "error_code": "pair_code_invalid",
                 "error": "配对二维码已过期或已使用，请刷新电脑端二维码后重扫",
             }
+        # A valid 144-bit one-time pair_code from the desktop screen proves physical presence:
+        # always clear any stale-token rate-limit on this NAT/LAN IP so legitimate re-pairing
+        # after token rotation is never blocked by other devices polling with old tokens.
         self.clear_auth_failures(ip)
         cid = (client_id or "").strip()[:80] or f"dev_{secrets.token_hex(8)}"
         cname = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])

@@ -1170,6 +1170,23 @@ class TestWorkBuddyCredits(unittest.TestCase):
             self.assertFalse(allowed)
             self.assertGreater(retry_after, 0)
 
+            # Invalid pair_code from rate-limited IP is still blocked with 429
+            bad_ex = state.exchange_pair_code("vpcode_fake_guess", client_id="x", ip=attacker_ip)
+            self.assertFalse(bad_ex["ok"])
+            self.assertEqual(bad_ex.get("status"), 429)
+
+            # Valid one-time pair_code scanned from the desktop screen MUST succeed even if
+            # another phone on the same NAT IP triggered rate-limiting after token rotation,
+            # and must clear the IP rate-limit immediately.
+            info_c = state.pair_info(8768)
+            good_ex = state.exchange_pair_code(
+                info_c["pair_code"], client_id="phone_c", client_name="Phone C", ip=attacker_ip
+            )
+            self.assertTrue(good_ex["ok"])
+            self.assertTrue(good_ex["device_token"].startswith("vpdev_"))
+            allowed_after, _ = state.check_auth_rate_limit(attacker_ip)
+            self.assertTrue(allowed_after)
+
 
 if __name__ == "__main__":
     unittest.main()
