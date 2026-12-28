@@ -578,6 +578,28 @@ class TestSessionMonitor(unittest.TestCase):
             cli_rec = next(s for s in all_res["sessions"] if s["raw_session_id"] == "conv-cli")
             self.assertFalse(cli_rec["is_desktop"])
 
+    def test_codex_reply_titles(self):
+        """数据库标题优先于索引，重名时禁用标题定位，归档后重新判断。"""
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CODEX_HOME": tmp}):
+            root = Path(tmp) / "sessions"
+            root.mkdir()
+            (root.parent / "session_index.jsonl").write_text('{"id":"a","thread_name":"旧标题"}')
+            db = sqlite3.connect(root.parent / "state_5.sqlite")
+            self.addCleanup(db.close)
+            db.execute("CREATE TABLE threads(id TEXT, name TEXT, title TEXT, archived INTEGER)")
+            db.executemany("INSERT INTO threads VALUES(?,?,?,0)", [
+                ("a", "新标题", "第一条"), ("b", None, "新标题"), ("c", "", "测试回复ok")
+            ])
+            db.commit()
+            self.assertEqual(sm._load_codex_thread_names(root)["a"], "新标题")
+            self.assertEqual(sm.codex_unique_title("a"), "")
+            self.assertEqual(sm.codex_unique_title("c"), "测试回复ok")
+            db.execute("UPDATE threads SET archived=1 WHERE id='b'")
+            db.commit()
+            self.assertEqual(sm.codex_unique_title("a"), "新标题")
+            self.assertEqual(sm.codex_unique_title("b"), "")
+
     def test_codex_project_aliases_state5_dedup_and_history_db_full_reply(self):
         import sqlite3
 
@@ -622,7 +644,7 @@ class TestSessionMonitor(unittest.TestCase):
                     json.dumps({
                         "type": "event_msg",
                         "timestamp": "2026-12-14T05:00:05Z",
-                        "payload": {"type": "user_message", "message": "查找桌面合同文件"},
+                        "payload": {"type": "user_message", "message": "后续回复不应替换会话标题"},
                     }),
                     json.dumps({
                         "type": "event_msg",
@@ -679,6 +701,7 @@ class TestSessionMonitor(unittest.TestCase):
 
             by_id = {s["id"]: s for s in res["sessions"]}
             self.assertEqual(by_id["codex:t-office"]["project"], "Office")
+            self.assertEqual(by_id["codex:t-office"]["title"], "Office · 查找桌面合同文件")
             self.assertEqual(by_id["codex:t-office"]["lifecycle"], "succeeded")
             self.assertEqual(by_id["codex:t-saibo"]["project"], "赛博女友")
 

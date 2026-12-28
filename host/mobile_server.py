@@ -4376,6 +4376,9 @@ class MobileCompanionState:
                     dl = adapter.session_deeplink_url(raw_sid)
                     if dl:
                         extra_route_kwargs["deeplink_url"] = dl
+                    if agent_key == "codex" and self.os_name == "macOS":
+                        # 手机可能缓存了旧标题。空值表示仅允许通过 UUID 确认。
+                        win_hint = session_monitor.codex_unique_title(raw_sid)
                     proj_hint = str((sess_rec or {}).get("project") or "").strip()
                     if proj_hint and proj_hint != "未归类对话":
                         extra_route_kwargs["project_hint"] = proj_hint
