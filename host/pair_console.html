@@ -1654,6 +1654,12 @@
           addPctRow('Codex' + (cx.account_label ? ' · ' + cx.account_label : ''), planBadge + activeBadge, subParts.join(' · '), pct);
         }
       }
+    } else if (cx && cx.error) {
+      const cxInstalled = Array.isArray(data && data.agents) && data.agents.some(function(a) { return a && a.id === 'codex' && a.installed; });
+      if (cxInstalled || (cx.error_code && cx.error_code !== 'codex_cli_missing')) {
+        const cxErrBadge = '<span class="badge">' + (pairLang === 'en' ? 'Unavailable' : '未连接') + '</span>';
+        addMoneyRow('Codex', cxErrBadge, cx.error, pairLang === 'en' ? 'Unavailable' : '暂不可用', true, '');
+      }
     }
 
     // 2. Antigravity (groups: Gemini Models, Claude & GPT, etc.)
@@ -1723,7 +1729,7 @@
     }
     if (!rows.length) {
       liveQuotaList.innerHTML = '<div class="list-body-pad"><span style="font-size:12px;color:var(--ink-3);">'
-        + (pairLang === 'en' ? 'No recognized accounts yet. Click "+ Add Account" above to sign in or add an API provider.' : '暂未识别到账号，点击右上角「+ 添加账号」登录授权或添加 API 服务商。')
+        + (pairLang === 'en' ? 'No recognized accounts yet. Click "+ Add API" above to add an API provider.' : '暂未识别到账号，点击右上角「+ 添加 API」添加 API 服务商。')
         + '</span></div>';
     } else {
       liveQuotaList.innerHTML = rows.join('');

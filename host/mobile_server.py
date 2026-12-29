@@ -562,7 +562,7 @@ def local_lan_ips() -> list[str]:
     return ips
 
 
-from cli_discovery import is_windows_app_installed as _win_app_installed
+from cli_discovery import build_enriched_path_env, is_windows_app_installed as _win_app_installed
 from cli_discovery import resolve_binary
 from version import APP_VERSION
 
@@ -1926,9 +1926,42 @@ class MobileCompanionState:
             text=True,
             timeout=45,
             check=True,
+            env=build_enriched_path_env(os.environ),
             **_win_no_window_kwargs(),
         )
         return parse_antigravity_rich(json.loads(completed.stdout))
+
+    @staticmethod
+    def _classify_codex_error(exc: Exception) -> tuple[str, str]:
+        import queue as _queue
+
+        if isinstance(exc, FileNotFoundError):
+            return (
+                "codex_cli_missing",
+                "未检测到 Codex CLI，请安装并登录 Codex 桌面端或 CLI 后刷新",
+            )
+        if isinstance(exc, (subprocess.TimeoutExpired, _queue.Empty, TimeoutError)):
+            return (
+                "codex_timeout",
+                "Codex 额度查询超时，请确认网络或代理正常后刷新重试",
+            )
+        detail = str(exc or "").strip()
+        low = detail.lower()
+        if "node: no such file" in low or "env: node" in low or "'node' is not recognized" in low:
+            return (
+                "codex_node_missing",
+                "未检测到 Node.js 运行环境，请安装 Node.js 或使用 Codex 桌面端自带 CLI",
+            )
+        if any(k in low for k in ("sign in", "login", "log in", "unauthenticated", "not authenticated", "auth", "401", "unauthorized")):
+            return (
+                "codex_not_signed_in",
+                "Codex 尚未登录，请先在 Codex 桌面端或终端登录一次",
+            )
+        short = (detail[:160] + "…") if len(detail) > 160 else detail
+        return (
+            "codex_error",
+            f"Codex 额度暂不可用：{short}" if short else "Codex 额度暂不可用，请确认 Codex 已安装并登录",
+        )
 
     @staticmethod
     def _classify_antigravity_error(exc: Exception) -> tuple[str, str]:
@@ -1992,15 +2025,18 @@ class MobileCompanionState:
                     cx_data = f_cx.result(timeout=45)
                     self._last_codex = cx_data
                 except Exception as exc:
+                    cx_code, cx_msg = self._classify_codex_error(exc)
                     if self._last_codex is not None:
                         cx_data = dict(self._last_codex)
                         cx_data["stale"] = True
-                        cx_data["error"] = f"刷新失败（保留上次数据）：{type(exc).__name__}"
+                        cx_data["error_code"] = cx_code
+                        cx_data["error"] = f"刷新失败（保留上次数据）：{cx_msg}"
                     else:
                         cx_data = {
                             "ok": False,
                             "stale": True,
-                            "error": f"Codex 额度暂不可用：{exc}",
+                            "error_code": cx_code,
+                            "error": cx_msg,
                             "source": "Codex app-server",
                             "plan_type": "codex",
                             "windows": [],

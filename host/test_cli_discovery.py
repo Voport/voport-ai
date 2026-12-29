@@ -36,6 +36,32 @@ class CliDiscoveryAndVersionTests(unittest.TestCase):
         self.assertEqual(version.read_app_version(), root_ver)
         self.assertEqual(version.APP_VERSION, root_ver)
 
+    def test_build_enriched_path_env_preserves_and_extends_minimal_path(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_bin = Path(td) / ".local" / "bin"
+            fake_bin.mkdir(parents=True)
+            with mock.patch("cli_discovery.Path.home", return_value=Path(td)):
+                env = cli_discovery.build_enriched_path_env({"PATH": "/usr/bin:/bin"})
+            parts = env["PATH"].split(os.pathsep)
+            self.assertEqual(parts[0], "/usr/bin")
+            self.assertIn(str(fake_bin), parts)
+
+    def test_codex_error_classification(self):
+        import mobile_server as ms
+
+        self.assertEqual(
+            ms.MobileCompanionState._classify_codex_error(FileNotFoundError("codex CLI not found"))[0],
+            "codex_cli_missing",
+        )
+        self.assertEqual(
+            ms.MobileCompanionState._classify_codex_error(RuntimeError("env: node: No such file or directory"))[0],
+            "codex_node_missing",
+        )
+        self.assertEqual(
+            ms.MobileCompanionState._classify_codex_error(RuntimeError("401 Unauthorized - please sign in"))[0],
+            "codex_not_signed_in",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

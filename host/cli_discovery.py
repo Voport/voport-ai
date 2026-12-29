@@ -274,6 +274,75 @@ def is_windows_app_installed(agent_id: str) -> bool:
     return False
 
 
+def build_enriched_path_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of env with common user/toolchain bin dirs appended to PATH.
+
+    Prevents npm/nvm/Homebrew CLI shims (e.g. `#!/usr/bin/env node` codex/agy)
+    from silently failing with `env: node: No such file or directory` when
+    VoPort is launched from macOS Finder/LaunchServices or Windows shortcuts.
+    """
+    env = dict(base_env if base_env is not None else os.environ)
+    path_key = "PATH"
+    for k in env:
+        if k.lower() == "path":
+            path_key = k
+            break
+    raw_path = env.get(path_key, "")
+    parts = [p for p in raw_path.split(os.pathsep) if p]
+    seen = {p.lower() if sys.platform == "win32" else p for p in parts}
+
+    home = Path.home()
+    extra_dirs: list[Path] = [
+        home / ".local" / "bin",
+        home / ".cargo" / "bin",
+        home / ".npm-global" / "bin",
+        home / ".bun" / "bin",
+        home / ".volta" / "bin",
+        home / ".asdf" / "shims",
+        home / ".local" / "share" / "mise" / "shims",
+    ]
+    if sys.platform == "win32":
+        appdata = Path(os.environ.get("APPDATA") or (home / "AppData" / "Roaming"))
+        local_app = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+        prog_files = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
+        extra_dirs.extend([
+            appdata / "npm",
+            prog_files / "nodejs",
+            home / "scoop" / "shims",
+            local_app / "pnpm",
+            local_app / "Programs" / "nodejs",
+        ])
+    else:
+        extra_dirs.extend([
+            Path("/opt/homebrew/bin"),
+            Path("/opt/homebrew/sbin"),
+            Path("/usr/local/bin"),
+            Path("/usr/local/sbin"),
+        ])
+
+    nvm_versions = home / ".nvm" / "versions" / "node"
+    if nvm_versions.is_dir():
+        try:
+            for ver_dir in sorted(nvm_versions.iterdir(), reverse=True)[:5]:
+                extra_dirs.append(ver_dir / "bin")
+        except OSError:
+            pass
+
+    for d in extra_dirs:
+        try:
+            if d.is_dir():
+                ds = str(d)
+                key = ds.lower() if sys.platform == "win32" else ds
+                if key not in seen:
+                    seen.add(key)
+                    parts.append(ds)
+        except OSError:
+            continue
+
+    env[path_key] = os.pathsep.join(parts)
+    return env
+
+
 def resolve_binary(name: str, env_var: str | None = None) -> str | None:
     """Resolve a CLI binary across env var, PATH, Registry/MSIX, platform apps, and toolchain dirs."""
     if env_var:
@@ -301,10 +370,22 @@ def resolve_binary(name: str, env_var: str | None = None) -> str | None:
         for ext in (".exe", ".cmd", ".bat"):
             candidates.extend([
                 home / ".local" / "bin" / f"{name}{ext}",
+                home / "scoop" / "shims" / f"{name}{ext}",
+                home / ".volta" / "bin" / f"{name}{ext}",
+                local_app / "pnpm" / f"{name}{ext}",
                 appdata / "npm" / f"{name}{ext}",
                 local_app / "Programs" / name / f"{name}{ext}",
             ])
         if name == "codex":
+            for ext in (".exe", ".cmd"):
+                candidates.extend([
+                    home / ".codex" / "bin" / f"codex{ext}",
+                    local_app / "Microsoft" / "WindowsApps" / f"codex{ext}",
+                    local_app / "Programs" / "Codex" / f"codex{ext}",
+                    local_app / "Programs" / "Codex" / "resources" / "codex-cli" / "bin" / f"codex{ext}",
+                    prog_files / "OpenAI" / "Codex" / f"codex{ext}",
+                    prog_files / "Codex" / f"codex{ext}",
+                ])
             codex_bin_root = local_app / "OpenAI" / "Codex" / "bin"
             if codex_bin_root.is_dir():
                 try:
@@ -316,12 +397,29 @@ def resolve_binary(name: str, env_var: str | None = None) -> str | None:
                     candidates.extend(sub_exes)
                 except OSError:
                     pass
-            candidates.append(local_app / "Programs" / "Codex" / "codex.exe")
-            for reg_dir in _iter_windows_registry_install_dirs(("openai codex", "codex"), ("codex.exe",)):
+            # Microsoft Store / MSIX installs (OpenAI.Codex_* / OpenAI.ChatGPT-Desktop_*)
+            for msix_root in (prog_files / "WindowsApps", local_app / "Packages"):
+                if msix_root.is_dir():
+                    try:
+                        for pattern in ("OpenAI.Codex_*", "OpenAI.ChatGPT-Desktop_*"):
+                            for pkg in sorted(msix_root.glob(pattern), reverse=True)[:4]:
+                                for rel in (
+                                    "codex.exe",
+                                    "app/codex.exe",
+                                    "app/resources/codex.exe",
+                                    "app/resources/codex-cli/bin/codex.exe",
+                                    "resources/codex.exe",
+                                    "resources/codex-cli/bin/codex.exe",
+                                ):
+                                    candidates.append(pkg / rel)
+                    except OSError:
+                        pass
+            for reg_dir in _iter_windows_registry_install_dirs(("openai codex", "codex", "chatgpt"), ("codex.exe", "chatgpt.exe")):
                 for ext in (".exe", ".cmd"):
                     candidates.extend([
                         reg_dir / f"codex{ext}",
                         reg_dir / "bin" / f"codex{ext}",
+                        reg_dir / "resources" / f"codex{ext}",
                         reg_dir / "resources" / "codex-cli" / "bin" / f"codex{ext}",
                     ])
         elif name == "agy":
@@ -351,11 +449,18 @@ def resolve_binary(name: str, env_var: str | None = None) -> str | None:
 
     if name == "codex":
         candidates.extend([
+            home / ".codex" / "bin" / "codex",
+            home / ".local" / "share" / "mise" / "shims" / "codex",
+            home / ".asdf" / "shims" / "codex",
+            home / ".volta" / "bin" / "codex",
             Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"),
             home / "Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+            Path("/Applications/ChatGPT.app/Contents/Resources/codex"),
+            home / "Applications/ChatGPT.app/Contents/Resources/codex",
             Path("/Applications/Codex.app/Contents/Resources/codex"),
             home / "Applications/Codex.app/Contents/Resources/codex",
             Path("/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex"),
+            home / "Applications/Codex.app/Contents/Resources/codex-cli/bin/codex",
         ])
     elif name == "agy":
         candidates.extend([

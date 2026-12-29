@@ -1,10 +1,10 @@
 """Use the installed Codex app-server; never copy account credentials."""
-import json,os,shutil,subprocess,sys,threading,queue,time
+import collections,json,os,shutil,subprocess,sys,threading,queue,time
 from pathlib import Path
 
 def resolve_codex_binary():
  from cli_discovery import resolve_binary
- return resolve_binary('codex',env_var='CODEX_BIN') or 'codex'
+ return resolve_binary('codex',env_var='CODEX_BIN')
 
 def _win_no_window_kwargs():
  if sys.platform!='win32':return {}
@@ -15,26 +15,46 @@ def _win_no_window_kwargs():
 
 class Codex:
  def __init__(self,cwd,codex_home=None):
+  from cli_discovery import build_enriched_path_env
   codex_bin=resolve_codex_binary()
-  env=None
+  if not codex_bin:
+   raise FileNotFoundError('codex CLI not found')
+  env=build_enriched_path_env(os.environ)
   if codex_home:
-   env=dict(os.environ)
    env['CODEX_HOME']=str(Path(codex_home).expanduser())
-  self.proc=subprocess.Popen([codex_bin,'app-server'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1,env=env,**_win_no_window_kwargs())
+  cmd=[codex_bin,'app-server']
+  if sys.platform=='win32' and str(codex_bin).lower().endswith(('.cmd','.bat')):
+   cmd=['cmd.exe','/c',codex_bin,'app-server']
+  self._stderr_tail=collections.deque(maxlen=12)
+  self.proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1,env=env,**_win_no_window_kwargs())
   self.lock=threading.Lock();self.pending={};self.events=queue.Queue();self.counter=0;self.thread_id=None;self.cwd=str(Path(cwd).resolve())
+  threading.Thread(target=self._read_stderr,daemon=True).start()
   threading.Thread(target=self.read,daemon=True).start()
   try:
-   self.call('initialize',{'clientInfo':{'name':'voport_voice','version':'0.1.0'}},timeout=15)
+   self.call('initialize',{'clientInfo':{'name':'voport_voice','version':'0.1.0'}},timeout=20)
    self.send({'method':'initialized','params':{}})
   except Exception:
    self.close()
    raise
+ def _read_stderr(self):
+  if not self.proc.stderr:return
+  try:
+   for line in self.proc.stderr:
+    s=line.strip()
+    if s:self._stderr_tail.append(s[:240])
+  except Exception:
+   pass
+ def _disconnect_message(self):
+  tail=' | '.join(list(self._stderr_tail)[-3:]).strip()
+  if tail:return f'Codex server disconnected: {tail}'
+  return 'Codex server disconnected'
  def send(self,data):
   with self.lock:self.proc.stdin.write(json.dumps(data)+'\n');self.proc.stdin.flush()
  def read(self):
   try:
    for line in self.proc.stdout:
-    d=json.loads(line)
+    try:d=json.loads(line)
+    except Exception:continue
     if 'id' in d and 'method' not in d:
      q=self.pending.get(d['id'])
      if q:q.put(d)
@@ -43,7 +63,8 @@ class Codex:
      self.send({'id':d['id'],'error':{'code':-32601,'message':'Voice companion supports conversation only; use the Mac for approvals.'}})
     else:self.events.put(d)
   finally:
-   for q in list(self.pending.values()):q.put({'error':{'message':'Codex server disconnected'}})
+   msg=self._disconnect_message()
+   for q in list(self.pending.values()):q.put({'error':{'message':msg}})
  def call(self,method,params,timeout=45):
   with self.lock:
    self.counter+=1;i=self.counter;q=queue.Queue();self.pending[i]=q
@@ -52,7 +73,7 @@ class Codex:
    if 'error' in r:raise RuntimeError(r['error'].get('message','Codex error'))
    return r['result']
   finally:self.pending.pop(i,None)
- def usage(self):return self.call('account/rateLimits/read',{},timeout=20)
+ def usage(self):return self.call('account/rateLimits/read',{},timeout=25)
  def account(self):return self.call('account/read',{},timeout=10)
  def chat(self,text):
   if self.thread_id is None:
