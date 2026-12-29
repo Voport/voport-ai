@@ -5585,6 +5585,14 @@
       "ja": "トークン認証済み",
       "ko": "토큰 페어링됨",
       "es": "Token vinculado"
+    },
+    "pair.cross_origin_hint": {
+      "zh-CN": "浏览器限制跨电脑直接配对，请用系统相机扫描目标电脑二维码打开，或使用 VoPort App 扫码",
+      "zh-TW": "瀏覽器限制跨電腦直接配對，請用系統相機掃描目標電腦 QR Code 開啟，或使用 VoPort App 掃碼",
+      "en": "Browser security blocks cross-host pairing. Scan the target PC QR with your camera or use the VoPort app.",
+      "ja": "ブラウザの制限により別ホストと直接ペアリングできません。カメラまたはVoPortアプリでスキャンしてください。",
+      "ko": "브라우저 보안 정책으로 다른 PC와 직접 페어링할 수 없습니다. 카메라 또는 VoPort 앱으로 스캔하세요.",
+      "es": "El navegador bloquea el emparejamiento entre equipos distintos. Escanea el QR con la cámara o usa la app VoPort."
     }
   }
 }

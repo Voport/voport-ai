@@ -5371,6 +5371,11 @@
             exchanged = d;
             break;
           }
+          if (d && d.error_code === "cross_origin_blocked") {
+            showSnack(t("pair.cross_origin_hint"), 5200);
+            showPairResultModal(targetDev, false);
+            return;
+          }
           if (d && d.error_code === "pair_code_invalid") {
             showSnack(t("pair.code_expired"), 4500);
             showPairResultModal(targetDev, false);

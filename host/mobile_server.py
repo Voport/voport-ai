@@ -1420,6 +1420,7 @@ class MobileCompanionState:
         client_name: str = "",
         client_version: str = "",
         ip: str = "",
+        record_failure: bool = True,
     ) -> tuple[bool, int, str, str]:
         """Verify either an independent per-device token (`vpdev_...`) or legacy master token.
 
@@ -1445,7 +1446,8 @@ class MobileCompanionState:
                 self.clear_auth_failures(ip)
                 self.record_connected_client(dev["client_id"], dev["name"], ip, client_version=client_version)
                 return True, 200, "", ""
-            self.record_auth_failure(ip)
+            if record_failure:
+                self.record_auth_failure(ip)
             return (
                 False,
                 403,
@@ -1467,7 +1469,8 @@ class MobileCompanionState:
                 self.record_connected_client(client_id, client_name, ip, client_version=client_version)
             return True, 200, "", ""
 
-        self.record_auth_failure(ip)
+        if record_failure:
+            self.record_auth_failure(ip)
         return False, 401, "invalid_token", "访问令牌无效或已升级为独立设备令牌，请重新扫码配对"
 
     def pair_info(self, port: int, preferred_host: str | None = None) -> dict[str, Any]:
@@ -5008,13 +5011,30 @@ def make_handler(state: MobileCompanionState, http_port: int):
             # per-IP rate-limit buckets unless the caller already proves a valid custom token header
             # (browsers cannot send custom X-VoPort-Token headers from cross-site <form>/no-cors attacks,
             # while legitimate multi-device Web/PWA switching still sends its paired device token).
-            if is_cross_site and not supplied:
-                self._send_json(
-                    {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
-                    status=403,
-                    allow_cors=False,
+            if is_cross_site:
+                if not supplied:
+                    self._send_json(
+                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
+                        status=403,
+                        allow_cors=False,
+                    )
+                    return False
+                ok_cs, _st_cs, _err_cs, _code_cs = state.verify_request_token(
+                    supplied,
+                    client_id=cid,
+                    client_name=cname,
+                    client_version=cver,
+                    ip=ip,
+                    record_failure=False,
                 )
-                return False
+                if not ok_cs:
+                    self._send_json(
+                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
+                        status=403,
+                        allow_cors=False,
+                    )
+                    return False
+                return True
             allowed, retry_after = state.check_auth_rate_limit(ip)
             if not allowed:
                 self._send_json(
@@ -5026,18 +5046,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     status=429,
                 )
                 return False
-            if is_cross_site and supplied:
-                ok_cs, st_cs, err_cs, code_cs = state.verify_request_token(
-                    supplied, client_id=cid, client_name=cname, client_version=cver, ip=ip
-                )
-                if not ok_cs:
-                    self._send_json(
-                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
-                        status=403,
-                        allow_cors=False,
-                    )
-                    return False
-                return True
             ok, status_code, err_code, err_msg = state.verify_request_token(
                 supplied,
                 client_id=cid,
@@ -5106,10 +5114,19 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 pass
 
         def do_OPTIONS(self) -> None:
+            parsed = urlparse(self.path)
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name, X-VoPort-Client-Version")
+            # Never emit wildcard CORS preflight on localhost-only or pairing endpoints
+            if not parsed.path.startswith("/api/local-") and parsed.path not in (
+                "/api/pair-exchange",
+                "/api/pair-info",
+                "/api/pair-rotate",
+                "/api/pair-disable",
+                "/api/reply-media",
+            ):
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, X-VoPort-Token, X-Passport-Token, X-VoPort-Client-Id, X-VoPort-Client-Name, X-VoPort-Client-Version")
             self.send_header("Connection", "close")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -5248,28 +5265,54 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 return
             if parsed.path == "/api/reply-media":
                 qs = parse_qs(parsed.query)
-                # Always require token auth when enabled (supports independent device tokens & legacy token)
                 cid_m, cname_m, ip_m = self._client_identity()
-                allowed_m, retry_m = state.check_auth_rate_limit(ip_m)
-                if not allowed_m:
-                    self._send_json({"ok": False, "error_code": "rate_limited", "error": f"Too many attempts, retry in {retry_m}s"}, status=429, allow_cors=False)
-                    return
-                if state.auth_token:
-                    supplied = (
-                        self.headers.get("X-VoPort-Token")
-                        or self.headers.get("X-Passport-Token")
-                        or (qs.get("token") or [""])[0]
-                        or ""
-                    ).strip()
-                    ok_m, status_m, _, _ = state.verify_request_token(
-                        supplied,
+                is_cross_site_m = self._is_cross_site_browser_origin()
+                header_tok_m = (
+                    self.headers.get("X-VoPort-Token")
+                    or self.headers.get("X-Passport-Token")
+                    or ""
+                ).strip()
+                if is_cross_site_m:
+                    # Block cross-site <img>/CSRF probes WITHOUT charging the per-IP auth lockout bucket.
+                    # Cross-site requests may never authenticate via ?token= query param.
+                    if not header_tok_m:
+                        self._send_json(
+                            {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站媒体请求"},
+                            status=403,
+                            allow_cors=False,
+                        )
+                        return
+                    ok_m, _, _, _ = state.verify_request_token(
+                        header_tok_m,
                         client_id=cid_m,
                         client_name=cname_m,
                         ip=ip_m,
+                        record_failure=False,
                     )
                     if not ok_m:
-                        self._send_json({"ok": False, "error": "Unauthorized"}, status=status_m, allow_cors=False)
+                        self._send_json(
+                            {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站媒体请求"},
+                            status=403,
+                            allow_cors=False,
+                        )
                         return
+                else:
+                    # Always require token auth when enabled (supports independent device tokens & legacy token)
+                    allowed_m, retry_m = state.check_auth_rate_limit(ip_m)
+                    if not allowed_m:
+                        self._send_json({"ok": False, "error_code": "rate_limited", "error": f"Too many attempts, retry in {retry_m}s"}, status=429, allow_cors=False)
+                        return
+                    if state.auth_token:
+                        supplied = (header_tok_m or (qs.get("token") or [""])[0] or "").strip()
+                        ok_m, status_m, _, _ = state.verify_request_token(
+                            supplied,
+                            client_id=cid_m,
+                            client_name=cname_m,
+                            ip=ip_m,
+                        )
+                        if not ok_m:
+                            self._send_json({"ok": False, "error": "Unauthorized"}, status=status_m, allow_cors=False)
+                            return
                 raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
                 if raw_p.lower().startswith("file://"):
                     raw_p = raw_p[7:]

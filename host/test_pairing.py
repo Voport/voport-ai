@@ -843,6 +843,51 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertIn("RR_OK", proc.stdout)
 
+    def test_s1_s2_cross_site_forged_header_and_reply_media_never_lock_out(self):
+        orig_tok = self.state.auth_token
+        self.state.auth_token = "test-master-tok"
+        self.state.clear_auth_failures("127.0.0.1")
+        try:
+            code, _ = self.state.issue_pair_code(ttl_sec=60.0)
+            ex = self.state.exchange_pair_code(code, client_id="s1s2_ok_dev", client_name="OK", ip="127.0.0.1")
+            valid_tok = ex["device_token"]
+
+            # S1: 12 cross-site requests carrying a forged X-VoPort-Token must ALL return 403 (never 429)
+            for _ in range(12):
+                st, _, _ = self._req(
+                    "GET",
+                    "/api/sessions",
+                    headers={
+                        "Origin": "https://evil.example",
+                        "X-VoPort-Token": "vpdev_forged_garbage",
+                    },
+                )
+                self.assertEqual(st, 403)
+            # Subsequent legitimate request from 127.0.0.1 must still succeed 200
+            st_ok, _, _ = self._req("GET", "/api/sessions", headers={"X-VoPort-Token": valid_tok})
+            self.assertEqual(st_ok, 200)
+
+            # S2: 12 cross-site <img>-style /api/reply-media?path=x&token=bad must ALL return 403 (never 429)
+            for _ in range(12):
+                st_m, _, _ = self._req(
+                    "GET",
+                    "/api/reply-media?path=x&token=bad",
+                    headers={"Origin": "https://evil.example"},
+                )
+                self.assertEqual(st_m, 403)
+            st_ok2, _, _ = self._req("GET", "/api/sessions", headers={"X-VoPort-Token": valid_tok})
+            self.assertEqual(st_ok2, 200)
+
+            # S1/S2: OPTIONS preflight on /api/reply-media and /api/pair-exchange must NOT emit ACAO: *
+            for pth in ("/api/reply-media", "/api/pair-exchange", "/api/local-clients"):
+                st_o, hdrs_o, _ = self._req("OPTIONS", pth, headers={"Origin": "https://evil.example"})
+                self.assertEqual(st_o, 204)
+                hdrs_low = {k.lower(): v for k, v in hdrs_o.items()}
+                self.assertNotIn("access-control-allow-origin", hdrs_low)
+        finally:
+            self.state.auth_token = orig_tok
+            self.state.clear_auth_failures("127.0.0.1")
+
 
 if __name__ == "__main__":
     unittest.main()
