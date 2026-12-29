@@ -285,6 +285,8 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   );
   assert.match(angleAmpOut, /<img class="md-img" src="https:\/\/example\.com\/a\.png\?w=1&amp;h=2" alt="chart"/);
   assert.match(angleAmpOut, /<a class="md-link" href="https:\/\/example\.com\/\?a=1&amp;b=2" data-ext-url="https:\/\/example\.com\/\?a=1&amp;b=2">docs<\/a>/);
+  // Regression (L2): escapeHtml must escape single quotes too
+  assert.equal(sandbox.escapeHtml("a'b\"c<d>&e"), "a&#39;b&quot;c&lt;d&gt;&amp;e");
 
   // Regression: inline triple backticks (e.g. ` ``` ` or `` ``` ``) must NOT open a fenced code block
   const inlineTicksMd = [

@@ -1096,6 +1096,77 @@ class TestPairingServerEndpoints(unittest.TestCase):
             self.state.register_reply_docs_from_result({"turns": [{"role": "assistant", "text": links[0]}]})
             self.assertTrue(self.state.is_reply_doc_allowed(report))
 
+    def test_low_severity_hardening_l8_l11_l19(self):
+        # L8: cross-site GET /api/pair-info must return 403 and NOT mint a new pair code
+        before_codes = dict(self.state._pair_codes)
+        st_cs, _, _ = self._req(
+            "GET",
+            "/api/pair-info",
+            headers={"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
+        )
+        self.assertEqual(st_cs, 403)
+        self.assertEqual(dict(self.state._pair_codes), before_codes)
+
+        # L11: non-ASCII token with legacy master token enabled must return 401 cleanly (no 500 TypeError)
+        orig_tok = self.state.auth_token
+        orig_env = os.environ.get("VOPORT_ALLOW_LEGACY_MASTER_TOKEN")
+        try:
+            self.state.auth_token = "ascii-master-token"
+            os.environ["VOPORT_ALLOW_LEGACY_MASTER_TOKEN"] = "1"
+            ok, status, err_code, _ = self.state.verify_request_token(
+                "令牌中文测试", ip="127.0.0.99", record_failure=False
+            )
+            self.assertFalse(ok)
+            self.assertEqual(status, 401)
+            self.assertEqual(err_code, "invalid_token")
+        finally:
+            self.state.auth_token = orig_tok
+            if orig_env is None:
+                os.environ.pop("VOPORT_ALLOW_LEGACY_MASTER_TOKEN", None)
+            else:
+                os.environ["VOPORT_ALLOW_LEGACY_MASTER_TOKEN"] = orig_env
+
+        # L19: transient exception during dispatch_due_hosted_queues must re-queue item for retry
+        import time as _time
+        orig_get_sessions = self.state.get_sessions
+        orig_inject = self.state._inject_text
+        orig_resolve = self.state._resolve_agent
+        qkey = self.state._composer_queue_key("codex", "codex:sess-l19")
+        store = self.state._get_pending_queue_store()
+        try:
+            self.state.get_sessions = lambda force=False: {
+                "sessions": [{"id": "codex:sess-l19", "raw_session_id": "sess-l19", "lifecycle": "idle"}]
+            }
+            self.state._resolve_agent = lambda aid: {"id": "codex", "name": "Codex"}
+
+            def _boom(**_kw):
+                raise RuntimeError("transient desktop error")
+
+            self.state._inject_text = _boom
+            with self.state._get_queue_lock():
+                store[qkey] = [{
+                    "id": "q_l19_test",
+                    "agent": "codex",
+                    "session_id": "codex:sess-l19",
+                    "text": "keep me",
+                    "hosted": True,
+                    "sent_epoch": _time.time(),
+                    "_idle_streak": 2,
+                }]
+            res = self.state.dispatch_due_hosted_queues(min_idle_polls=1)
+            self.assertEqual(len(res), 1)
+            self.assertFalse(res[0]["ok"])
+            with self.state._get_queue_lock():
+                remaining = list(store.get(qkey) or [])
+                store.pop(qkey, None)
+            self.assertEqual(len(remaining), 1)
+            self.assertEqual(remaining[0]["id"], "q_l19_test")
+            self.assertEqual(remaining[0]["_retry_count"], 1)
+        finally:
+            self.state.get_sessions = orig_get_sessions
+            self.state._inject_text = orig_inject
+            self.state._resolve_agent = orig_resolve
+
 
 if __name__ == "__main__":
     unittest.main()

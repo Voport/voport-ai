@@ -932,6 +932,30 @@ public class MainActivity extends Activity {
     }
 
     private final class NativeBridge {
+        private boolean isTrustedBridgeCaller() {
+            final String[] holder = new String[1];
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                holder[0] = webView != null ? webView.getUrl() : null;
+            } else {
+                final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+                runOnUiThread(() -> {
+                    try {
+                        holder[0] = webView != null ? webView.getUrl() : null;
+                    } finally {
+                        latch.countDown();
+                    }
+                });
+                try {
+                    latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+            String u = holder[0];
+            return u != null && u.startsWith("file:///android_asset/www/");
+        }
+
         @JavascriptInterface
         public boolean isSystemDark() {
             return isSystemDarkMode();
@@ -965,11 +989,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getPref(String key, String fallback) {
+            if (!isTrustedBridgeCaller()) return fallback != null ? fallback : "";
             return prefs.getString(key, fallback);
         }
 
         @JavascriptInterface
         public void setPref(String key, String value) {
+            if (!isTrustedBridgeCaller()) return;
             prefs.edit().putString(key, value).apply();
         }
 
@@ -994,6 +1020,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void httpRequestWithToken(String id, String method, String urlStr, String bodyJson, int timeoutMs, String token) {
+            if (!isTrustedBridgeCaller()) return;
             executor.execute(() -> {
                 HttpURLConnection conn = null;
                 try {
@@ -1043,6 +1070,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void startQrScan() {
+            if (!isTrustedBridgeCaller()) return;
             if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
                 evalJs("window.onNativeQrError && window.onNativeQrError(" + jsQuote("当前设备没有可用的摄像头") + ");");
                 return;
@@ -1057,6 +1085,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void discoverLan(int port, int timeoutMs) {
+            if (!isTrustedBridgeCaller()) return;
             executor.execute(() -> {
                 JSONArray foundArr = new JSONArray();
                 Set<String> seenHosts = new LinkedHashSet<>();
@@ -1383,6 +1412,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void uploadContentUri(String reqId, String baseUrl, String token, String uriStr, String fileName, String thumb) {
+            if (!isTrustedBridgeCaller()) return;
             try {
                 Uri uri = Uri.parse(uriStr);
                 streamUriUpload(reqId, baseUrl, token, uri, fileName, thumb);
@@ -1394,6 +1424,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void pickSystemFile(String baseUrl, String token) {
+            if (!isTrustedBridgeCaller()) return;
             pendingUploadBaseUrl = baseUrl != null ? baseUrl : "";
             pendingUploadToken = token != null ? token : "";
             runOnUiThread(() -> {
@@ -1455,10 +1486,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openExternalUrl(String targetUrl) {
+            if (!isTrustedBridgeCaller()) return;
             if (targetUrl == null || targetUrl.trim().isEmpty()) return;
+            String clean = targetUrl.trim();
+            if (!(clean.startsWith("http://") || clean.startsWith("https://"))) return;
             runOnUiThread(() -> {
                 try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl.trim()));
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(clean));
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(intent);
                 } catch (Exception ignored) {}
@@ -1473,6 +1507,7 @@ public class MainActivity extends Activity {
             String expectedSha256,
             String versionTag
         ) {
+            if (!isTrustedBridgeCaller()) return;
             executor.execute(() -> {
                 java.io.File updatesDir = new java.io.File(getCacheDir(), "updates");
                 if (!updatesDir.exists()) updatesDir.mkdirs();
@@ -1595,6 +1630,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void stopAudioAndUploadWithToken(String uploadUrl, String token) {
+            if (!isTrustedBridgeCaller()) return;
             executor.execute(() -> {
                 isRecording.set(false);
                 Thread t = recordThread;

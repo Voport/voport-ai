@@ -1456,7 +1456,7 @@ class MobileCompanionState:
             )
 
         allow_legacy_master = os.environ.get("VOPORT_ALLOW_LEGACY_MASTER_TOKEN") == "1"
-        if allow_legacy_master and tok and hmac.compare_digest(tok, master):
+        if allow_legacy_master and tok and master and hmac.compare_digest(tok.encode("utf-8"), master.encode("utf-8")):
             if client_id and self.is_client_revoked(client_id):
                 return (
                     False,
@@ -3616,6 +3616,7 @@ class MobileCompanionState:
             payload = item.get("dispatch_payload") or {}
             txt = str(payload.get("text") or item.get("text") or "").strip()
             if not txt:
+                print(f"[mobile] Dropped empty hosted queue item {item.get('id')} ({aid})", flush=True)
                 continue
             try:
                 agent_info = self._resolve_agent(aid)
@@ -3667,7 +3668,15 @@ class MobileCompanionState:
                 )
                 dispatched.append({"id": item.get("id"), "ok": bool(res.get("ok")), "result": res})
             except Exception as exc:
-                print(f"[mobile] Hosted queue dispatch error ({aid}): {exc}", flush=True)
+                retries = int(item.get("_retry_count") or 0) + 1
+                item["_retry_count"] = retries
+                item["_idle_streak"] = 0
+                item["last_error"] = str(exc)
+                if retries <= 2:
+                    with self._get_queue_lock():
+                        store.setdefault(qk, []).insert(0, item)
+                        self._save_persisted_hosted_queues_locked(store)
+                print(f"[mobile] Hosted queue dispatch error ({aid}, retry {retries}/2): {exc}", flush=True)
                 dispatched.append({"id": item.get("id"), "ok": False, "error": str(exc)})
         return dispatched
 
@@ -5451,6 +5460,13 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 return
             if parsed.path == "/api/pair-info":
                 if not self._require_localhost():
+                    return
+                if self._is_cross_site_browser_origin():
+                    self._send_json(
+                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站访问配对信息"},
+                        status=403,
+                        allow_cors=False,
+                    )
                     return
                 pref_host = qs.get("host", [""])[0].strip() or None
                 self._send_json(state.pair_info(http_port, preferred_host=pref_host), allow_cors=False)

@@ -206,7 +206,9 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
             pickSystemFile: function(baseUrl, token) { post("pickSystemFile", { baseUrl: String(baseUrl || ""), token: String(token || "") }); },
             getAppIconChoice: function() { return String(window.__vpState.appIconChoice || "cerulean"); },
             setAppIconChoice: function(choice) { window.__vpState.appIconChoice = String(choice || "cerulean"); return true; },
-            getBatteryInfo: function() { return String(window.__vpState.batteryJson || '{"level":-1,"charging":false}'); }
+            getBatteryInfo: function() { return String(window.__vpState.batteryJson || '{"level":-1,"charging":false}'); },
+            openExternalUrl: function(url) { post("openExternalUrl", { url: String(url || "") }); },
+            copyToClipboard: function(text) { post("copyToClipboard", { text: String(text || "") }); }
           };
           window.NativeBridge = bridge;
           window.AiPassportNative = bridge;
@@ -337,6 +339,21 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
             pendingUploadBaseUrl = payload["baseUrl"] as? String ?? ""
             pendingUploadToken = payload["token"] as? String ?? ""
             presentDocumentPicker()
+        case "openExternalUrl":
+            if let raw = (payload["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               let url = URL(string: raw),
+               let scheme = url.scheme?.lowercased(),
+               (scheme == "http" || scheme == "https") {
+                DispatchQueue.main.async {
+                    UIApplication.shared.open(url)
+                }
+            }
+        case "copyToClipboard":
+            if let text = payload["text"] as? String {
+                DispatchQueue.main.async {
+                    UIPasteboard.general.string = text
+                }
+            }
         default:
             break
         }
