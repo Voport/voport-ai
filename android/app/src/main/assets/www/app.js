@@ -2296,8 +2296,9 @@
       s = out;
     }
 
-    // 2. Markdown images: ![alt](src)
-    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (full, alt, rawUrl) => {
+    // 2. Markdown images: ![alt](src) and ![alt](<src with spaces>)
+    s = s.replace(/!\[([^\]]*)\]\((?:&lt;([^&]+?)&gt;|([^)\s]+))\)/g, (full, alt, angleUrl, plainUrl) => {
+      const rawUrl = (angleUrl || plainUrl || "").replace(/&amp;/g, "&").trim();
       const resolved = resolveReplyMediaSrc(rawUrl);
       if (!resolved) return full;
       const safeSrc = escapeHtml(resolved);

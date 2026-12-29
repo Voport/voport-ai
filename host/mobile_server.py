@@ -2350,7 +2350,7 @@ class MobileCompanionState:
         if not isinstance(res, dict):
             return
         candidates: list[str] = []
-        md_img_re = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)>?\s*\)")
+        md_img_re = re.compile(r"!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)")
         for turn in (res.get("turns") or []):
             if not isinstance(turn, dict):
                 continue
@@ -2359,7 +2359,9 @@ class MobileCompanionState:
                     candidates.append(str(img["src"]))
             txt = str(turn.get("text") or "")
             for m in md_img_re.finditer(txt):
-                candidates.append(m.group(1))
+                raw_img = m.group(1) or m.group(2) or ""
+                if raw_img:
+                    candidates.append(raw_img)
         if not candidates:
             return
         allowed = getattr(self, "_allowed_reply_media", None)
