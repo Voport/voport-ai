@@ -1126,7 +1126,9 @@ class TestPairingServerEndpoints(unittest.TestCase):
             else:
                 os.environ["VOPORT_ALLOW_LEGACY_MASTER_TOKEN"] = orig_env
 
-        # L19: transient exception during dispatch_due_hosted_queues must re-queue item for retry
+        # L19: transient exception during dispatch_due_hosted_queues must keep the item queued
+        # with a visible dispatch_error for manual handling — never auto-retry (avoids duplicate
+        # prompt delivery when the inject actually succeeded before raising).
         import time as _time
         orig_get_sessions = self.state.get_sessions
         orig_inject = self.state._inject_text
@@ -1161,7 +1163,8 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 store.pop(qkey, None)
             self.assertEqual(len(remaining), 1)
             self.assertEqual(remaining[0]["id"], "q_l19_test")
-            self.assertEqual(remaining[0]["_retry_count"], 1)
+            self.assertIn("transient desktop error", remaining[0].get("dispatch_error", ""))
+            self.assertNotIn("_retry_count", remaining[0])
         finally:
             self.state.get_sessions = orig_get_sessions
             self.state._inject_text = orig_inject

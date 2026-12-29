@@ -3941,7 +3941,7 @@
       return `
         <div class="sess-queue-item" data-queue-id="${qid}">
           <span class="compose-queue-idx mono">${escapeHtml(t("compose.queue_idx", { n: idx + 1 }))}</span>
-          <span class="compose-queue-text">${escapeHtml(qtxt || "排队消息")}</span>
+          <span class="compose-queue-text">${escapeHtml(qtxt || "排队消息")}${q.dispatch_error ? `<br><strong>投递失败：${escapeHtml(String(q.dispatch_error))}</strong>` : ""}</span>
           <button type="button" class="sess-steer-bolt" data-steer-id="${qid}" data-steer-text="${escapeHtml(qtxt)}" data-steer-sess="${escapeHtml(sess.id)}" data-steer-title="${escapeHtml(sess.title || "")}" data-steer-agent="${aid}" title="打断当前任务并直接发送">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
             <span>${escapeHtml(t("compose.queue_send_now"))}</span>

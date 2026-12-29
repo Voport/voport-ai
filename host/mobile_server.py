@@ -602,30 +602,35 @@ def load_agent_catalog() -> list[dict[str, Any]]:
         cli_name = item.get("cli") or ""
         cli_found = bool(cli_name and resolve_binary(cli_name))
         existing_app: Path | None = None
-        for p in item.get("app_paths") or []:
-            cand = Path(p)
-            if cand.exists():
-                existing_app = cand
-                break
-            if sys.platform == "darwin" and str(p).startswith("/Applications/"):
-                user_cand = Path.home() / "Applications" / str(p)[len("/Applications/"):]
-                if user_cand.exists():
-                    existing_app = user_cand
-                    break
-        app_found = (existing_app is not None) or _win_app_installed(item["id"])
         bundle_id = item.get("bundle_id") or ""
-        if existing_app is not None and sys.platform == "darwin":
-            plist_path = existing_app / "Contents" / "Info.plist"
-            if plist_path.is_file():
-                try:
-                    import plistlib
-
-                    plist_data = plistlib.loads(plist_path.read_bytes())
-                    real_bid = str(plist_data.get("CFBundleIdentifier") or "").strip()
-                    if real_bid:
-                        bundle_id = real_bid
-                except Exception:
-                    pass
+        discovered_bundle_id = ""
+        for p in item.get("app_paths") or []:
+            candidates = [Path(p)]
+            if sys.platform == "darwin" and str(p).startswith("/Applications/"):
+                candidates.append(Path.home() / "Applications" / str(p)[len("/Applications/"):])
+            for cand in candidates:
+                if not cand.exists():
+                    continue
+                real_bid = ""
+                if sys.platform == "darwin":
+                    try:
+                        import plistlib
+                        plist_data = plistlib.loads((cand / "Contents" / "Info.plist").read_bytes())
+                        real_bid = str(plist_data.get("CFBundleIdentifier") or "").strip()
+                    except Exception:
+                        pass
+                if existing_app is None:
+                    existing_app = cand
+                    discovered_bundle_id = real_bid
+                if real_bid and real_bid == bundle_id:
+                    existing_app = cand
+                    discovered_bundle_id = real_bid
+                    break
+            if discovered_bundle_id and discovered_bundle_id == bundle_id:
+                break
+        app_found = (existing_app is not None) or _win_app_installed(item["id"])
+        if discovered_bundle_id:
+            bundle_id = discovered_bundle_id
         enriched.append(
             {
                 "id": item["id"],
@@ -3454,6 +3459,8 @@ class MobileCompanionState:
             return items
         matched_idx = -1
         for idx, item in enumerate(items):
+            if item.get("hosted"):
+                break  # Not yet delivered by the server; never infer success from a preview.
             qtxt = str(item.get("text") or "").strip()
             if not cls._queue_text_matches_prompt(qtxt, active_prompt):
                 continue
@@ -3584,6 +3591,10 @@ class MobileCompanionState:
                 head = arr[0]
                 if not head.get("hosted"):
                     continue
+                # A failed or ambiguous delivery requires an explicit user action;
+                # retrying automatically could send the same prompt twice.
+                if head.get("dispatch_error"):
+                    continue
                 if (now_epoch - float(head.get("sent_epoch") or 0)) > QUEUE_MAX_AGE_SEC:
                     arr.pop(0)
                     mutated = True
@@ -3647,20 +3658,10 @@ class MobileCompanionState:
                     )
                     continue
                 if not res.get("ok"):
-                    retries = int(item.get("_retry_count") or 0) + 1
-                    item["_retry_count"] = retries
-                    item["_idle_streak"] = 0
-                    item["last_error"] = str(res.get("error") or res.get("error_code") or "dispatch_failed")
-                    if retries <= 2:
-                        with self._get_queue_lock():
-                            store.setdefault(qk, []).insert(0, item)
-                            self._save_persisted_hosted_queues_locked(store)
-                    print(
-                        f"[mobile] Hosted queue item {item.get('id')} failed (retry {retries}/2, code={res.get('error_code')}): {item['last_error']}",
-                        flush=True,
-                    )
-                    dispatched.append({"id": item.get("id"), "ok": False, "error": item["last_error"], "result": res})
-                    continue
+                    item["dispatch_error"] = str(res.get("error") or "投递失败，请检查后手动处理")
+                    with self._get_queue_lock():
+                        store.setdefault(qk, []).insert(0, item)
+                        self._save_persisted_hosted_queues_locked(store)
                 self._invalidate_composer_cache(aid)
                 print(
                     f"[mobile] Auto-dispatched hosted queue item {item.get('id')} -> {aid}:{item.get('session_id')} (ok={res.get('ok')})",
@@ -3668,15 +3669,12 @@ class MobileCompanionState:
                 )
                 dispatched.append({"id": item.get("id"), "ok": bool(res.get("ok")), "result": res})
             except Exception as exc:
-                retries = int(item.get("_retry_count") or 0) + 1
-                item["_retry_count"] = retries
-                item["_idle_streak"] = 0
-                item["last_error"] = str(exc)
-                if retries <= 2:
-                    with self._get_queue_lock():
-                        store.setdefault(qk, []).insert(0, item)
-                        self._save_persisted_hosted_queues_locked(store)
-                print(f"[mobile] Hosted queue dispatch error ({aid}, retry {retries}/2): {exc}", flush=True)
+                item["dispatch_error"] = str(exc) or "投递状态未知，请检查后手动处理"
+                with self._get_queue_lock():
+                    store.setdefault(qk, []).insert(0, item)
+                    self._save_persisted_hosted_queues_locked(store)
+                self._invalidate_composer_cache(aid)
+                print(f"[mobile] Hosted queue dispatch error ({aid}): {exc}", flush=True)
                 dispatched.append({"id": item.get("id"), "ok": False, "error": str(exc)})
         return dispatched
 
@@ -3818,7 +3816,7 @@ class MobileCompanionState:
             cleaned_list: list[dict[str, Any]] = []
             for item in store.get(qk, []):
                 age = now_epoch - float(item.get("sent_epoch") or 0)
-                if age > QUEUE_MAX_AGE_SEC:
+                if age > QUEUE_MAX_AGE_SEC and not item.get("dispatch_error"):
                     continue
                 if item.get("hosted"):
                     # Host-managed queue items stay queued until dispatched or explicitly cancelled.
@@ -3942,7 +3940,7 @@ class MobileCompanionState:
             kept: list[dict[str, Any]] = []
             for item in store.get(qk, []):
                 age = now_epoch - float(item.get("sent_epoch") or 0)
-                if age > QUEUE_MAX_AGE_SEC:
+                if age > QUEUE_MAX_AGE_SEC and not item.get("dispatch_error"):
                     continue
                 if item.get("hosted"):
                     kept.append(item)
