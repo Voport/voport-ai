@@ -40,8 +40,9 @@ class CliDiscoveryAndVersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             fake_bin = Path(td) / ".local" / "bin"
             fake_bin.mkdir(parents=True)
+            minimal_path = os.pathsep.join(["/usr/bin", "/bin"])
             with mock.patch("cli_discovery.Path.home", return_value=Path(td)):
-                env = cli_discovery.build_enriched_path_env({"PATH": "/usr/bin:/bin"})
+                env = cli_discovery.build_enriched_path_env({"PATH": minimal_path})
             parts = env["PATH"].split(os.pathsep)
             self.assertEqual(parts[0], "/usr/bin")
             self.assertIn(str(fake_bin), parts)

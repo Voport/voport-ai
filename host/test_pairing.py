@@ -1014,12 +1014,12 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 self.assertEqual(json.loads(raw_b_cs.decode("utf-8")).get("error_code"), "doc_forbidden")
 
                 # S4' root allowlist: verify non-temp/non-cwd path is rejected unless passed as session cwd
-                fake_home = Path("/Users/nonexistent_voport_test_home")
-                outside_doc = Path("/opt/unrelated_voport_test/notes.md")
+                fake_home = Path("/Users/nonexistent_voport_test_home").resolve()
+                outside_doc = Path("/opt/unrelated_voport_test/notes.md").resolve()
                 self.assertFalse(self.state._is_in_allowed_reply_doc_root(outside_doc))
                 self.assertTrue(
                     self.state._is_in_allowed_reply_doc_root(
-                        outside_doc, extra_roots=[Path("/opt/unrelated_voport_test")]
+                        outside_doc, extra_roots=[Path("/opt/unrelated_voport_test").resolve()]
                     )
                 )
                 self.assertFalse(
