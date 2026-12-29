@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
     private volatile float lastInsetNavBottomDp = 18f;
     private volatile float lastInsetImeBottomDp = 0f;
     private volatile boolean pageLoaded = false;
+    private volatile String currentMainFrameUrl = "file:///android_asset/www/index.html";
     private volatile boolean pendingQrScan = false;
     private volatile String pendingOpenTab = "";
     private volatile boolean deskModeEnabled = false;
@@ -185,7 +186,13 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                currentMainFrameUrl = url != null ? url : "";
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                currentMainFrameUrl = url != null ? url : currentMainFrameUrl;
                 pageLoaded = true;
                 pushInsetsToJs();
                 applySystemBarAppearance(isSystemDarkMode());
@@ -933,27 +940,20 @@ public class MainActivity extends Activity {
 
     private final class NativeBridge {
         private boolean isTrustedBridgeCaller() {
-            final String[] holder = new String[1];
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                holder[0] = webView != null ? webView.getUrl() : null;
-            } else {
-                final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-                runOnUiThread(() -> {
-                    try {
-                        holder[0] = webView != null ? webView.getUrl() : null;
-                    } finally {
-                        latch.countDown();
-                    }
-                });
-                try {
-                    latch.await(500, java.util.concurrent.TimeUnit.MILLISECONDS);
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
-            }
-            String u = holder[0];
+            // Read volatile main-frame URL without blocking JavaBridge on the UI thread
+            // (runOnUiThread + CountDownLatch deadlocks synchronous JS calls on Android WebView).
+            String u = currentMainFrameUrl;
             return u != null && u.startsWith("file:///android_asset/www/");
+        }
+
+        @JavascriptInterface
+        public String getI18nPackJson() {
+            if (!isTrustedBridgeCaller()) return "";
+            try (InputStream is = getAssets().open("www/i18n/voport_i18n.json")) {
+                return readAll(is);
+            } catch (Exception ignored) {
+                return "";
+            }
         }
 
         @JavascriptInterface

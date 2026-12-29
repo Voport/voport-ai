@@ -17,7 +17,24 @@
   const DEFAULT_LOCALE = "en";
   let PACK = { default_locale: DEFAULT_LOCALE, supported_locales: SUPPORTED, locale_names: {}, messages: {} };
 
+  function getBridge() {
+    return window.NativeBridge || window.VoPortNative || null;
+  }
+
   function loadPackSync() {
+    try {
+      const nb = getBridge();
+      if (nb && typeof nb.getI18nPackJson === "function") {
+        const raw = nb.getI18nPackJson();
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.messages) {
+            PACK = parsed;
+            return;
+          }
+        }
+      }
+    } catch (_) {}
     try {
       const xhr = new XMLHttpRequest();
       xhr.open("GET", "i18n/voport_i18n.json", false);
@@ -50,8 +67,9 @@
 
   function detectSystemLocale() {
     try {
-      if (window.VoPortNative && typeof window.VoPortNative.getSystemLocale === "function") {
-        const nativeTag = window.VoPortNative.getSystemLocale();
+      const nb = getBridge();
+      if (nb && typeof nb.getSystemLocale === "function") {
+        const nativeTag = nb.getSystemLocale();
         if (nativeTag) return normalizeLocaleTag(nativeTag);
       }
     } catch (_) {}
@@ -61,8 +79,9 @@
 
   function getSavedChoice() {
     try {
-      const v = (window.VoPortNative && typeof window.VoPortNative.getPref === "function")
-        ? window.VoPortNative.getPref("ui_language", "auto")
+      const nb = getBridge();
+      const v = (nb && typeof nb.getPref === "function")
+        ? nb.getPref("ui_language", "auto")
         : (localStorage.getItem("ui_language") || "auto");
       return (v === "auto" || SUPPORTED.includes(v)) ? v : "auto";
     } catch (_) {
@@ -73,8 +92,9 @@
   function saveChoice(choice) {
     const clean = (choice === "auto" || SUPPORTED.includes(choice)) ? choice : "auto";
     try {
-      if (window.VoPortNative && typeof window.VoPortNative.setPref === "function") {
-        window.VoPortNative.setPref("ui_language", clean);
+      const nb = getBridge();
+      if (nb && typeof nb.setPref === "function") {
+        nb.setPref("ui_language", clean);
       }
     } catch (_) {}
     try { localStorage.setItem("ui_language", clean); } catch (_) {}
