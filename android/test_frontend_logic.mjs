@@ -279,6 +279,13 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   assert.match(out, /md-diff-add[\s\S]*\+new line/);
   assert.match(out, /md-diff-del[\s\S]*-old line/);
 
+  // Regression: angle-bracket images/links with query strings containing & must render cleanly
+  const angleAmpOut = sandbox.renderSimpleMarkdown(
+    "![chart](<https://example.com/a.png?w=1&h=2>) 和 [docs](<https://example.com/?a=1&b=2>)"
+  );
+  assert.match(angleAmpOut, /<img class="md-img" src="https:\/\/example\.com\/a\.png\?w=1&amp;h=2" alt="chart"/);
+  assert.match(angleAmpOut, /<a class="md-link" href="https:\/\/example\.com\/\?a=1&amp;b=2" data-ext-url="https:\/\/example\.com\/\?a=1&amp;b=2">docs<\/a>/);
+
   // Regression: inline triple backticks (e.g. ` ``` ` or `` ``` ``) must NOT open a fenced code block
   const inlineTicksMd = [
     "1. 第一项：同时保留围栏代码块（` ``` `）和双反引号（`` ``` ``）内的示例。",

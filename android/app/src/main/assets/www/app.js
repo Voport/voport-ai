@@ -2296,8 +2296,8 @@
       s = out;
     }
 
-    // 2. Markdown images: ![alt](src) and ![alt](<src with spaces>)
-    s = s.replace(/!\[([^\]]*)\]\((?:&lt;([^&]+?)&gt;|([^)\s]+))\)/g, (full, alt, angleUrl, plainUrl) => {
+    // 2. Markdown images: ![alt](src) and ![alt](<src with spaces or &>)
+    s = s.replace(/!\[([^\]]*)\]\((?:&lt;(.+?)&gt;|([^)\s]+))\)/g, (full, alt, angleUrl, plainUrl) => {
       const rawUrl = (angleUrl || plainUrl || "").replace(/&amp;/g, "&").trim();
       const resolved = resolveReplyMediaSrc(rawUrl);
       if (!resolved) return full;
@@ -2328,7 +2328,7 @@
     );
 
     // 5a. Markdown angle-bracket links: [label](<https://... | file:///... | /abs/path>)
-    s = s.replace(/\[([^\]]+)\]\(&lt;([^&]+?)&gt;\)/g, (_m, label, rawUrl) => {
+    s = s.replace(/\[([^\]]+)\]\(&lt;(.+?)&gt;\)/g, (_m, label, rawUrl) => {
       const cleanUrl = rawUrl.replace(/&amp;/g, "&").trim();
       if (/^https?:\/\//i.test(cleanUrl)) {
         const safeUrl = escapeHtml(cleanUrl);

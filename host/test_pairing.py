@@ -958,27 +958,95 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 self.assertFalse(body.get("truncated"))
                 self.assertNotIn("access-control-allow-origin", {k.lower() for k in hdrs})
 
-                # Unreferenced .md, .env, .py, and S4 sensitive credential/config names are strictly blocked with 403
+                # Unreferenced .md, .env, .py, and S4/S4' sensitive credential/config names are strictly blocked with 403
                 s4_blocked = []
-                for fname in (".credentials.json", "oauth_creds.json", "hosts.yml", "credentials.toml", "config.toml"):
+                for fname in (
+                    ".credentials.json",
+                    "oauth_creds.json",
+                    "hosts.yml",
+                    "credentials.toml",
+                    "config.toml",
+                    ".mcp.json",
+                    "mcp.json",
+                    "claude_desktop_config.json",
+                    "foo_config.json",
+                    "secrets.yaml",
+                    "secrets.yml",
+                    "secrets.toml",
+                ):
                     fp = root / fname
                     fp.write_text("SECRET=1", encoding="utf-8")
                     s4_blocked.append(fp)
-                gh_dir = root / ".config" / "gh"
-                gh_dir.mkdir(parents=True)
-                gh_hosts = gh_dir / "hosts.yml"
-                gh_hosts.write_text("oauth_token: gho_secret", encoding="utf-8")
-                s4_blocked.append(gh_hosts)
+                for rel_dir, fname in (
+                    (".config/gh", "hosts.yml"),
+                    (".gemini", "settings.json"),
+                    (".cursor", "mcp.json"),
+                    ("Application Support/Claude", "claude_desktop_config.json"),
+                    (".vscode", "settings.json"),
+                ):
+                    dd = root / rel_dir
+                    dd.mkdir(parents=True, exist_ok=True)
+                    df = dd / fname
+                    df.write_text("SECRET=1", encoding="utf-8")
+                    s4_blocked.append(df)
 
                 self.state.register_reply_docs_from_result({
                     "turns": [{"role": "assistant", "text": " ".join(f"[f](file://{p})" for p in s4_blocked)}]
                 })
 
+                from urllib.parse import quote as _url_quote
                 for blocked in (unlisted_md, env_file, py_file, *s4_blocked):
-                    st_b, _, _ = self._req(
-                        "GET", f"/api/reply-doc?path={blocked}", headers={"X-VoPort-Token": dev_tok}
+                    q_b = _url_quote(str(blocked), safe="")
+                    st_b, hdrs_b, _ = self._req(
+                        "GET", f"/api/reply-doc?path={q_b}", headers={"X-VoPort-Token": dev_tok}
                     )
                     self.assertEqual(st_b, 403, msg=f"Expected 403 for {blocked}")
+                    self.assertNotIn("access-control-allow-origin", {k.lower() for k in hdrs_b})
+
+                # Authenticated cross-site/file:// error responses must emit ACAO: * so Web/PWA can read error_code
+                st_b_cs, hdrs_b_cs, raw_b_cs = self._req(
+                    "GET",
+                    f"/api/reply-doc?path={unlisted_md}",
+                    headers={"Origin": "null", "X-VoPort-Token": dev_tok},
+                )
+                self.assertEqual(st_b_cs, 403)
+                self.assertEqual({k.lower(): v for k, v in hdrs_b_cs.items()}.get("access-control-allow-origin"), "*")
+                self.assertEqual(json.loads(raw_b_cs.decode("utf-8")).get("error_code"), "doc_forbidden")
+
+                # S4' root allowlist: verify non-temp/non-cwd path is rejected unless passed as session cwd
+                fake_home = Path("/Users/nonexistent_voport_test_home")
+                outside_doc = Path("/opt/unrelated_voport_test/notes.md")
+                self.assertFalse(self.state._is_in_allowed_reply_doc_root(outside_doc))
+                self.assertTrue(
+                    self.state._is_in_allowed_reply_doc_root(
+                        outside_doc, extra_roots=[Path("/opt/unrelated_voport_test")]
+                    )
+                )
+                self.assertFalse(
+                    self.state._is_in_allowed_reply_doc_root(
+                        Path.home() / ".gemini" / "settings.json"
+                    )
+                )
+                self.assertFalse(
+                    self.state._is_in_allowed_reply_doc_root(
+                        Path.home() / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
+                    )
+                )
+                self.assertTrue(
+                    self.state._is_in_allowed_reply_doc_root(
+                        Path.home() / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions" / "abc" / "outputs" / "Report.md"
+                    )
+                )
+                self.assertTrue(
+                    self.state._is_in_allowed_reply_doc_root(
+                        Path.home() / ".gemini" / "antigravity" / "brain" / "conv1" / "report.md"
+                    )
+                )
+                self.assertFalse(
+                    self.state._is_in_allowed_reply_doc_root(
+                        fake_home / "secret.md", extra_roots=[Path("/")]
+                    )
+                )
 
                 # Large .log is cleanly truncated at 512 KB
                 st_big, _, raw_big = self._req(

@@ -2398,14 +2398,20 @@ class MobileCompanionState:
         ".md", ".markdown", ".txt", ".log", ".json", ".csv", ".yaml", ".yml", ".toml",
     }
     REPLY_DOC_DENY_PARTS = {
-        ".ssh", ".gnupg", ".aws", ".kube", ".voport", ".docker", ".cargo", ".codex", ".claude",
+        ".ssh", ".gnupg", ".aws", ".kube", ".voport", ".docker", ".cargo",
+        ".codex", ".claude", ".cursor", ".continue", ".aider", ".1password",
     }
     REPLY_DOC_DENY_PART_PAIRS = {
         (".config", "gh"),
         (".config", "gcloud"),
+        (".config", "op"),
+        (".config", "hub"),
+        (".config", "1password"),
     }
     REPLY_DOC_DENY_NAMES = {
         "auth.json", "voport.db", "credentials.json", "secrets.json",
+        "secrets.yaml", "secrets.yml", "secrets.toml",
+        ".mcp.json", "mcp.json", "claude_desktop_config.json",
         "id_rsa", "id_ed25519", "id_ecdsa", "known_hosts", "authorized_keys",
         "oauth_creds.json", "google_accounts.json", "hosts.yml", "hosts.yaml",
         "credentials.toml", "config.toml", "config.json", "token.json", "tokens.json",
@@ -2413,7 +2419,9 @@ class MobileCompanionState:
     REPLY_DOC_DENY_SUFFIXES = (
         "credentials.json", "oauth_creds.json", "google_accounts.json",
         "credentials.toml", "config.toml", "hosts.yml", "hosts.yaml",
-        "secrets.json", "auth.json", "token.json", "tokens.json",
+        "secrets.json", "secrets.yaml", "secrets.yml", "secrets.toml",
+        "mcp.json", "_config.json",
+        "auth.json", "token.json", "tokens.json",
         "settings.local.json", ".pem", ".key", ".p12", ".pfx", ".keystore", ".kdbx",
     )
     REPLY_DOC_DENY_PREFIXES = (
@@ -2442,6 +2450,75 @@ class MobileCompanionState:
             return None
 
     @classmethod
+    def _is_antigravity_brain_path(cls, resolved: Path) -> bool:
+        try:
+            brain = (Path.home() / ".gemini" / "antigravity" / "brain").resolve()
+            return resolved.is_relative_to(brain)
+        except Exception:
+            return False
+
+    @classmethod
+    def _is_in_allowed_reply_doc_root(cls, resolved: Path, extra_roots: list[Path] | None = None) -> bool:
+        import tempfile as _tempfile
+        try:
+            home = Path.home().resolve()
+        except Exception:
+            home = None
+        # 1. Explicit session cwd roots (never allow bare filesystem root or bare home dir)
+        if extra_roots:
+            for root in extra_roots:
+                try:
+                    rr = root.expanduser().resolve()
+                except Exception:
+                    continue
+                if rr == rr.parent:
+                    continue
+                if home is not None and rr == home:
+                    continue
+                try:
+                    if resolved.is_relative_to(rr):
+                        return True
+                except Exception:
+                    pass
+        # 2. System temp directories (covers scratch artifacts & unit test temp dirs)
+        temp_roots: list[Path] = []
+        try:
+            temp_roots.append(Path(_tempfile.gettempdir()).resolve())
+        except Exception:
+            pass
+        for cand in ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders"):
+            try:
+                p = Path(cand).resolve()
+                if p.exists():
+                    temp_roots.append(p)
+            except Exception:
+                pass
+        for tr in temp_roots:
+            try:
+                if resolved.is_relative_to(tr):
+                    return True
+            except Exception:
+                pass
+        # 3. User Downloads folder & Antigravity brain artifacts
+        if home is not None:
+            for sub in (home / "Downloads",):
+                try:
+                    if resolved.is_relative_to(sub.resolve()):
+                        return True
+                except Exception:
+                    pass
+            if cls._is_antigravity_brain_path(resolved):
+                return True
+        # 4. Claude Desktop / Cowork outputs folders (never Application Support/Claude root configs)
+        parts_low = [p.lower() for p in resolved.parts]
+        if "outputs" in parts_low:
+            out_idx = len(parts_low) - 1 - parts_low[::-1].index("outputs")
+            prefix = parts_low[:out_idx]
+            if any(marker in prefix for marker in ("claude-3p", "claude", "local-agent-mode-sessions")):
+                return True
+        return False
+
+    @classmethod
     def _is_safe_reply_doc_path(cls, resolved: Path) -> bool:
         ext = resolved.suffix.lower()
         if ext not in cls.REPLY_DOC_ALLOWED_EXTS:
@@ -2457,12 +2534,19 @@ class MobileCompanionState:
         parts_low = set(parts_list)
         if parts_low & cls.REPLY_DOC_DENY_PARTS:
             return False
+        if ".gemini" in parts_low and not cls._is_antigravity_brain_path(resolved):
+            return False
+        if name_low == "settings.json":
+            if any(p.startswith(".") or p == "application support" for p in parts_list[:-1]):
+                return False
         for i in range(len(parts_list) - 1):
             if (parts_list[i], parts_list[i + 1]) in cls.REPLY_DOC_DENY_PART_PAIRS:
                 return False
         return True
 
-    def register_reply_docs_from_result(self, res: dict[str, Any]) -> None:
+    def register_reply_docs_from_result(
+        self, res: dict[str, Any], extra_roots: list[Path] | None = None
+    ) -> None:
         """Record safe local document paths explicitly referenced in session replies."""
         if not isinstance(res, dict):
             return
@@ -2479,6 +2563,13 @@ class MobileCompanionState:
                     candidates.append(raw_target)
         if not candidates:
             return
+        roots: list[Path] = list(extra_roots or [])
+        res_cwd = str(res.get("cwd") or "").strip()
+        if res_cwd:
+            try:
+                roots.append(Path(res_cwd))
+            except Exception:
+                pass
         allowed = getattr(self, "_allowed_reply_docs", None)
         if allowed is None:
             allowed = {}
@@ -2486,7 +2577,11 @@ class MobileCompanionState:
         now_ts = time.time()
         for raw in candidates:
             resolved = self._normalize_doc_path(raw)
-            if resolved is not None and self._is_safe_reply_doc_path(resolved):
+            if (
+                resolved is not None
+                and self._is_safe_reply_doc_path(resolved)
+                and self._is_in_allowed_reply_doc_root(resolved, extra_roots=roots)
+            ):
                 allowed[str(resolved)] = now_ts
         if len(allowed) > 512:
             oldest = sorted(allowed.items(), key=lambda kv: kv[1])[: len(allowed) - 512]
@@ -2506,8 +2601,15 @@ class MobileCompanionState:
     def get_session_reply(self, session_id: str, max_turns: int = 3) -> dict[str, Any]:
         res = session_monitor.get_session_full_reply(session_id, max_turns=max_turns)
         rec = self._find_session_record(session_id)
+        doc_roots: list[Path] = []
         if rec:
             res.setdefault("title", rec.get("title") or "")
+            rec_cwd = str(rec.get("cwd") or "").strip()
+            if rec_cwd:
+                try:
+                    doc_roots.append(Path(rec_cwd))
+                except Exception:
+                    pass
             if not res.get("full_reply") and (rec.get("reply_tail") or rec.get("reply_preview")):
                 fallback = rec.get("reply_tail") or rec.get("reply_preview") or ""
                 res["full_reply"] = fallback
@@ -2518,7 +2620,7 @@ class MobileCompanionState:
                     turns.append({"role": "assistant", "text": fallback})
                     res["turns"] = turns
         self.register_reply_media_from_result(res)
-        self.register_reply_docs_from_result(res)
+        self.register_reply_docs_from_result(res, extra_roots=doc_roots or None)
         return res
 
     def get_skills(self, agent_key: str) -> dict[str, Any]:
@@ -5381,17 +5483,18 @@ def make_handler(state: MobileCompanionState, http_port: int):
             if parsed.path == "/api/reply-doc":
                 if not self._check_auth():
                     return
+                allow_cs_cors = self._is_cross_site_browser_origin()
                 qs = parse_qs(parsed.query)
                 raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
                 doc_path = state._normalize_doc_path(raw_p)
                 if doc_path is None:
-                    self._send_json({"ok": False, "error_code": "invalid_path", "error": "Invalid document path"}, status=400, allow_cors=False)
+                    self._send_json({"ok": False, "error_code": "invalid_path", "error": "Invalid document path"}, status=400, allow_cors=allow_cs_cors)
                     return
                 if not state.is_reply_doc_allowed(doc_path):
-                    self._send_json({"ok": False, "error_code": "doc_forbidden", "error": "Forbidden document path"}, status=403, allow_cors=False)
+                    self._send_json({"ok": False, "error_code": "doc_forbidden", "error": "Forbidden document path"}, status=403, allow_cors=allow_cs_cors)
                     return
                 if not doc_path.is_file():
-                    self._send_json({"ok": False, "error_code": "doc_not_found", "error": "Document not found"}, status=404, allow_cors=False)
+                    self._send_json({"ok": False, "error_code": "doc_not_found", "error": "Document not found"}, status=404, allow_cors=allow_cs_cors)
                     return
                 try:
                     file_size = doc_path.stat().st_size
@@ -5403,7 +5506,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         raw_bytes = raw_bytes[:max_b]
                     content = raw_bytes.decode("utf-8", errors="replace")
                 except Exception:
-                    self._send_json({"ok": False, "error_code": "doc_read_error", "error": "Failed to read document"}, status=500, allow_cors=False)
+                    self._send_json({"ok": False, "error_code": "doc_read_error", "error": "Failed to read document"}, status=500, allow_cors=allow_cs_cors)
                     return
                 self._send_json(
                     {
@@ -5415,7 +5518,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         "truncated": truncated,
                         "content": content,
                     },
-                    allow_cors=self._is_cross_site_browser_origin(),
+                    allow_cors=allow_cs_cors,
                 )
                 return
             if parsed.path == "/api/reply-media":
