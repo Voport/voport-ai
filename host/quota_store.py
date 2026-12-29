@@ -919,14 +919,6 @@ class QuotaStore:
                     FROM codex_accounts
                     WHERE enabled = 1
                     ORDER BY is_active DESC, (CASE WHEN codex_home != '' THEN 0 ELSE 1 END) ASC, updated_at DESC
-                    CREATE TABLE IF NOT EXISTS paired_devices (
-                        device_id TEXT PRIMARY KEY,
-                        device_name TEXT NOT NULL DEFAULT '',
-                        token_hash TEXT NOT NULL UNIQUE,
-                        created_at REAL NOT NULL,
-                        last_seen REAL NOT NULL,
-                        last_ip TEXT NOT NULL DEFAULT ''
-                    );
                     """
                 ).fetchall()
             finally:

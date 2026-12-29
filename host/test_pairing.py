@@ -680,6 +680,169 @@ class TestPairingServerEndpoints(unittest.TestCase):
         self.assertIn("/m/#", html_text)
         self.assertIn("hosts=", html_text)
 
+    def test_round6_followup_null_origin_does_not_lock_auth_or_pair_buckets(self):
+        # M1: 12 tokenless Origin: null requests must all return 403 and NEVER lock 127.0.0.1 to 429
+        for _ in range(12):
+            status, _, _ = self._req(
+                "GET",
+                "/api/sessions",
+                headers={"Origin": "null"},
+            )
+            self.assertEqual(status, 403)
+        allowed, _ = self.state.check_auth_rate_limit("127.0.0.1")
+        self.assertTrue(allowed)
+
+        # M2: 8 Origin: null pair-exchange requests must all return 403 and NEVER lock pair bucket
+        for _ in range(8):
+            status, _, _ = self._req(
+                "POST",
+                "/api/pair-exchange",
+                body=b'{"pair_code":"vpcode_fake"}',
+                headers={"Origin": "null", "Content-Type": "application/json"},
+            )
+            self.assertEqual(status, 403)
+        pair_allowed, _ = self.state.check_pair_rate_limit("127.0.0.1")
+        self.assertTrue(pair_allowed)
+
+    def test_round6_followup_invalid_pair_exchange_does_not_clear_auth_failures(self):
+        ip = "10.99.88.77"
+        for _ in range(10):
+            self.state.record_auth_failure(ip)
+        allowed_before, _ = self.state.check_auth_rate_limit(ip)
+        self.assertFalse(allowed_before)
+
+        # Invalid pair_code MUST NOT clear auth lockout
+        bad_res = self.state.exchange_pair_code("vpcode_wrong", client_id="iso_bad", ip=ip)
+        self.assertFalse(bad_res.get("ok"))
+        allowed_mid, _ = self.state.check_auth_rate_limit(ip)
+        self.assertFalse(allowed_mid)
+
+        # Valid one-time QR scan (proving physical host access) unlocks newly paired phone on same NAT IP
+        code, _ = self.state.issue_pair_code(ttl_sec=60.0)
+        res = self.state.exchange_pair_code(code, client_id="iso_test_dev", client_name="IsoPhone", ip=ip)
+        self.assertTrue(res.get("ok"))
+        allowed_after, _ = self.state.check_auth_rate_limit(ip)
+        self.assertTrue(allowed_after)
+
+    def test_round6_followup_rename_client_real_paired_and_missing(self):
+        # L10: Real paired device missing from _connected_clients must rename cleanly without AttributeError
+        code, _ = self.state.issue_pair_code(ttl_sec=60.0)
+        ex = self.state.exchange_pair_code(code, client_id="offline_paired_01", client_name="Old Name", ip="127.0.0.1")
+        self.assertTrue(ex.get("ok"))
+        with self.state._clients_lock:
+            self.state._connected_clients.pop("offline_paired_01", None)
+
+        ok_res = self.state.rename_client("offline_paired_01", "My Backup Phone")
+        self.assertTrue(ok_res.get("ok"))
+        with self.state._clients_lock:
+            renamed = self.state._connected_clients.get("offline_paired_01")
+        self.assertIsNotNone(renamed)
+        self.assertEqual(renamed.get("custom_name"), "My Backup Phone")
+
+        # Non-existent client_id must be rejected cleanly without creating a ghost device
+        miss_res = self.state.rename_client("ghost_never_paired_999", "Ghost")
+        self.assertFalse(miss_res.get("ok"))
+        self.assertEqual(miss_res.get("error_code"), "client_not_found")
+        with self.state._clients_lock:
+            self.assertNotIn("ghost_never_paired_999", self.state._connected_clients)
+
+    def test_round6_followup_hosted_steer_failure_rolls_back_and_allows_retry(self):
+        # M7: Failed inject during steer MUST roll back hosted item & clear 15s dedup so retry runs again
+        aid = "codex"
+        sid = "steer-rollback-sess"
+        qk = self.state._composer_queue_key(aid, sid)
+        q_item = {
+            "id": "q_rollback_test_01",
+            "agent": aid,
+            "session_id": sid,
+            "text": "important queued message",
+            "hosted": True,
+            "dispatch_payload": {
+                "text": "important queued message",
+                "target_session_id": sid,
+            },
+        }
+        with self.state._get_queue_lock():
+            store = self.state._get_pending_queue_store()
+            store[qk] = [dict(q_item)]
+
+        calls = []
+
+        def fake_inject(*args, **kwargs):
+            calls.append(kwargs.get("target_session_id"))
+            if len(calls) == 1:
+                return {"ok": False, "error": "desktop busy"}
+            return {"ok": True, "message": "sent"}
+
+        orig_inject = self.state.inject_text
+        self.state.inject_text = fake_inject
+        try:
+            res1 = self.state.steer_queued_message(aid, queue_id="q_rollback_test_01", session_id=sid)
+            self.assertFalse(res1.get("ok"))
+            with self.state._get_queue_lock():
+                arr_after_fail = list(self.state._get_pending_queue_store().get(qk) or [])
+            self.assertEqual(len(arr_after_fail), 1)
+            self.assertEqual(arr_after_fail[0].get("id"), "q_rollback_test_01")
+
+            # Immediate retry (< 15s) MUST actually invoke inject_text again (NOT return deduplicated: True)
+            res2 = self.state.steer_queued_message(aid, queue_id="q_rollback_test_01", session_id=sid)
+            self.assertTrue(res2.get("ok"))
+            self.assertFalse(res2.get("deduplicated", False))
+            self.assertEqual(len(calls), 2)
+        finally:
+            self.state.inject_text = orig_inject
+            with self.state._get_queue_lock():
+                self.state._get_pending_queue_store().pop(qk, None)
+
+    def test_round6_followup_ios_upload_content_base64_and_unknown_agent_launch(self):
+        # H2: /api/attachments/upload accepts iOS payload with content_base64
+        import base64 as _b64
+        code, _ = self.state.issue_pair_code(ttl_sec=60.0)
+        ex = self.state.exchange_pair_code(code, client_id="ios_up_test", client_name="iPhone", ip="127.0.0.1")
+        dev_tok = ex["device_token"]
+        payload = json.dumps({
+            "filename": "ios_test.txt",
+            "mime": "text/plain",
+            "content_base64": _b64.b64encode(b"hello from ios").decode("ascii"),
+        }).encode("utf-8")
+        status, _, raw = self._req(
+            "POST",
+            "/api/attachments/upload",
+            body=payload,
+            headers={"Content-Type": "application/json", "X-VoPort-Token": dev_tok},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(raw.decode("utf-8")).get("ok"))
+
+        # L7: /api/local-agents/launch with unknown agent returns HTTP 400 (no disconnect)
+        st_l, _, raw_l = self._req(
+            "POST",
+            "/api/local-agents/launch",
+            body=b'{"agent_id":"definitely-not-an-agent"}',
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_l, 400)
+        self.assertFalse(json.loads(raw_l.decode("utf-8")).get("ok"))
+
+    def test_round6_followup_quota_store_codex_sql_and_reply_reader_import(self):
+        # L9: list_codex_accounts() must execute valid SQL without OperationalError
+        res = self.state.quota_store.list_codex_accounts()
+        self.assertIsInstance(res, list)
+
+        # L14: importing reply_reader in a fresh interpreter must succeed with zero circular ImportError
+        import subprocess as _sp
+        import sys as _sys
+        host_dir = str(Path(__file__).resolve().parent)
+        proc = _sp.run(
+            [_sys.executable, "-c", f"import sys; sys.path.insert(0, {host_dir!r}); import reply_reader; print('RR_OK')"],
+            stdin=_sp.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertIn("RR_OK", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

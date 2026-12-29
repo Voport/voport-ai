@@ -8,18 +8,52 @@ from pathlib import Path
 from typing import Any
 
 from adapters import get_adapter as _get_agent_adapter
-from session_monitor import (
-    _clean_uploaded_files_xml,
-    _conversation_request_id,
-    _strip_system_reminders,
-    _default_agent_roots,
-    _extract_text_blocks,
-    _extract_user_query,
-    _is_codex_internal_prompt,
-    _is_generated_user_event,
-    _is_internal_context_message,
-    _parse_iso_epoch,
-)
+
+
+def _sm_attr(name: str):
+    """Lazy lookup into session_monitor to break the circular import with reply_reader."""
+    import session_monitor as _sm
+    return getattr(_sm, name)
+
+
+def _clean_uploaded_files_xml(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_clean_uploaded_files_xml")(*args, **kwargs)
+
+
+def _conversation_request_id(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_conversation_request_id")(*args, **kwargs)
+
+
+def _strip_system_reminders(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_strip_system_reminders")(*args, **kwargs)
+
+
+def _default_agent_roots(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_default_agent_roots")(*args, **kwargs)
+
+
+def _extract_text_blocks(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_extract_text_blocks")(*args, **kwargs)
+
+
+def _extract_user_query(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_extract_user_query")(*args, **kwargs)
+
+
+def _is_codex_internal_prompt(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_is_codex_internal_prompt")(*args, **kwargs)
+
+
+def _is_generated_user_event(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_is_generated_user_event")(*args, **kwargs)
+
+
+def _is_internal_context_message(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_is_internal_context_message")(*args, **kwargs)
+
+
+def _parse_iso_epoch(*args: Any, **kwargs: Any) -> Any:
+    return _sm_attr("_parse_iso_epoch")(*args, **kwargs)
 
 
 def _read_tail_lines(path: Path, max_bytes: int = 512 * 1024) -> list[str]:

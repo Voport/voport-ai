@@ -335,9 +335,17 @@ class BattleRecordStore:
                 ).fetchone()
                 cur_ver = str(row["value"]) if row else ""
                 if cur_ver != BATTLE_SCHEMA_VERSION:
-                    # Self-healing one-time upgrade from legacy cumulative MAX bucketing to
-                    # per-session delta attribution + calibrated USD pricing.
-                    # Balance snapshots (daily_balance_snapshots) are preserved untouched.
+                    # Non-destructive one-time upgrade from legacy cumulative MAX bucketing to
+                    # per-session delta attribution + calibrated USD pricing:
+                    # 1) Archive legacy rows in daily_usage_stats_v1_backup so no 180-day history is lost.
+                    # 2) Clear active daily_usage_stats & ledger so local logs rebuild cleanly without inflation.
+                    # 3) Balance snapshots (daily_balance_snapshots) are preserved untouched.
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS daily_usage_stats_v1_backup AS
+                        SELECT * FROM daily_usage_stats
+                        """
+                    )
                     conn.execute("DELETE FROM daily_usage_stats")
                     conn.execute("DELETE FROM session_usage_ledger")
                     conn.execute(

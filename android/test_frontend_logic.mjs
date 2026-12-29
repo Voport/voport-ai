@@ -662,8 +662,12 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   const iosVc = fs.readFileSync(path.resolve(wwwDir, "..", "..", "..", "..", "..", "..", "ios", "VoPort", "VoPortViewController.swift"), "utf8");
   assert.match(iosVc, /window\.NativeBridge = bridge;/, "H2: iOS bridge must expose window.NativeBridge");
   assert.match(iosVc, /\/api\/attachments\/upload/, "H2: iOS attachment upload must target /api/attachments/upload");
+  assert.match(iosVc, /"content_base64":\s*data\.base64EncodedString\(\)/, "H2: iOS attachment upload body must use content_base64");
+  assert.doesNotMatch(iosVc, /"data_b64"/, "H2: iOS attachment upload must not use obsolete data_b64 field");
   assert.match(iosVc, /decidePolicyFor navigationAction/, "M10: iOS WKWebView must enforce navigation policy");
   assert.doesNotMatch(iosVc, /allowUniversalAccessFromFileURLs/, "M10: iOS WKWebView must not enable allowUniversalAccessFromFileURLs");
+  assert.match(mainActivity, /setAllowFileAccess\(false\)/, "M9: Android WebView must disable allowFileAccess");
+  assert.match(mainActivity, /setAllowFileAccessFromFileURLs\(false\)/, "M9: Android WebView must disable allowFileAccessFromFileURLs");
   assert.match(mainActivity, /setAllowUniversalAccessFromFileURLs\(false\)/, "M9: Android WebView must disable allowUniversalAccessFromFileURLs");
   assert.match(appJs, /if \(res\.status === 401 \|\| res\.status === 403\) dev\._authFailed = true;/, "probeSingleHost must mark _authFailed on 403 device_revoked as well as 401");
   assert.match(appJs, /auth\.token_set/, "HTTP devices must show token-paired label instead of misleading encrypted label");

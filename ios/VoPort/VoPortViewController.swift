@@ -771,7 +771,7 @@ final class VoPortViewController: UIViewController, WKScriptMessageHandler, WKNa
         let bodyObj: [String: Any] = [
             "filename": fileName,
             "mime": mime,
-            "data_b64": data.base64EncodedString(),
+            "content_base64": data.base64EncodedString(),
         ]
         guard let body = try? JSONSerialization.data(withJSONObject: bodyObj) else { return }
 

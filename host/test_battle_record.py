@@ -270,10 +270,17 @@ class TestBattleRecordStore(unittest.TestCase):
 
             store = battle_record.BattleRecordStore(db_path=db_path)
             rec = store.build_battle_record(days=30, host_name="Mac")
-            # Inflated legacy usage row is cleared; balance snapshot is preserved
+            # Active table clears inflated legacy row; balance snapshot is preserved
             self.assertFalse(any(a["agent_id"] == "codex" for a in rec["accounts"]))
             dsh = next(a for a in rec["accounts"] if a["account_key"] == "dsh@Mac")
             self.assertEqual(dsh["balance"], 88.5)
+            # Legacy 180-day usage rows are archived (never permanently destroyed)
+            check_conn = sqlite3.connect(str(db_path))
+            try:
+                archived = check_conn.execute("SELECT COUNT(*) FROM daily_usage_stats_v1_backup").fetchone()[0]
+            finally:
+                check_conn.close()
+            self.assertEqual(archived, 1)
 
 
 if __name__ == "__main__":

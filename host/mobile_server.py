@@ -1391,6 +1391,8 @@ class MobileCompanionState:
                 "error": "配对二维码已过期或已使用，请刷新电脑端二维码后重扫",
             }
         self.clear_pair_failures(ip)
+        # Physical one-time QR scan proves access to the host screen, so clear any stale-token
+        # auth lockout on the same NAT IP so the newly paired phone connects immediately.
         self.clear_auth_failures(ip)
         cid = (client_id or "").strip()[:80] or f"dev_{secrets.token_hex(8)}"
         cname = (client_name or "").strip()[:64] or (f"手机 ({ip})" if ip else cid[:16])
@@ -2537,7 +2539,8 @@ class MobileCompanionState:
             if entry is None:
                 # Only allow renaming if this client_id actually exists in paired_devices
                 known_paired = any(
-                    str(v.get("client_id") or "") == cid for v in self._device_tokens.values()
+                    str(pd.get("client_id") or "") == cid
+                    for pd in self.quota_store.list_paired_devices()
                 )
                 if not known_paired:
                     return {"ok": False, "error": "未找到该设备", "error_code": "client_not_found"}
@@ -4065,25 +4068,22 @@ class MobileCompanionState:
                 else:
                     # Roll back popped hosted item & clear 15s dedup so user can retry without losing the message
                     if popped:
-                        k = self._queue_key(aid, sid)
-                        q_lock = getattr(self, "_queue_lock", None)
-                        if q_lock is not None:
-                            q_lock.acquire()
-                        try:
+                        qk = self._composer_queue_key(aid, sid)
+                        q_lock = self._get_queue_lock()
+                        with q_lock:
                             store = self._get_pending_queue_store()
-                            arr = store.setdefault(k, [])
+                            arr = store.setdefault(qk, [])
                             if not any(x.get("id") == popped.get("id") for x in arr):
                                 arr.insert(0, popped)
-                            self._save_hosted_queues()
-                        finally:
-                            if q_lock is not None:
-                                q_lock.release()
+                            self._save_persisted_hosted_queues_locked(store)
                     if queue_id:
-                        s_lock = getattr(self, "_steer_lock", None)
+                        s_lock = getattr(self, "lock", None)
                         if s_lock is not None:
                             s_lock.acquire()
                         try:
-                            getattr(self, "_recent_steers", {}).pop(queue_id, None)
+                            recent = getattr(self, "_steered_queue_ids", None)
+                            if isinstance(recent, dict):
+                                recent.pop(queue_id, None)
                         finally:
                             if s_lock is not None:
                                 s_lock.release()
@@ -4972,12 +4972,21 @@ def make_handler(state: MobileCompanionState, http_port: int):
             return _sanitize_client_version(self.headers.get("X-VoPort-Client-Version") or "")
 
         def _is_cross_site_browser_origin(self) -> bool:
-            """Return True when a browser sends a cross-origin Origin header (CSRF / cross-site DoS)."""
-            origin = (self.headers.get("Origin") or "").strip()
-            if not origin or origin.lower() in ("null", "file://"):
+            """Return True when a browser sends a cross-origin, null, or cross-site request."""
+            sfs = str(self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sfs and sfs not in ("same-origin", "none"):
+                return True
+            raw_origin = self.headers.get("Origin")
+            if raw_origin is None:
                 return False
+            origin = str(raw_origin).strip()
+            if not origin or origin.lower() == "null":
+                return True
             try:
-                orig_host = (urlparse(origin).netloc or "").strip().lower()
+                op = urlparse(origin)
+                if op.scheme.lower() not in ("http", "https"):
+                    return True
+                orig_host = (op.netloc or "").strip().lower()
             except Exception:
                 return True
             req_host = (self.headers.get("Host") or "").strip().lower()
@@ -4987,17 +4996,25 @@ def make_handler(state: MobileCompanionState, http_port: int):
 
         def _check_auth(self, allow_revoked: bool = False) -> bool:
             del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
-            # Reject cross-site browser requests BEFORE charging per-IP rate-limit bucket (prevents
-            # malicious web pages from locking out 127.0.0.1 / USB / local PWA with 10 tokenless POSTs).
-            if self._is_cross_site_browser_origin():
+            cid, cname, ip = self._client_identity()
+            cver = self._client_version()
+            supplied = (
+                self.headers.get("X-VoPort-Token")
+                or self.headers.get("X-Passport-Token")
+                or ""
+            ).strip()
+            is_cross_site = self._is_cross_site_browser_origin()
+            # Reject cross-site / Origin: null browser requests BEFORE checking or charging
+            # per-IP rate-limit buckets unless the caller already proves a valid custom token header
+            # (browsers cannot send custom X-VoPort-Token headers from cross-site <form>/no-cors attacks,
+            # while legitimate multi-device Web/PWA switching still sends its paired device token).
+            if is_cross_site and not supplied:
                 self._send_json(
                     {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
                     status=403,
                     allow_cors=False,
                 )
                 return False
-            cid, cname, ip = self._client_identity()
-            cver = self._client_version()
             allowed, retry_after = state.check_auth_rate_limit(ip)
             if not allowed:
                 self._send_json(
@@ -5009,11 +5026,18 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     status=429,
                 )
                 return False
-            supplied = (
-                self.headers.get("X-VoPort-Token")
-                or self.headers.get("X-Passport-Token")
-                or ""
-            ).strip()
+            if is_cross_site and supplied:
+                ok_cs, st_cs, err_cs, code_cs = state.verify_request_token(
+                    supplied, client_id=cid, client_name=cname, client_version=cver, ip=ip
+                )
+                if not ok_cs:
+                    self._send_json(
+                        {"ok": False, "error_code": "cross_origin_blocked", "error": "拒绝跨站请求"},
+                        status=403,
+                        allow_cors=False,
+                    )
+                    return False
+                return True
             ok, status_code, err_code, err_msg = state.verify_request_token(
                 supplied,
                 client_id=cid,
@@ -5777,7 +5801,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     except Exception:
                         body_obj = {}
                 req_aid = str(body_obj.get("agent_id") or "").strip().lower()
-                agent_info = state._resolve_agent(req_aid)
+                try:
+                    agent_info = state._resolve_agent(req_aid)
+                except (KeyError, ValueError) as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=400, allow_cors=False)
+                    return
                 bid = str(agent_info.get("bundle_id") or "").strip()
                 aname = str(agent_info.get("name") or req_aid)
                 try:
