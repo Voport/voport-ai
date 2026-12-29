@@ -1465,7 +1465,9 @@ def _parse_antigravity_transcript(
         mtime = transcript.stat().st_mtime
     except OSError:
         return None
-    if (now_epoch - mtime) > MAX_AGE_SECONDS:
+    # Unarchived, non-child sessions tracked in Antigravity's conversation_summaries.db
+    # bypass the 14-day cutoff so active desktop projects stay visible regardless of age.
+    if meta is None and (now_epoch - mtime) > MAX_AGE_SECONDS:
         return None
 
     ann_title, ann_archived = _read_ag_annotation_info(conv_id, transcript)
@@ -3136,7 +3138,13 @@ def collect_local_sessions(
                         try:
                             if tr.is_file():
                                 mt = tr.stat().st_mtime
-                                if (now - mt) <= MAX_AGE_SECONDS:
+                                meta = ag_db_meta.get(d.name)
+                                in_db_active = (
+                                    meta is not None
+                                    and not meta.get("is_child")
+                                    and not meta.get("is_archived")
+                                )
+                                if in_db_active or (now - mt) <= MAX_AGE_SECONDS:
                                     ag_candidates.append((mt, d.name, tr))
                         except OSError:
                             continue

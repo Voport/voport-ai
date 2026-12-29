@@ -529,6 +529,21 @@ class TestSessionMonitor(unittest.TestCase):
                     "CASCADE_RUN_STATUS_IDLE",
                 ),
             )
+            # Unarchived conversation older than 14 days (25d) must still be returned
+            con.execute(
+                "INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    "conv-old-active",
+                    "Old Active Project",
+                    "proj-2",
+                    "",
+                    "",
+                    "",
+                    '["file:///Users/demo/My-AI/AI-Codex/MeetingNotes"]',
+                    "CASCADE_RUN_STATUS_IDLE",
+                ),
+            )
+            con.execute("INSERT INTO conversations_fts VALUES ('conv-old-active', -1, 'MeetingNotes', 0)")
             # Side-question child only present in conversation_parents (not in conversation_summaries)
             con.execute("INSERT INTO conversation_parents VALUES ('conv-side-q', 'conv-voicedrop')")
             con.commit()
@@ -562,11 +577,13 @@ class TestSessionMonitor(unittest.TestCase):
             write_tr("conv-archived", "已归档会话", 20)
             write_tr("conv-cli", "CLI 任务", 30)
             write_tr("conv-side-q", "侧边追问", 5)
+            write_tr("conv-old-active", "25天前未归档", 25 * 86400)
+            write_tr("conv-old-orphan", "25天前孤儿会话", 25 * 86400)
 
             agent_dirs["antigravity"] = brain
             desk = sm.collect_local_sessions(agent_dirs=agent_dirs, now_epoch=now, desktop_only=True)
             ids_desk = [s["raw_session_id"] for s in desk["sessions"]]
-            self.assertEqual(ids_desk, ["conv-voicedrop"])
+            self.assertEqual(ids_desk, ["conv-voicedrop", "conv-old-active"])
             rec = desk["sessions"][0]
             self.assertEqual(rec["project"], "AI-Passport")
             self.assertEqual(rec["cwd"], "/Users/demo/My-AI/AI-Codex/AI-Passport")
@@ -574,7 +591,7 @@ class TestSessionMonitor(unittest.TestCase):
 
             all_res = sm.collect_local_sessions(agent_dirs=agent_dirs, now_epoch=now, desktop_only=False)
             ids_all = {s["raw_session_id"] for s in all_res["sessions"]}
-            self.assertEqual(ids_all, {"conv-voicedrop", "conv-cli"})
+            self.assertEqual(ids_all, {"conv-voicedrop", "conv-cli", "conv-old-active"})
             cli_rec = next(s for s in all_res["sessions"] if s["raw_session_id"] == "conv-cli")
             self.assertFalse(cli_rec["is_desktop"])
 
