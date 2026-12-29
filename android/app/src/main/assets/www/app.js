@@ -1672,6 +1672,99 @@
   }
 
   /* ==================== ON-DEMAND FULL REPLY MARKDOWN READER ==================== */
+  let _activeDocPath = "";
+
+  function isPreviewableDocPath(rawPath) {
+    const clean = String(rawPath || "").split("#")[0].trim();
+    return /\.(md|markdown|txt|log|json|csv|ya?ml|toml)$/i.test(clean);
+  }
+
+  function closeReplyDocPreview() {
+    const drawer = $("replyDocDrawer");
+    if (drawer) drawer.hidden = true;
+    _activeDocPath = "";
+  }
+
+  function copyPathWithSnack(p) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(p);
+      }
+    } catch (_) {}
+    showSnack(t("doc.copied_path", { name: p.split(/[\\/]/).pop() || p }));
+  }
+
+  async function openReplyDocPreview(rawPath) {
+    const cleanPath = String(rawPath || "").trim();
+    const drawer = $("replyDocDrawer");
+    const heading = $("replyDocHeading");
+    const sub = $("replyDocSub");
+    const notice = $("replyDocNotice");
+    const body = $("replyDocBody");
+    const baseUrl = state.readerTargetBaseUrl || state.activeBaseUrl || "";
+    const tok = state.readerTargetToken || state.activeToken || "";
+    if (!drawer || !body || !baseUrl || !isPreviewableDocPath(cleanPath)) {
+      copyPathWithSnack(cleanPath);
+      return;
+    }
+    _activeDocPath = cleanPath;
+    if (heading) heading.textContent = cleanPath.split("#")[0].split(/[\\/]/).pop() || t("doc.preview_title");
+    if (sub) sub.textContent = cleanPath;
+    if (notice) { notice.hidden = true; notice.textContent = ""; }
+    body.innerHTML = `<div class="reply-loading-state"><voport-loader size="36"></voport-loader><span>${escapeHtml(t("doc.loading"))}</span></div>`;
+    drawer.hidden = false;
+    try {
+      const reqUrl = `${baseUrl}/api/reply-doc?path=${encodeURIComponent(cleanPath)}`;
+      const res = await nativeRequest("GET", reqUrl, "", 12000, tok);
+      if (_activeDocPath !== cleanPath) return;
+      let data = null;
+      try { data = res && res.body ? JSON.parse(res.body) : null; } catch (_) {}
+      if (!res || !res.ok || !data || !data.ok) {
+        const code = data && data.error_code;
+        if (code === "doc_forbidden") {
+          copyPathWithSnack(cleanPath);
+          body.innerHTML = `<div class="draft-empty">${escapeHtml(t("doc.forbidden"))}</div>`;
+        } else if (code === "doc_not_found") {
+          body.innerHTML = `<div class="draft-empty">${escapeHtml(t("doc.not_found"))}</div>`;
+        } else {
+          body.innerHTML = `<div class="draft-empty">${escapeHtml((data && data.error) || t("doc.error"))}</div>`;
+        }
+        return;
+      }
+      if (heading) heading.textContent = data.name || t("doc.preview_title");
+      if (sub) sub.textContent = data.path || cleanPath;
+      if (notice) {
+        if (data.truncated) {
+          notice.textContent = t("doc.truncated");
+          notice.hidden = false;
+        } else {
+          notice.hidden = true;
+        }
+      }
+      const ext = String(data.ext || "").toLowerCase();
+      if (ext === ".md" || ext === ".markdown") {
+        body.innerHTML = renderSimpleMarkdown(String(data.content || ""));
+        if (typeof renderMermaidInContainer === "function") renderMermaidInContainer(body);
+        hydrateAuthReplyImages(body);
+      } else {
+        body.innerHTML = `<pre class="reply-doc-pre">${escapeHtml(String(data.content || ""))}</pre>`;
+      }
+    } catch (_) {
+      if (_activeDocPath === cleanPath) {
+        body.innerHTML = `<div class="draft-empty">${escapeHtml(t("doc.error"))}</div>`;
+      }
+    }
+  }
+
+  function bindReplyDocControls() {
+    if ($("closeReplyDocBtn")) $("closeReplyDocBtn").addEventListener("click", () => { haptic("click"); closeReplyDocPreview(); });
+    if ($("replyDocBackdrop")) $("replyDocBackdrop").addEventListener("click", closeReplyDocPreview);
+    if ($("replyDocCopyBtn")) $("replyDocCopyBtn").addEventListener("click", () => {
+      haptic("click");
+      if (_activeDocPath) copyPathWithSnack(_activeDocPath);
+    });
+  }
+
   function resolveReplyMediaSrc(rawSrc) {
     let s = String(rawSrc || "").trim().replace(/^['"]|['"]$/g, "");
     if (!s) return "";
@@ -2729,12 +2822,11 @@
         haptic("click");
         const p = el.getAttribute("data-copy-path") || "";
         if (!p) return;
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(p);
-          }
-        } catch (_) {}
-        showSnack(`已复制路径：${p.split(/[\\/]/).pop() || p}`);
+        if (isPreviewableDocPath(p) && (state.readerTargetBaseUrl || state.activeBaseUrl)) {
+          openReplyDocPreview(p);
+        } else {
+          copyPathWithSnack(p);
+        }
       });
     });
     body.querySelectorAll("[data-copy-code]").forEach((btn) => {
@@ -10643,6 +10735,7 @@
     if (actDevSheet && !actDevSheet.hidden) { actDevSheet.hidden = true; return true; }
     const moreMenu = $("readerMoreMenu");
     if (moreMenu && !moreMenu.hidden) { moreMenu.hidden = true; return true; }
+    if ($("replyDocDrawer") && !$("replyDocDrawer").hidden) { closeReplyDocPreview(); return true; }
     if (state.deskMode) { exitDeskMode(); return true; }
     if ($("stopConfirmModal") && !$("stopConfirmModal").hidden) { closeStopConfirmModal(); return true; }
     if ($("renameSessionModal") && !$("renameSessionModal").hidden) { closeRenameSessionModal(); return true; }
@@ -12083,6 +12176,7 @@
         hideReaderBgBanner();
       });
     }
+    bindReplyDocControls();
     if ($("closeReplyReaderBtn")) {
       $("closeReplyReaderBtn").addEventListener("click", () => { haptic("click"); closeReplyReader(); });
     }

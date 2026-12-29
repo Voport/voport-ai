@@ -879,11 +879,90 @@ class TestPairingServerEndpoints(unittest.TestCase):
             self.assertEqual(st_ok2, 200)
 
             # S1/S2: OPTIONS preflight on /api/reply-media and /api/pair-exchange must NOT emit ACAO: *
-            for pth in ("/api/reply-media", "/api/pair-exchange", "/api/local-clients"):
+            for pth in ("/api/reply-media", "/api/pair-exchange", "/api/local-clients", "/api/reply-doc"):
                 st_o, hdrs_o, _ = self._req("OPTIONS", pth, headers={"Origin": "https://evil.example"})
                 self.assertEqual(st_o, 204)
                 hdrs_low = {k.lower(): v for k, v in hdrs_o.items()}
                 self.assertNotIn("access-control-allow-origin", hdrs_low)
+        finally:
+            self.state.auth_token = orig_tok
+            self.state.clear_auth_failures("127.0.0.1")
+
+    def test_reply_doc_allowlist_security_and_truncation(self):
+        orig_tok = self.state.auth_token
+        self.state.auth_token = "test-master-tok"
+        self.state.clear_auth_failures("127.0.0.1")
+        try:
+            code, _ = self.state.issue_pair_code(ttl_sec=60.0)
+            ex = self.state.exchange_pair_code(code, client_id="doc_ok_dev", client_name="DocPhone", ip="127.0.0.1")
+            dev_tok = ex["device_token"]
+
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                ok_md = root / "report.md"
+                ok_md.write_text("# Audit Report\n\nAll good.", encoding="utf-8")
+                unlisted_md = root / "secret_notes.md"
+                unlisted_md.write_text("do not leak", encoding="utf-8")
+                env_file = root / ".env"
+                env_file.write_text("API_KEY=SECRET", encoding="utf-8")
+                py_file = root / "app.py"
+                py_file.write_text("print('hi')", encoding="utf-8")
+                big_txt = root / "big.log"
+                big_txt.write_bytes(b"A" * (600 * 1024))
+
+                self.state.register_reply_docs_from_result({
+                    "turns": [
+                        {
+                            "role": "assistant",
+                            "text": (
+                                f"See [report](file://{ok_md}#L1-L5), "
+                                f"[env](file://{env_file}), "
+                                f"[py](file://{py_file}), "
+                                f"[log]({big_txt})"
+                            ),
+                        }
+                    ]
+                })
+
+                # Allowed referenced .md returns 200 with full content
+                st, hdrs, raw = self._req(
+                    "GET", f"/api/reply-doc?path={ok_md}", headers={"X-VoPort-Token": dev_tok}
+                )
+                self.assertEqual(st, 200)
+                body = json.loads(raw.decode("utf-8"))
+                self.assertTrue(body.get("ok"))
+                self.assertIn("Audit Report", body.get("content", ""))
+                self.assertFalse(body.get("truncated"))
+                self.assertNotIn("access-control-allow-origin", {k.lower() for k in hdrs})
+
+                # Unreferenced .md, .env, and .py are strictly blocked with 403
+                for blocked in (unlisted_md, env_file, py_file):
+                    st_b, _, _ = self._req(
+                        "GET", f"/api/reply-doc?path={blocked}", headers={"X-VoPort-Token": dev_tok}
+                    )
+                    self.assertEqual(st_b, 403, msg=f"Expected 403 for {blocked}")
+
+                # Large .log is cleanly truncated at 512 KB
+                st_big, _, raw_big = self._req(
+                    "GET", f"/api/reply-doc?path={big_txt}", headers={"X-VoPort-Token": dev_tok}
+                )
+                self.assertEqual(st_big, 200)
+                body_big = json.loads(raw_big.decode("utf-8"))
+                self.assertTrue(body_big.get("truncated"))
+                self.assertEqual(len(body_big.get("content", "")), 512 * 1024)
+
+                # Cross-site probe with forged token returns 403 without locking 127.0.0.1
+                for _ in range(12):
+                    st_cs, _, _ = self._req(
+                        "GET",
+                        f"/api/reply-doc?path={ok_md}",
+                        headers={"Origin": "https://evil.example", "X-VoPort-Token": "vpdev_bad"},
+                    )
+                    self.assertEqual(st_cs, 403)
+                st_still, _, _ = self._req(
+                    "GET", f"/api/reply-doc?path={ok_md}", headers={"X-VoPort-Token": dev_tok}
+                )
+                self.assertEqual(st_still, 200)
         finally:
             self.state.auth_token = orig_tok
             self.state.clear_auth_failures("127.0.0.1")

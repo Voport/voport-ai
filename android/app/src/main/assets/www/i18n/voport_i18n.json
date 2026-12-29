@@ -5593,6 +5593,70 @@
       "ja": "ブラウザの制限により別ホストと直接ペアリングできません。カメラまたはVoPortアプリでスキャンしてください。",
       "ko": "브라우저 보안 정책으로 다른 PC와 직접 페어링할 수 없습니다. 카메라 또는 VoPort 앱으로 스캔하세요.",
       "es": "El navegador bloquea el emparejamiento entre equipos distintos. Escanea el QR con la cámara o usa la app VoPort."
+    },
+    "doc.preview_title": {
+      "zh-CN": "文档预览",
+      "zh-TW": "文件預覽",
+      "en": "Document Preview",
+      "ja": "ドキュメントプレビュー",
+      "ko": "문서 미리보기",
+      "es": "Vista previa"
+    },
+    "doc.loading": {
+      "zh-CN": "正在读取文档…",
+      "zh-TW": "正在讀取文件…",
+      "en": "Loading document…",
+      "ja": "ドキュメントを読み込み中…",
+      "ko": "문서를 불러오는 중…",
+      "es": "Cargando documento…"
+    },
+    "doc.copy_path": {
+      "zh-CN": "复制路径",
+      "zh-TW": "複製路徑",
+      "en": "Copy Path",
+      "ja": "パスをコピー",
+      "ko": "경로 복사",
+      "es": "Copiar ruta"
+    },
+    "doc.truncated": {
+      "zh-CN": "文件较大，已仅展示前 512 KB 内容",
+      "zh-TW": "檔案較大，已僅顯示前 512 KB 內容",
+      "en": "File is large; showing first 512 KB only.",
+      "ja": "ファイルが大きいため、先頭 512 KB のみ表示しています。",
+      "ko": "파일이 커서 처음 512 KB만 표시합니다.",
+      "es": "Archivo grande; mostrando solo los primeros 512 KB."
+    },
+    "doc.forbidden": {
+      "zh-CN": "出于安全限制，该文件未在当前对话中被允许预览（已复制路径）",
+      "zh-TW": "出於安全限制，該檔案未在目前對話中被允許預覽（已複製路徑）",
+      "en": "Preview restricted for security (not referenced in this chat). Path copied.",
+      "ja": "セキュリティ制限によりこのファイルはプレビューできません（パスをコピーしました）",
+      "ko": "보안 제한으로 미리 볼 수 없는 파일입니다 (경로 복사됨)",
+      "es": "Vista previa restringida por seguridad. Ruta copiada."
+    },
+    "doc.not_found": {
+      "zh-CN": "电脑端未找到该文件，可能已被移动或删除",
+      "zh-TW": "電腦端找不到該檔案，可能已被移動或刪除",
+      "en": "File not found on your computer.",
+      "ja": "コンピュータ上でファイルが見つかりません。",
+      "ko": "컴퓨터에서 파일을 찾을 수 없습니다.",
+      "es": "No se encontró el archivo en tu equipo."
+    },
+    "doc.error": {
+      "zh-CN": "文档读取失败",
+      "zh-TW": "文件讀取失敗",
+      "en": "Failed to load document",
+      "ja": "読み込みに失敗しました",
+      "ko": "문서 불러오기 실패",
+      "es": "Error al cargar el documento"
+    },
+    "doc.copied_path": {
+      "zh-CN": "已复制路径：{name}",
+      "zh-TW": "已複製路徑：{name}",
+      "en": "Copied path: {name}",
+      "ja": "パスをコピー：{name}",
+      "ko": "경로 복사됨: {name}",
+      "es": "Ruta copiada: {name}"
     }
   }
 }

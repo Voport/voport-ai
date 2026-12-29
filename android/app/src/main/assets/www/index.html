@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/app-icon-cerulean.png">
   <title>VoPort AI</title>
-  <link rel="stylesheet" href="styles.css?v=317">
+  <link rel="stylesheet" href="styles.css?v=318">
   <link rel="stylesheet" href="styles-compose.css?v=310">
   <link rel="stylesheet" href="styles-skins.css?v=237">
 </head>
@@ -514,7 +514,7 @@
               </button>
             </div>
 
-            <div class="app-version-foot">VoPort AI · v1.5.1 <span class="mono">(Build 315)</span></div>
+            <div class="app-version-foot">VoPort AI · v1.5.1 <span class="mono">(Build 316)</span></div>
           </div>
 
           <!-- Level 2: Full-Width Detail Pane (Phone detail / Wide right column) -->
@@ -1243,6 +1243,25 @@
     </div>
   </div>
 
+  <!-- Bottom Sheet Drawer: Read-Only Referenced Document Preview -->
+  <div id="replyDocDrawer" class="sheet-modal reply-doc-modal" role="dialog" aria-modal="true" aria-labelledby="replyDocHeading" hidden>
+    <div id="replyDocBackdrop" class="sheet-backdrop"></div>
+    <div class="sheet-card reply-doc-card">
+      <div class="sheet-head">
+        <div class="reply-reader-head-main">
+          <h2 id="replyDocHeading" class="sheet-title" data-i18n="doc.preview_title">文档预览</h2>
+          <span id="replyDocSub" class="reply-reader-sub mono"></span>
+        </div>
+        <div class="sheet-head-actions">
+          <button id="replyDocCopyBtn" class="text-action" type="button" data-i18n="doc.copy_path">复制路径</button>
+          <button id="closeReplyDocBtn" class="sheet-close-btn" type="button" aria-label="关闭文档预览">×</button>
+        </div>
+      </div>
+      <div id="replyDocNotice" class="reply-doc-notice" hidden></div>
+      <div id="replyDocBody" class="sheet-list reply-reader-body reply-doc-body"></div>
+    </div>
+  </div>
+
   <!-- Bottom Sheet Drawer: Input History (50 items per Agent) -->
   <div id="historyDrawer" class="sheet-modal" role="dialog" aria-modal="true" aria-labelledby="draftHeading" hidden>
     <div id="historyBackdrop" class="sheet-backdrop"></div>
@@ -1377,6 +1396,6 @@
   </script>
   <script src="assets/loading/voport-loader.js?v=245"></script>
   <script src="i18n.js?v=245"></script>
-  <script src="app.js?v=322"></script>
+  <script src="app.js?v=323"></script>
 </body>
 </html>

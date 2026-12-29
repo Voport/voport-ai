@@ -8308,6 +8308,52 @@ html.immersive-chat-lock body {
   cursor: not-allowed;
 }
 
+/* Read-only referenced document preview drawer (4 skins x light/dark) */
+.reply-doc-modal {
+  z-index: 68;
+}
+.reply-doc-card {
+  height: 88vh;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+}
+.reply-doc-notice {
+  margin: 0 14px 8px;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm, 10px);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.reply-doc-notice[hidden] { display: none; }
+.reply-doc-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px 20px;
+}
+.reply-doc-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: calc(0.76rem * var(--read-scale, 1));
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+:root[data-skin="agentpager"] .reply-doc-notice,
+:root[data-skin="agentpager"] .reply-doc-pre {
+  border-radius: 0 !important;
+}
+
 
 
 

@@ -672,4 +672,9 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(appJs, /if \(res\.status === 401 \|\| res\.status === 403\) dev\._authFailed = true;/, "probeSingleHost must mark _authFailed on 403 device_revoked as well as 401");
   assert.match(appJs, /auth\.token_set/, "HTTP devices must show token-paired label instead of misleading encrypted label");
   assert.match(appJs, /d\.error_code === "cross_origin_blocked"[\s\S]{0,120}pair\.cross_origin_hint/, "S3: Cross-host Web pairing 403 must show cross-origin hint instead of expired QR message");
+
+  // 16. Read-only referenced document preview drawer (/api/reply-doc) & Android Back z-order
+  assert.match(indexHtml, /id="replyDocDrawer"/, "Read-only document preview drawer must exist in index.html");
+  assert.match(appJs, /async function openReplyDocPreview\(/, "openReplyDocPreview must be defined");
+  assert.match(appJs, /window\.onAndroidBack = \(\) => \{[\s\S]{0,600}replyDocDrawer/, "Android Back must close replyDocDrawer before replyReaderDrawer");
 });

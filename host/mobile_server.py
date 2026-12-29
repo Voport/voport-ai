@@ -2392,6 +2392,90 @@ class MobileCompanionState:
         allowed = getattr(self, "_allowed_reply_media", None)
         return isinstance(allowed, dict) and str(resolved) in allowed
 
+    REPLY_DOC_ALLOWED_EXTS = {
+        ".md", ".markdown", ".txt", ".log", ".json", ".csv", ".yaml", ".yml", ".toml",
+    }
+    REPLY_DOC_DENY_PARTS = {".ssh", ".gnupg", ".aws", ".kube", ".voport"}
+    REPLY_DOC_DENY_NAMES = {
+        "auth.json", "voport.db", "credentials.json", "secrets.json",
+        "id_rsa", "id_ed25519", "id_ecdsa", "known_hosts", "authorized_keys",
+    }
+    REPLY_DOC_MAX_BYTES = 512 * 1024
+
+    def _normalize_doc_path(self, raw: str) -> Path | None:
+        p_str = (raw or "").strip()
+        if not p_str:
+            return None
+        # Strip line anchor (#L10 or #L10-L20)
+        if "#" in p_str:
+            p_str = p_str.split("#", 1)[0].strip()
+        if p_str.lower().startswith("file://"):
+            p_str = unquote(p_str[7:])
+            if len(p_str) >= 3 and p_str[0] == "/" and p_str[2] == ":" and p_str[1].isalpha():
+                p_str = p_str[1:]
+        if p_str.startswith(("http://", "https://", "data:")):
+            return None
+        if not (p_str.startswith("/") or p_str.startswith("~/") or re.match(r"^[A-Za-z]:[\\/]", p_str)):
+            return None
+        try:
+            return Path(p_str).expanduser().resolve()
+        except Exception:
+            return None
+
+    @classmethod
+    def _is_safe_reply_doc_path(cls, resolved: Path) -> bool:
+        ext = resolved.suffix.lower()
+        if ext not in cls.REPLY_DOC_ALLOWED_EXTS:
+            return False
+        name_low = resolved.name.lower()
+        if name_low in cls.REPLY_DOC_DENY_NAMES or name_low.startswith(".env"):
+            return False
+        if name_low.endswith((".pem", ".key", ".p12", ".pfx", ".keystore")):
+            return False
+        parts_low = {p.lower() for p in resolved.parts}
+        if parts_low & cls.REPLY_DOC_DENY_PARTS:
+            return False
+        return True
+
+    def register_reply_docs_from_result(self, res: dict[str, Any]) -> None:
+        """Record safe local document paths explicitly referenced in session replies."""
+        if not isinstance(res, dict):
+            return
+        candidates: list[str] = []
+        # Match markdown links (excluding image embeds starting with '!')
+        md_link_re = re.compile(r"(?<!!)\[[^\]]+\]\(\s*<?([^)\s>]+)>?\s*\)")
+        for turn in (res.get("turns") or []):
+            if not isinstance(turn, dict):
+                continue
+            txt = str(turn.get("text") or "")
+            for m in md_link_re.finditer(txt):
+                candidates.append(m.group(1))
+        if not candidates:
+            return
+        allowed = getattr(self, "_allowed_reply_docs", None)
+        if allowed is None:
+            allowed = {}
+            self._allowed_reply_docs = allowed
+        now_ts = time.time()
+        for raw in candidates:
+            resolved = self._normalize_doc_path(raw)
+            if resolved is not None and self._is_safe_reply_doc_path(resolved):
+                allowed[str(resolved)] = now_ts
+        if len(allowed) > 512:
+            oldest = sorted(allowed.items(), key=lambda kv: kv[1])[: len(allowed) - 512]
+            for k, _ in oldest:
+                allowed.pop(k, None)
+
+    def is_reply_doc_allowed(self, doc_path: Path) -> bool:
+        try:
+            resolved = doc_path.resolve()
+        except OSError:
+            return False
+        if not self._is_safe_reply_doc_path(resolved):
+            return False
+        allowed = getattr(self, "_allowed_reply_docs", None)
+        return isinstance(allowed, dict) and str(resolved) in allowed
+
     def get_session_reply(self, session_id: str, max_turns: int = 3) -> dict[str, Any]:
         res = session_monitor.get_session_full_reply(session_id, max_turns=max_turns)
         rec = self._find_session_record(session_id)
@@ -2407,6 +2491,7 @@ class MobileCompanionState:
                     turns.append({"role": "assistant", "text": fallback})
                     res["turns"] = turns
         self.register_reply_media_from_result(res)
+        self.register_reply_docs_from_result(res)
         return res
 
     def get_skills(self, agent_key: str) -> dict[str, Any]:
@@ -5123,6 +5208,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 "/api/pair-rotate",
                 "/api/pair-disable",
                 "/api/reply-media",
+                "/api/reply-doc",
             ):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -5262,6 +5348,46 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 if not self._require_localhost():
                     return
                 self._send_json(state.get_local_clients_summary(), allow_cors=False)
+                return
+            if parsed.path == "/api/reply-doc":
+                if not self._check_auth():
+                    return
+                qs = parse_qs(parsed.query)
+                raw_p = unquote(str((qs.get("path") or [""])[0] or "").strip())
+                doc_path = state._normalize_doc_path(raw_p)
+                if doc_path is None:
+                    self._send_json({"ok": False, "error_code": "invalid_path", "error": "Invalid document path"}, status=400, allow_cors=False)
+                    return
+                if not state.is_reply_doc_allowed(doc_path):
+                    self._send_json({"ok": False, "error_code": "doc_forbidden", "error": "Forbidden document path"}, status=403, allow_cors=False)
+                    return
+                if not doc_path.is_file():
+                    self._send_json({"ok": False, "error_code": "doc_not_found", "error": "Document not found"}, status=404, allow_cors=False)
+                    return
+                try:
+                    file_size = doc_path.stat().st_size
+                    max_b = state.REPLY_DOC_MAX_BYTES
+                    with doc_path.open("rb") as fh:
+                        raw_bytes = fh.read(max_b + 1)
+                    truncated = len(raw_bytes) > max_b
+                    if truncated:
+                        raw_bytes = raw_bytes[:max_b]
+                    content = raw_bytes.decode("utf-8", errors="replace")
+                except Exception:
+                    self._send_json({"ok": False, "error_code": "doc_read_error", "error": "Failed to read document"}, status=500, allow_cors=False)
+                    return
+                self._send_json(
+                    {
+                        "ok": True,
+                        "name": doc_path.name,
+                        "ext": doc_path.suffix.lower(),
+                        "path": str(doc_path),
+                        "size": file_size,
+                        "truncated": truncated,
+                        "content": content,
+                    },
+                    allow_cors=False,
+                )
                 return
             if parsed.path == "/api/reply-media":
                 qs = parse_qs(parsed.query)
