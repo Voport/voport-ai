@@ -2137,6 +2137,7 @@
       imgEl.src = cur.src;
       imgEl.alt = cur.alt || "";
     }
+    if (typeof overlay._lbResetZoom === "function") overlay._lbResetZoom();
     if (capEl) {
       capEl.textContent = cur.alt || "";
       capEl.hidden = !cur.alt;
@@ -2182,8 +2183,19 @@
         <div class="img-lightbox-cap"></div>
       `;
       overlay.addEventListener("click", (e) => {
+        if (overlay._lbZoom && overlay._lbZoom.scale > 1.001) return;
         if (e.target === overlay || e.target.classList.contains("img-lightbox-close") || e.target.classList.contains("img-lightbox-stage")) {
-          overlay.classList.remove("is-open");
+          if (e.target.classList.contains("img-lightbox-close")) {
+            overlay.classList.remove("is-open");
+            return;
+          }
+          // Defer close so a second tap of a double-tap (which may land slightly
+          // off the image, on the stage/backdrop) can zoom instead of closing.
+          const zs0 = overlay._lbZoom || { scale: 1 };
+          clearTimeout(zs0._closeTimer);
+          zs0._closeTimer = setTimeout(() => {
+            if (!overlay._lbZoom || overlay._lbZoom.scale <= 1.001) overlay.classList.remove("is-open");
+          }, 800);
         }
       });
       const prevBtn = overlay.querySelector(".img-lightbox-nav.is-prev");
@@ -2191,22 +2203,105 @@
       if (prevBtn) prevBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(overlay, -1); });
       if (nextBtn) nextBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(overlay, 1); });
 
-      // Smooth horizontal touch swipe for previous/next image
+      // Gestures: swipe prev/next (at fit scale), pinch zoom, double-tap zoom,
+      // drag-to-pan while zoomed, wheel zoom for desktop.
+      const stageEl = overlay.querySelector(".img-lightbox-stage");
+      const lbImg = () => overlay.querySelector(".img-lightbox-img");
+      const zs = overlay._lbZoom = { scale: 1, tx: 0, ty: 0, pinching: false, pDist: 1, pScale: 1, dragging: false, sx: 0, sy: 0, stx: 0, sty: 0, lastTap: 0 };
+
+      const applyZoom = (animate) => {
+        zs.scale = Math.max(1, Math.min(6, zs.scale));
+        if (zs.scale <= 1.001) { zs.tx = 0; zs.ty = 0; }
+        const el = lbImg();
+        if (el) {
+          el.style.transition = animate ? "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+          el.style.transform = `translate(${Math.round(zs.tx)}px, ${Math.round(zs.ty)}px) scale(${zs.scale})`;
+        }
+      };
+      overlay._lbResetZoom = () => {
+        zs.scale = 1; zs.tx = 0; zs.ty = 0;
+        zs.pinching = false; zs.dragging = false;
+        applyZoom(true);
+      };
+
+      const stageRect = () => (stageEl && stageEl.getBoundingClientRect && stageEl.getBoundingClientRect()) || { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      // Zoom keeping the content point under (clientX, clientY) fixed.
+      const zoomAtPoint = (clientX, clientY, s1, animate) => {
+        s1 = Math.max(1, Math.min(6, s1));
+        const r = stageRect();
+        const nx = clientX - (r.left + r.width / 2);
+        const ny = clientY - (r.top + r.height / 2);
+        const k = s1 / zs.scale;
+        zs.tx = nx - (nx - zs.tx) * k;
+        zs.ty = ny - (ny - zs.ty) * k;
+        zs.scale = s1;
+        applyZoom(animate);
+      };
+
       let touchStartX = 0;
       let touchStartY = 0;
       let touchDx = 0;
       let swiping = false;
+      const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
       overlay.addEventListener("touchstart", (e) => {
-        if (!e.touches || e.touches.length !== 1) return;
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
+        zs._lastTouchTs = Date.now();
+        if (e.touches.length === 2) {
+          zs.pinching = true;
+          zs.dragging = false;
+          swiping = false;
+          zs.pDist = touchDist(e.touches[0], e.touches[1]) || 1;
+          zs.pScale = zs.scale;
+          return;
+        }
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const now = Date.now();
+        if (now - zs.lastTap < 750) {
+          clearTimeout(zs._closeTimer);
+          if (zs.scale > 3.5) { overlay._lbResetZoom(); zs.lastTap = 0; }
+          else if (zs.scale > 1.001) { zoomAtPoint(t.clientX, t.clientY, zs.scale * 1.8, true); zs.lastTap = 0; }
+          else zoomAtPoint(t.clientX, t.clientY, 2.2, true);
+          if (zs.scale <= 1.001) zs.lastTap = 0;
+          zs.dragging = false;
+          swiping = false;
+          return;
+        }
+        zs.lastTap = now;
+        if (zs.scale > 1.001) {
+          zs.dragging = true;
+          zs.sx = t.clientX;
+          zs.sy = t.clientY;
+          zs.stx = zs.tx;
+          zs.sty = zs.ty;
+          return;
+        }
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
         touchDx = 0;
         swiping = false;
       }, { passive: true });
       overlay.addEventListener("touchmove", (e) => {
-        if (!e.touches || e.touches.length !== 1 || lightboxState.items.length <= 1) return;
+        if (zs.pinching && e.touches.length === 2) {
+          e.preventDefault();
+          const d = touchDist(e.touches[0], e.touches[1]);
+          if (d > 0) {
+            const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            zoomAtPoint(cx, cy, zs.pScale * (d / zs.pDist));
+          }
+          return;
+        }
+        if (e.touches.length !== 1) return;
         const dx = e.touches[0].clientX - touchStartX;
         const dy = e.touches[0].clientY - touchStartY;
+        if (zs.dragging && zs.scale > 1.001) {
+          e.preventDefault();
+          zs.tx = zs.stx + dx;
+          zs.ty = zs.sty + dy;
+          applyZoom();
+          return;
+        }
+        if (zs.scale > 1.001) return;
         if (!swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
           swiping = true;
         }
@@ -2214,17 +2309,33 @@
           touchDx = dx;
           const atEdge = (dx > 0 && lightboxState.index === 0) || (dx < 0 && lightboxState.index === lightboxState.items.length - 1);
           const visualDx = atEdge ? dx * 0.28 : dx;
-          const imgEl = overlay.querySelector(".img-lightbox-img");
+          const imgEl = lbImg();
           if (imgEl) {
             imgEl.style.transition = "none";
             imgEl.style.transform = `translateX(${visualDx}px)`;
           }
         }
-      }, { passive: true });
-      overlay.addEventListener("touchend", () => {
+      }, { passive: false });
+      overlay.addEventListener("touchend", (e) => {
+        if (zs.pinching) {
+          zs.pinching = false;
+          swiping = false;
+          if (e.touches.length === 1) {
+            const t = e.touches[0];
+            zs.dragging = true;
+            zs.sx = t.clientX;
+            zs.sy = t.clientY;
+            zs.stx = zs.tx;
+            zs.sty = zs.ty;
+          } else if (e.touches.length === 0) {
+            applyZoom();
+          }
+          return;
+        }
+        zs.dragging = false;
         if (!swiping) return;
         swiping = false;
-        const imgEl = overlay.querySelector(".img-lightbox-img");
+        const imgEl = lbImg();
         if (Math.abs(touchDx) >= 48) {
           const moved = stepLightbox(overlay, touchDx < 0 ? 1 : -1);
           if (moved) return;
@@ -2234,6 +2345,22 @@
           imgEl.style.transform = "translateX(0)";
         }
       });
+      if (stageEl) {
+        stageEl.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          zoomAtPoint(e.clientX, e.clientY, zs.scale * (e.deltaY < 0 ? 1.15 : 0.87), true);
+        }, { passive: false });
+        stageEl.addEventListener("dblclick", (e) => {
+          e.preventDefault();
+          // Touch double-tap is handled in touchstart above; ignore the
+          // browser-synthesized dblclick that follows, otherwise the image
+          // zooms in on the second tap and instantly snaps back to fit.
+          if (Date.now() - (zs._lastTouchTs || 0) < 600) return;
+          clearTimeout(zs._closeTimer);
+          if (zs.scale > 1.001) overlay._lbResetZoom();
+          else zoomAtPoint(e.clientX, e.clientY, 2.2, true);
+        });
+      }
 
       document.addEventListener("keydown", (e) => {
         if (!overlay.classList.contains("is-open")) return;
