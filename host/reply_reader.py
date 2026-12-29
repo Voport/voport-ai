@@ -162,6 +162,42 @@ def _normalize_image_src(raw: str) -> str:
     return ""
 
 
+def _extract_presented_file_links(content_val: Any) -> list[str]:
+    """Extract Claude Desktop `mcp__cowork__present_files` tool calls as clickable markdown file links."""
+    if not isinstance(content_val, list):
+        return []
+    links: list[str] = []
+    seen: set[str] = set()
+    for blk in content_val:
+        if not isinstance(blk, dict) or blk.get("type") != "tool_use":
+            continue
+        name = str(blk.get("name") or "")
+        if not name.endswith("present_files"):
+            continue
+        inp = blk.get("input")
+        files = inp.get("files") if isinstance(inp, dict) else None
+        if not isinstance(files, list):
+            continue
+        for item in files:
+            fp = ""
+            if isinstance(item, dict):
+                fp = str(item.get("file_path") or item.get("path") or "").strip()
+            elif isinstance(item, str):
+                fp = item.strip()
+            if not fp or fp in seen:
+                continue
+            seen.add(fp)
+            label = Path(fp).name or fp
+            uri = fp if fp.lower().startswith("file://") else f"file://{fp}"
+            ext = Path(fp).suffix.lower()
+            # Angle-bracket markdown link keeps spaces in paths like "Application Support" intact
+            if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"):
+                links.append(f"![{label}](<{uri}>)")
+            else:
+                links.append(f"📄 [{label}](<{uri}>)")
+    return links
+
+
 def _extract_image_refs(content: Any) -> list[dict[str, str]]:
     """Extract image references from structured JSONL message content or attachment text."""
     found: list[dict[str, str]] = []
@@ -652,6 +688,11 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             content_val = msg.get("content") or msg.get("text") or obj.get("content")
             txt = _extract_text_blocks(content_val)
             imgs = _extract_image_refs(content_val)
+            if role == "assistant":
+                doc_links = _extract_presented_file_links(content_val)
+                if doc_links:
+                    links_block = "\n".join(doc_links)
+                    txt = f"{links_block}\n\n{txt}".strip() if txt else links_block
             if role == "user":
                 # Delegate agent-specific synthetic/replay/compaction user records to adapter.
                 if adapter.is_internal_user_event(obj, msg if isinstance(msg, dict) else None):
@@ -685,7 +726,11 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             ts = _extract_obj_epoch(obj, msg if isinstance(msg, dict) else None)
             if role == "assistant" and turns and turns[-1]["role"] == role:
                 if txt:
-                    turns[-1]["text"] = (turns[-1]["text"] + "\n\n" + txt).strip() if turns[-1]["text"] else txt
+                    prev_txt = turns[-1]["text"]
+                    dedup_lines = [ln for ln in txt.splitlines() if not (ln.startswith(("📄 [", "![")) and ln in prev_txt)]
+                    add_txt = "\n".join(dedup_lines).strip()
+                    if add_txt:
+                        turns[-1]["text"] = (prev_txt + "\n\n" + add_txt).strip() if prev_txt else add_txt
                 _merge_images(turns[-1], imgs)
                 if ts is not None:
                     turns[-1]["ts"] = ts

@@ -967,6 +967,29 @@ class TestPairingServerEndpoints(unittest.TestCase):
             self.state.auth_token = orig_tok
             self.state.clear_auth_failures("127.0.0.1")
 
+    def test_claude_desktop_present_files_extracted_and_previewable(self):
+        import reply_reader as _rr
+
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "Application Support" / "outputs"
+            out_dir.mkdir(parents=True)
+            report = out_dir / "Review_Report.md"
+            report.write_text("# Round 8 Report\n\nEverything passed.", encoding="utf-8")
+
+            links = _rr._extract_presented_file_links([
+                {
+                    "type": "tool_use",
+                    "name": "mcp__cowork__present_files",
+                    "input": {"files": [{"file_path": str(report)}]},
+                }
+            ])
+            self.assertEqual(len(links), 1)
+            self.assertIn(f"(<file://{report}>)", links[0])
+
+            # Registering the extracted link must allow /api/reply-doc preview even with spaces in path
+            self.state.register_reply_docs_from_result({"turns": [{"role": "assistant", "text": links[0]}]})
+            self.assertTrue(self.state.is_reply_doc_allowed(report))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2442,14 +2442,16 @@ class MobileCompanionState:
         if not isinstance(res, dict):
             return
         candidates: list[str] = []
-        # Match markdown links (excluding image embeds starting with '!')
-        md_link_re = re.compile(r"(?<!!)\[[^\]]+\]\(\s*<?([^)\s>]+)>?\s*\)")
+        # Match markdown links (excluding image embeds starting with '!'), supporting spaces inside <...>
+        md_link_re = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:<([^>]+)>|([^)\s]+))\s*\)")
         for turn in (res.get("turns") or []):
             if not isinstance(turn, dict):
                 continue
             txt = str(turn.get("text") or "")
             for m in md_link_re.finditer(txt):
-                candidates.append(m.group(1))
+                raw_target = m.group(1) or m.group(2) or ""
+                if raw_target:
+                    candidates.append(raw_target)
         if not candidates:
             return
         allowed = getattr(self, "_allowed_reply_docs", None)
