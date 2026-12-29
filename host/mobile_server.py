@@ -2397,11 +2397,28 @@ class MobileCompanionState:
     REPLY_DOC_ALLOWED_EXTS = {
         ".md", ".markdown", ".txt", ".log", ".json", ".csv", ".yaml", ".yml", ".toml",
     }
-    REPLY_DOC_DENY_PARTS = {".ssh", ".gnupg", ".aws", ".kube", ".voport"}
+    REPLY_DOC_DENY_PARTS = {
+        ".ssh", ".gnupg", ".aws", ".kube", ".voport", ".docker", ".cargo", ".codex", ".claude",
+    }
+    REPLY_DOC_DENY_PART_PAIRS = {
+        (".config", "gh"),
+        (".config", "gcloud"),
+    }
     REPLY_DOC_DENY_NAMES = {
         "auth.json", "voport.db", "credentials.json", "secrets.json",
         "id_rsa", "id_ed25519", "id_ecdsa", "known_hosts", "authorized_keys",
+        "oauth_creds.json", "google_accounts.json", "hosts.yml", "hosts.yaml",
+        "credentials.toml", "config.toml", "config.json", "token.json", "tokens.json",
     }
+    REPLY_DOC_DENY_SUFFIXES = (
+        "credentials.json", "oauth_creds.json", "google_accounts.json",
+        "credentials.toml", "config.toml", "hosts.yml", "hosts.yaml",
+        "secrets.json", "auth.json", "token.json", "tokens.json",
+        "settings.local.json", ".pem", ".key", ".p12", ".pfx", ".keystore", ".kdbx",
+    )
+    REPLY_DOC_DENY_PREFIXES = (
+        ".env", "id_rsa", "id_ed25519", "id_ecdsa", ".npmrc", ".pypirc", ".netrc", ".htpasswd",
+    )
     REPLY_DOC_MAX_BYTES = 512 * 1024
 
     def _normalize_doc_path(self, raw: str) -> Path | None:
@@ -2430,13 +2447,19 @@ class MobileCompanionState:
         if ext not in cls.REPLY_DOC_ALLOWED_EXTS:
             return False
         name_low = resolved.name.lower()
-        if name_low in cls.REPLY_DOC_DENY_NAMES or name_low.startswith(".env"):
+        if (
+            name_low in cls.REPLY_DOC_DENY_NAMES
+            or name_low.startswith(cls.REPLY_DOC_DENY_PREFIXES)
+            or name_low.endswith(cls.REPLY_DOC_DENY_SUFFIXES)
+        ):
             return False
-        if name_low.endswith((".pem", ".key", ".p12", ".pfx", ".keystore")):
-            return False
-        parts_low = {p.lower() for p in resolved.parts}
+        parts_list = [p.lower() for p in resolved.parts]
+        parts_low = set(parts_list)
         if parts_low & cls.REPLY_DOC_DENY_PARTS:
             return False
+        for i in range(len(parts_list) - 1):
+            if (parts_list[i], parts_list[i + 1]) in cls.REPLY_DOC_DENY_PART_PAIRS:
+                return False
         return True
 
     def register_reply_docs_from_result(self, res: dict[str, Any]) -> None:
@@ -5205,14 +5228,16 @@ def make_handler(state: MobileCompanionState, http_port: int):
         def do_OPTIONS(self) -> None:
             parsed = urlparse(self.path)
             self.send_response(204)
-            # Never emit wildcard CORS preflight on localhost-only or pairing endpoints
+            # Never emit wildcard CORS preflight on localhost-only or pairing endpoints.
+            # Keep /api/reply-media & /api/reply-doc preflight allowed so file:// native WebViews
+            # (Android/iOS) and cross-host Web/PWA can fetch authenticated blobs/docs; real S2
+            # protection lives inside the GET handlers (strict header token, no ?token= cross-site,
+            # record_failure=False).
             if not parsed.path.startswith("/api/local-") and parsed.path not in (
                 "/api/pair-exchange",
                 "/api/pair-info",
                 "/api/pair-rotate",
                 "/api/pair-disable",
-                "/api/reply-media",
-                "/api/reply-doc",
             ):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -5390,7 +5415,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                         "truncated": truncated,
                         "content": content,
                     },
-                    allow_cors=False,
+                    allow_cors=self._is_cross_site_browser_origin(),
                 )
                 return
             if parsed.path == "/api/reply-media":
@@ -5491,6 +5516,10 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     self.send_header("Content-Disposition", 'attachment; filename="media.svg"')
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Referrer-Policy", "no-referrer")
+                if is_cross_site_m:
+                    # Only emitted on already-authenticated header-token 200 responses so
+                    # file:// native WebViews & cross-host Web/PWA can read image blobs.
+                    self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(data)

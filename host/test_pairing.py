@@ -878,12 +878,35 @@ class TestPairingServerEndpoints(unittest.TestCase):
             st_ok2, _, _ = self._req("GET", "/api/sessions", headers={"X-VoPort-Token": valid_tok})
             self.assertEqual(st_ok2, 200)
 
-            # S1/S2: OPTIONS preflight on /api/reply-media and /api/pair-exchange must NOT emit ACAO: *
-            for pth in ("/api/reply-media", "/api/pair-exchange", "/api/local-clients", "/api/reply-doc"):
+            # R1: OPTIONS preflight on /api/reply-media & /api/reply-doc MUST emit ACAO so file:// native WebViews work
+            for pth in ("/api/reply-media", "/api/reply-doc"):
+                st_o, hdrs_o, _ = self._req("OPTIONS", pth, headers={"Origin": "null"})
+                self.assertEqual(st_o, 204)
+                hdrs_low = {k.lower(): v for k, v in hdrs_o.items()}
+                self.assertEqual(hdrs_low.get("access-control-allow-origin"), "*")
+
+            # S1/S2: OPTIONS preflight on pairing/localhost endpoints must NOT emit ACAO: *
+            for pth in ("/api/pair-exchange", "/api/local-clients"):
                 st_o, hdrs_o, _ = self._req("OPTIONS", pth, headers={"Origin": "https://evil.example"})
                 self.assertEqual(st_o, 204)
                 hdrs_low = {k.lower(): v for k, v in hdrs_o.items()}
                 self.assertNotIn("access-control-allow-origin", hdrs_low)
+
+            # R1: Authenticated file:// (Origin: null) fetch of allowed /api/reply-media must return 200 WITH ACAO: *
+            with tempfile.TemporaryDirectory() as td_r1:
+                r1_png = Path(td_r1) / "ok.png"
+                r1_png.write_bytes(b"\x89PNG\r\n\x1a\nr1")
+                self.state.register_reply_media_from_result({
+                    "turns": [{"role": "assistant", "text": "ok", "images": [{"src": str(r1_png)}]}]
+                })
+                st_r1, hdrs_r1, body_r1 = self._req(
+                    "GET",
+                    f"/api/reply-media?path={r1_png}",
+                    headers={"Origin": "null", "X-VoPort-Token": valid_tok},
+                )
+                self.assertEqual(st_r1, 200)
+                self.assertEqual(body_r1, b"\x89PNG\r\n\x1a\nr1")
+                self.assertEqual({k.lower(): v for k, v in hdrs_r1.items()}.get("access-control-allow-origin"), "*")
         finally:
             self.state.auth_token = orig_tok
             self.state.clear_auth_failures("127.0.0.1")
@@ -935,8 +958,23 @@ class TestPairingServerEndpoints(unittest.TestCase):
                 self.assertFalse(body.get("truncated"))
                 self.assertNotIn("access-control-allow-origin", {k.lower() for k in hdrs})
 
-                # Unreferenced .md, .env, and .py are strictly blocked with 403
-                for blocked in (unlisted_md, env_file, py_file):
+                # Unreferenced .md, .env, .py, and S4 sensitive credential/config names are strictly blocked with 403
+                s4_blocked = []
+                for fname in (".credentials.json", "oauth_creds.json", "hosts.yml", "credentials.toml", "config.toml"):
+                    fp = root / fname
+                    fp.write_text("SECRET=1", encoding="utf-8")
+                    s4_blocked.append(fp)
+                gh_dir = root / ".config" / "gh"
+                gh_dir.mkdir(parents=True)
+                gh_hosts = gh_dir / "hosts.yml"
+                gh_hosts.write_text("oauth_token: gho_secret", encoding="utf-8")
+                s4_blocked.append(gh_hosts)
+
+                self.state.register_reply_docs_from_result({
+                    "turns": [{"role": "assistant", "text": " ".join(f"[f](file://{p})" for p in s4_blocked)}]
+                })
+
+                for blocked in (unlisted_md, env_file, py_file, *s4_blocked):
                     st_b, _, _ = self._req(
                         "GET", f"/api/reply-doc?path={blocked}", headers={"X-VoPort-Token": dev_tok}
                     )
