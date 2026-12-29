@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-29
+
+### Added
+- **Read-Only Local Document Preview Drawer (`/api/reply-doc`)**: Tap Markdown/text file links inside Full-Screen Chat to preview allowlisted local documents right on your phone without leaving the conversation, backed by strict root allowlists and sensitive-path denylists.
+- **Claude Desktop `present_files` Attachment Preview**: Automatically extracts both historical and newly presented files from Claude Desktop replies so they can be previewed cleanly on mobile.
+
+### Security
+- **Deep Defense-in-Depth Hardening (Round-6 Review & Follow-Up Fixes)**: Closed cross-site rate-limit bypasses (`S1`/`S2`), enforced root allowlists & sensitive-file denylists on `/api/reply-doc` (`S4`), aligned error & authenticated CORS headers for `/api/reply-media` and `/api/reply-doc`, hardened Android JS bridge origin checks, restricted iOS `openExternalUrl` schemes, and resolved Round-6 audit items (`H2`, `M7`–`M9`, `L2`, `L7`–`L11`, `L14`, `L19`, `Origin: null`).
+
+### Fixed
+- **Codex CLI Discovery & Diagnostics on macOS & Windows**: Enriched subprocess `PATH`, expanded macOS `.app` and Windows MSIX discovery chains, captured `stderr` diagnostics, and surfaced clear error rows when Codex CLI cannot be launched.
+- **Antigravity Unarchived Sessions Past 14 Days**: Preserved unarchived DB-tracked Antigravity sessions even when older than 14 days so active long-running conversations never vanish from the session list.
+- **Angle-Bracket Image Links with Spaces**: Fixed Markdown reader parsing for `<path with spaces>` image and file links inside replies.
+
 ## [1.5.1] - 2026-12-29
 
 ### Added
