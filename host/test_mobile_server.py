@@ -171,6 +171,26 @@ class TestMobileServerParsing(unittest.TestCase):
                 self.assertIn("windsurf", by_id)
                 self.assertEqual(by_id["windsurf"]["name"], "Windsurf")
 
+    def test_catalog_prefers_matching_bundle_id_over_legacy_install(self):
+        import plistlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for name, bundle_id in (("Codex.app", "com.openai.codex.legacy"),
+                                    ("ChatGPT.app", "com.openai.codex")):
+                app = Path(tmp) / name
+                contents = app / "Contents"
+                contents.mkdir(parents=True)
+                (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": bundle_id}))
+                paths.append(str(app))
+            catalog = [{"id": "codex", "name": "Codex", "bundle_id": "com.openai.codex", "app_paths": paths}]
+            with mock.patch.object(ms, "DEFAULT_AGENT_CATALOG", catalog), \
+                 mock.patch.object(ms, "AGENTS_CONFIG_FILE", Path(tmp) / "missing.json"), \
+                 mock.patch.object(ms.sys, "platform", "darwin"):
+                self.assertEqual(ms.load_agent_catalog()[0]["bundle_id"], "com.openai.codex")
+                catalog[0]["app_paths"] = paths[:1]
+                self.assertEqual(ms.load_agent_catalog()[0]["bundle_id"], "com.openai.codex.legacy")
+
     def test_host_os_name_and_lan_ips(self):
         self.assertIn(ms.host_os_name(), ("macOS", "Windows", "Linux"))
         ips = ms.local_lan_ips()
@@ -730,6 +750,24 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         self.assertEqual(res.agent_name, "Codex")
         self.assertIn("dsh", cd._WIN_REGISTRY_KEYWORDS)
         self.assertIn("dsh", cd._WIN_APP_EXE_NAMES)
+
+    def test_failed_hosted_dispatch_is_retained_without_automatic_retry(self):
+        state = self._state()
+        state._sessions_cache = {"sessions": [
+            {"id": "codex:test", "agent": "codex", "lifecycle": "running", "title": "Test"},
+        ]}
+        queued = state.inject_text("codex", "test message", auto_send=True, target_session_id="codex:test")
+        self.assertTrue(queued.get("hosted_queue"))
+        state._sessions_cache["sessions"][0]["lifecycle"] = "succeeded"
+        with mock.patch.object(state, "get_sessions", return_value=state._sessions_cache), \
+             mock.patch.object(state, "_inject_text", return_value={"ok": False, "error": "missing helper"}) as inject:
+            result = state.dispatch_due_hosted_queues(min_idle_polls=1)
+            self.assertFalse(result[0]["ok"])
+            queues = state.get_all_composer_queues()["queues_by_agent"]
+            item = queues["codex"]["codex:test"][0]
+            self.assertEqual(item["dispatch_error"], "missing helper")
+            self.assertEqual(state.dispatch_due_hosted_queues(), [])
+            inject.assert_called_once()
 
     def test_host_managed_queue_steer_pops_and_interrupts_once(self):
         state = self._state()

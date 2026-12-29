@@ -7,6 +7,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from widget_renderer import render_widget_image as _render_widget_image
+
 from adapters import get_adapter as _get_agent_adapter
 
 
@@ -232,6 +234,78 @@ def _extract_image_refs(content: Any) -> list[dict[str, str]]:
         for m in _LOCAL_IMG_LINE_RE.finditer(content):
             _add(m.group(1))
     return found
+
+
+_WIDGET_TOOL_NAMES = frozenset({"show_widget", "visualizer:show_widget", "visualize:show_widget"})
+_TOOL_CALL_BLOCK_TYPES = frozenset({"tool_use", "tool_call", "toolcall", "function_call", "custom_tool_call"})
+
+
+def _is_widget_tool_name(name: Any) -> bool:
+    n = str(name or "").strip().lower()
+    return n in _WIDGET_TOOL_NAMES or n.endswith("show_widget")
+
+
+def _extract_widget_code(obj: dict[str, Any], msg: Any = None) -> str:
+    """Return ``widget_code`` from a WorkBuddy ``show_widget`` tool-call record.
+
+    WorkBuddy stores the tool name at top level or inside ``message.content``
+    blocks, and the HTML/SVG payload under ``widget_code`` / ``widgetCode``
+    (sometimes nested in ``arguments`` or ``providerData.rawInput``).
+    """
+    dicts = [d for d in (obj, msg) if isinstance(d, dict)]
+    names: list[Any] = []
+    roots: list[dict[str, Any]] = []
+
+    def _maybe_json_dict(val: Any) -> dict[str, Any] | None:
+        if isinstance(val, dict):
+            return val
+        if isinstance(val, str) and val.lstrip().startswith("{"):
+            try:
+                parsed = json.loads(val)
+                return parsed if isinstance(parsed, dict) else None
+            except Exception:
+                return None
+        return None
+
+    for d in dicts:
+        names.extend(d.get(k) for k in ("name", "tool", "toolName", "function"))
+        roots.append(d)
+        content = d.get("content")
+        if isinstance(content, list):
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                if str(block.get("type") or "").lower() in _TOOL_CALL_BLOCK_TYPES:
+                    names.append(block.get("name") or block.get("toolName") or block.get("tool"))
+                roots.append(block)
+        elif isinstance(content, str) and content.lstrip().startswith("{"):
+            # Some runtimes serialize tool-call arguments as text inside content.
+            parsed = _maybe_json_dict(content)
+            if parsed is not None:
+                roots.append(parsed)
+
+    if not any(_is_widget_tool_name(n) for n in names if n):
+        return ""
+
+    def _find_code(d: Any, depth: int = 0) -> str:
+        if depth > 5 or not isinstance(d, dict):
+            return ""
+        code = d.get("widget_code") or d.get("widgetCode")
+        if isinstance(code, str) and len(code.strip()) >= 16:
+            return code
+        for k in ("arguments", "input", "parameters", "rawInput", "providerData", "payload"):
+            nested = _maybe_json_dict(d.get(k))
+            if nested is not None:
+                found = _find_code(nested, depth + 1)
+                if found:
+                    return found
+        return ""
+
+    for root in roots:
+        found = _find_code(root)
+        if found:
+            return found
+    return ""
 
 
 _ATTACH_BLOCK_HEADER_RE = re.compile(r"(?:^|\n{1,2})参考附件路径[：:]\s*\n((?:[ \t]*-[ \t]+[^\n]+\n?)+)", re.MULTILINE)
@@ -665,6 +739,16 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
         # instruction". That reply belongs to the notification, not to any
         # real question, so drop the whole request (same conversationRequestId).
         ignored_requests: set[str] = set()
+        # Inline visualizer widgets are inserted as markdown images at the exact
+        # position of the show_widget call, so the phone renders the diagram
+        # between the surrounding text instead of after the whole turn.
+        pending_widget_md: list[str] = []
+
+        def _widget_markdown(img: dict[str, str]) -> str:
+            alt = str(img.get("alt") or "可视化图表").replace("]", "")
+            src = str(img.get("src") or "").replace(")", "")
+            return f"![{alt}]({src})" if src else ""
+
         for line in lines:
             if not line.strip():
                 continue
@@ -674,6 +758,10 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 continue
             raw_msg = obj.get("message")
             msg = raw_msg if isinstance(raw_msg, dict) and ("role" in raw_msg or "content" in raw_msg or "text" in raw_msg) else obj
+            # WorkBuddy inline visualizer widgets live in show_widget tool calls,
+            # not in text/image blocks. Rasterize once and attach as a normal image.
+            widget_code = _extract_widget_code(obj, msg)
+            widget_img = _render_widget_image(widget_code) if widget_code else None
             role_raw = str(
                 msg.get("role") or obj.get("role") or obj.get("author") or obj.get("type") or ""
             ).lower()
@@ -682,6 +770,13 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             elif role_raw in ("assistant", "model", "agent", "bot"):
                 role = "assistant"
             else:
+                if widget_img:
+                    md = _widget_markdown(widget_img)
+                    if md:
+                        if turns and turns[-1]["role"] == "assistant":
+                            turns[-1]["text"] = (turns[-1]["text"] + "\n\n" + md).strip()
+                        else:
+                            pending_widget_md.append(md)
                 continue
             if role == "assistant" and _conversation_request_id(obj) in ignored_requests:
                 continue
@@ -693,6 +788,12 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 if doc_links:
                     links_block = "\n".join(doc_links)
                     txt = f"{links_block}\n\n{txt}".strip() if txt else links_block
+            if widget_img:
+                md = _widget_markdown(widget_img)
+                if md and role == "assistant":
+                    txt = (txt + "\n\n" + md).strip() if txt else md
+                elif md:
+                    imgs.append({"src": widget_img["src"], "alt": widget_img.get("alt") or "可视化图表"})
             if role == "user":
                 # Delegate agent-specific synthetic/replay/compaction user records to adapter.
                 if adapter.is_internal_user_event(obj, msg if isinstance(msg, dict) else None):
@@ -737,10 +838,20 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             else:
                 entry = {"role": role, "text": txt}
                 _merge_images(entry, imgs)
+                if role == "assistant" and pending_widget_md:
+                    pre = "\n\n".join(pending_widget_md)
+                    entry["text"] = (pre + "\n\n" + txt).strip() if txt else pre
+                    pending_widget_md = []
                 if ts is not None:
                     entry["ts"] = ts
                     entry["start_ts"] = ts
                 turns.append(entry)
+        if pending_widget_md:
+            pre = "\n\n".join(pending_widget_md)
+            if turns and turns[-1]["role"] == "assistant":
+                turns[-1]["text"] = (turns[-1]["text"] + "\n\n" + pre).strip()
+            else:
+                turns.append({"role": "assistant", "text": pre, "images": []})
         return turns
 
     return _read_turns_with_growing_window(target_file, _parse, want_messages, FULL_TURNS_MIN_WINDOW_BYTES)

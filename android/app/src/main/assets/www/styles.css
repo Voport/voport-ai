@@ -5012,7 +5012,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   padding: 20px;
   background: rgba(8, 12, 18, 0.94);
   backdrop-filter: blur(8px);
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
