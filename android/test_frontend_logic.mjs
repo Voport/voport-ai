@@ -686,4 +686,11 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(indexHtml, /id="replyDocDrawer"/, "Read-only document preview drawer must exist in index.html");
   assert.match(appJs, /async function openReplyDocPreview\(/, "openReplyDocPreview must be defined");
   assert.match(appJs, /window\.onAndroidBack = \(\) => \{[\s\S]{0,600}replyDocDrawer/, "Android Back must close replyDocDrawer before replyReaderDrawer");
+
+  // 17. v1.5.3 hotfix regressions: never deadlock JavaBridge with CountDownLatch; load Android i18n JSON via NativeBridge
+  const i18nJs = fs.readFileSync(path.join(wwwDir, "i18n.js"), "utf8");
+  assert.doesNotMatch(mainActivity, /new\s+java\.util\.concurrent\.CountDownLatch|latch\.await\(/, "Android NativeBridge must never block JavaBridge with CountDownLatch waiting on UI thread");
+  assert.match(mainActivity, /private volatile String currentMainFrameUrl/, "Android MainActivity must track main-frame URL in a volatile field");
+  assert.match(mainActivity, /public String getI18nPackJson\(\)[\s\S]{0,260}www\/i18n\/voport_i18n\.json/, "Android NativeBridge must expose getI18nPackJson() for bundled assets under setAllowFileAccessFromFileURLs(false)");
+  assert.match(i18nJs, /window\.NativeBridge[\s\S]{0,160}nb\.getI18nPackJson/, "i18n.js must load bundled translations via window.NativeBridge.getI18nPackJson before XHR fallback");
 });

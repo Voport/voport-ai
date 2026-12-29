@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-29
+
+### Fixed
+- **Android WebView Bridge Deadlock & Raw i18n Keys Regression (Hotfix for v1.5.2)**:
+  - Removed blocking `runOnUiThread` + `CountDownLatch` calls inside `MainActivity.NativeBridge.isTrustedBridgeCaller()`, replacing them with a non-blocking volatile `currentMainFrameUrl` updated in `onPageStarted` / `onPageFinished` so synchronous JS bridge calls (`getPref`, `setPref`, `httpRequestWithToken`, `uploadContentUri`, `pickSystemFile`, `startQrScan`) never deadlock or silently fail while keeping origin verification intact.
+  - Added `NativeBridge.getI18nPackJson()` to load bundled `assets/www/i18n/voport_i18n.json` directly inside Android without re-enabling `setAllowFileAccessFromFileURLs`, fixing the regression where all Android UI labels fell back to raw i18n keys.
+  - Updated `i18n.js` to read `window.NativeBridge` (falling back to legacy `window.VoPortNative` and XHR for Web/PWA and iOS).
+- **Antigravity Uncategorized & Unarchived Session Cap**: Raised the unarchived Antigravity desktop session cap from 20 to 60 so uncategorized and older active project chats stay visible on mobile.
+
 ## [1.5.2] - 2026-12-29
 
 ### Added
