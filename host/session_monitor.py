@@ -41,6 +41,7 @@ from urllib.parse import unquote, urlparse
 HEAD_READ_BYTES = 64 * 1024
 TAIL_READ_BYTES = 96 * 1024
 MAX_FILES_PER_AGENT = 20
+MAX_ANTIGRAVITY_ACTIVE_SESSIONS = 60
 MAX_AGE_SECONDS = 14 * 24 * 3600
 RUNNING_STALE_SEC = 180.0
 RUNNING_STALE_AG_SEC = 120.0
@@ -3151,13 +3152,14 @@ def collect_local_sessions(
                 except OSError:
                     continue
             ag_candidates.sort(key=lambda x: x[0], reverse=True)
+            ag_limit = MAX_ANTIGRAVITY_ACTIVE_SESSIONS
             ag_count = 0
-            for _, cid, tr in ag_candidates[: MAX_FILES_PER_AGENT * 6]:
+            for _, cid, tr in ag_candidates[: max(MAX_FILES_PER_AGENT * 6, ag_limit * 2)]:
                 rec = _parse_antigravity_transcript(cid, tr, now, db_meta=ag_db_meta)
                 if rec:
                     sessions.append(rec)
                     ag_count += 1
-                    if ag_count >= MAX_FILES_PER_AGENT:
+                    if ag_count >= ag_limit:
                         break
 
         elif parser == "hermes":
