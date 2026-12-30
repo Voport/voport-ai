@@ -1040,10 +1040,11 @@ class WindowsChatInjector:
                 previous_clip = None
 
         deeplink_switched = False
-        if clean_deeplink and clean_deeplink.lower().startswith("codex://") and hasattr(os, "startfile"):
+        _allowed_dl = ("codex://", "workbuddy://", "workbuddy-ai://", "codebuddy://")
+        if clean_deeplink and clean_deeplink.lower().startswith(_allowed_dl) and hasattr(os, "startfile"):
             try:
                 os.startfile(clean_deeplink)  # type: ignore[attr-defined]
-                self._sleep(0.45)
+                self._sleep(0.85 if clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://")) else 0.50)
                 deeplink_switched = True
             except Exception:
                 pass
@@ -1068,7 +1069,7 @@ class WindowsChatInjector:
             )
 
         is_term = is_terminal_process(win.process_name)
-        session_switch_strategy = ""
+        session_switch_strategy = "deeplink_switch" if deeplink_switched else ""
         if (
             not new_session
             and not is_term
@@ -1388,9 +1389,9 @@ class WindowsChatInjector:
             "  [VoPortMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); "
             "  exit 0 "
             "}; "
-            "if ($wr.Width -gt 240 -and $wr.Height -gt 200) { "
+            "if ($wr.Width -gt 240 -and $wr.Height -gt 220) { "
             "  $fx = [int]($wr.Left + $wr.Width * 0.58); "
-            "  $fy = [int]($wr.Bottom - 72); "
+            "  $fy = [int]($wr.Bottom - 118); "
             "  [VoPortMouse]::SetCursorPos($fx, $fy) | Out-Null; "
             "  [VoPortMouse]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); "
             "  [VoPortMouse]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); "

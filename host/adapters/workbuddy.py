@@ -1,7 +1,19 @@
 """WorkBuddy & CodeBuddy desktop communication adapters."""
 from __future__ import annotations
 
+import re
+from urllib.parse import quote
+
 from adapters.base import AgentAdapter, AgentCapabilities
+
+_SESSION_ID_SAFE_RE = re.compile(r"^[A-Za-z0-9._-]{6,96}$")
+
+
+def _clean_workbuddy_sid(raw_session_id: str) -> str:
+    sid = (raw_session_id or "").strip()
+    if ":" in sid:
+        sid = sid.split(":", 1)[1].strip()
+    return sid if _SESSION_ID_SAFE_RE.fullmatch(sid) else ""
 
 
 class WorkBuddyAdapter(AgentAdapter):
@@ -30,6 +42,10 @@ class WorkBuddyAdapter(AgentAdapter):
 
     def steer_submit_shortcut(self) -> str:
         return "enter"
+
+    def session_deeplink_url(self, raw_session_id: str) -> str:
+        sid = _clean_workbuddy_sid(raw_session_id)
+        return f"workbuddy://chat/{quote(sid, safe='')}" if sid else ""
 
 
 class WorkBuddyAIAdapter(AgentAdapter):
@@ -60,6 +76,10 @@ class WorkBuddyAIAdapter(AgentAdapter):
 
     def steer_submit_shortcut(self) -> str:
         return "enter"
+
+    def session_deeplink_url(self, raw_session_id: str) -> str:
+        sid = _clean_workbuddy_sid(raw_session_id)
+        return f"workbuddy-ai://chat/{quote(sid, safe='')}" if sid else ""
 
 
 class CodeBuddyAdapter(AgentAdapter):

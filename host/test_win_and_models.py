@@ -400,6 +400,69 @@ class TestWindowsChatInjector(unittest.TestCase):
         self.assertEqual(fake_b.sent_text, [])
         self.assertEqual(fake_b.sent_combos, [])
 
+    def test_workbuddy_deeplink_switches_and_sends_without_uia(self):
+        from adapters import get_adapter
+        wb_ad = get_adapter("workbuddy")
+        wba_ad = get_adapter("workbuddy-ai")
+        self.assertEqual(
+            wb_ad.session_deeplink_url("workbuddy:0127a1a7-02c2-4ea7-a5c5-2b14035250e4"),
+            "workbuddy://chat/0127a1a7-02c2-4ea7-a5c5-2b14035250e4",
+        )
+        self.assertEqual(
+            wba_ad.session_deeplink_url("abc-123456"),
+            "workbuddy-ai://chat/abc-123456",
+        )
+        self.assertEqual(wb_ad.session_deeplink_url("../bad/path"), "")
+
+        wb = wi.WindowInfo(61, 601, "WorkBuddy-app.exe", "WorkBuddy")
+
+        class FakeRealWin32(wi.Win32Backend):
+            def __init__(self):
+                self.sent_combos = []
+                self.sent_text = []
+
+            def enum_windows(self):
+                return [wb]
+
+            def focus_window(self, hwnd: int) -> bool:
+                return True
+
+            def get_foreground_window(self) -> int:
+                return 61
+
+            def get_window_pid(self, hwnd: int) -> int:
+                return 601
+
+            def get_clipboard_text(self):
+                return None
+
+            def send_unicode_text(self, text: str) -> bool:
+                self.sent_text.append(text)
+                return True
+
+            def send_key_combo(self, vk_codes) -> bool:
+                self.sent_combos.append(tuple(vk_codes))
+                return True
+
+        fake_b = FakeRealWin32()
+        inj = wi.WindowsChatInjector(backend=fake_b, sleep_fn=lambda _: None)
+        with mock.patch.object(wi.os, "startfile", create=True) as spy_start, mock.patch.object(
+            inj, "_try_uia_focus_composer", return_value=True
+        ):
+            res = inj.inject_target(
+                "com.tencent.workbuddy",
+                "WorkBuddy",
+                "发给A的测试消息",
+                auto_send=True,
+                session_id="workbuddy:0127a1a7-02c2-4ea7-a5c5-2b14035250e4",
+                session_title="Test project · 测试一下",
+                deeplink_url="workbuddy://chat/0127a1a7-02c2-4ea7-a5c5-2b14035250e4",
+            )
+        spy_start.assert_called_once_with("workbuddy://chat/0127a1a7-02c2-4ea7-a5c5-2b14035250e4")
+        self.assertIn("deeplink_switch", res.focus_strategy)
+        self.assertEqual(fake_b.sent_text, ["发给A的测试消息"])
+        self.assertEqual(fake_b.sent_combos, [(wi.VK_RETURN,)])
+
     def test_submit_target_not_running_and_error_cases(self):
         backend = FakeWin32Backend(windows=[])
         inj = wi.WindowsChatInjector(backend=backend, sleep_fn=lambda _: None)

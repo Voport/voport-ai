@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.7] - 2026-12-30
+### Added
+- **WorkBuddy & WorkBuddy AI Native Deep-Link Session Switching**: Implement `workbuddy://chat/<id>` and `workbuddy-ai://chat/<id>` deep links in `host/adapters/workbuddy.py` so both macOS and Windows jump straight to the exact target conversation even when Electron UIA exposes no DOM nodes or the session sits inside a collapsed project group.
+
+### Fixed
+- **Windows WorkBuddy Send Targeting**: Allow `workbuddy://`, `workbuddy-ai://`, and `codebuddy://` deep links in `host/win_injector.py`, extend route-switch settle delay (`0.85s`), record `deeplink_switch` in `focus_strategy`, and adjust the fallback composer click offset (`Bottom - 118`) so clicks land inside the prompt textarea rather than the bottom toolbar.
+
 ## [1.5.6] - 2026-12-30
 ### Fixed
 - **Windows Anti-Misrouting & Process Safety**: Prevent `match_target_window` from matching unrelated browser/Explorer windows via title fallback when a dedicated desktop app (WorkBuddy, Codex, Antigravity, Claude Desktop, etc.) is not running; strictly return `app_not_running` instead.
