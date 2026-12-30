@@ -16,8 +16,23 @@ permissions:
 
 jobs:
   build-macos:
-    name: Build macOS Companion (.dmg)
-    runs-on: macos-latest
+    name: Build macOS Companion (${{ matrix.label }})
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: arm64
+            runner: macos-latest
+            dmg_name: VoPort-macOS.dmg
+            deploy_target: ""
+            swiftc_target: ""
+          - label: x64 Intel
+            runner: macos-15-intel
+            dmg_name: VoPort-macOS-x64.dmg
+            deploy_target: "12.0"
+            swiftc_target: "x86_64-apple-macos12.0"
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout repository
@@ -40,15 +55,18 @@ jobs:
             TAG="${{ inputs.tag }}"
           fi
           chmod +x packaging/macos/build_macos.sh
+          DMG_NAME="${{ matrix.dmg_name }}" \
+          MACOSX_DEPLOYMENT_TARGET="${{ matrix.deploy_target }}" \
+          SWIFTC_TARGET="${{ matrix.swiftc_target }}" \
           VERSION="${TAG#v}" PYTHON_BIN="$(command -v python)" ./packaging/macos/build_macos.sh
-          test -f dist/macos/VoPort-macOS.dmg
-          ls -lh dist/macos/VoPort-macOS.dmg
+          test -f "dist/macos/${{ matrix.dmg_name }}"
+          ls -lh "dist/macos/${{ matrix.dmg_name }}"
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VoPort-macOS
-          path: dist/macos/VoPort-macOS.dmg
+          name: VoPort-macOS-${{ matrix.label == 'arm64' && 'arm64' || 'x64' }}
+          path: dist/macos/${{ matrix.dmg_name }}
           if-no-files-found: error
 
   build-windows:
@@ -170,7 +188,7 @@ jobs:
         run: |
           cd release-assets
           ls -lh
-          sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
+          sha256sum VoPort-macOS.dmg VoPort-macOS-x64.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md
@@ -189,6 +207,7 @@ jobs:
           body_path: release-notes.md
           files: |
             release-assets/VoPort-macOS.dmg
+            release-assets/VoPort-macOS-x64.dmg
             release-assets/VoPort-Windows-x64-Setup.exe
             release-assets/VoPort-Windows-x64.zip
             release-assets/VoPort-Android.apk

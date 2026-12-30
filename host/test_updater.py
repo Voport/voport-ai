@@ -145,6 +145,12 @@ class UpdaterTests(unittest.TestCase):
                 self.assertIn("Incomplete download", str(ctx.exception))
                 self.assertFalse((dest_fail / "VoPort-macOS.dmg").exists())
 
+    def test_current_platform_asset_macos_arch(self) -> None:
+        with mock.patch("updater.sys.platform", "darwin"), mock.patch("platform.machine", return_value="arm64"):
+            self.assertEqual(updater.current_platform_asset(), "VoPort-macOS.dmg")
+        with mock.patch("updater.sys.platform", "darwin"), mock.patch("platform.machine", return_value="x86_64"):
+            self.assertEqual(updater.current_platform_asset(), "VoPort-macOS-x64.dmg")
+
 
 if __name__ == "__main__":
     unittest.main()

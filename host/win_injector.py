@@ -1193,7 +1193,7 @@ class WindowsChatInjector:
             "$btns = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond); "
             "foreach ($b in $btns) { "
             "  $n = ($b.Current.Name + '').Trim().ToLowerInvariant(); "
-            "  if ($n.Contains($hint) -and ($n.Contains('开始新聊天') -or $n.Contains('新聊天') -or $n.Contains('新建会话') -or $n.Contains('new chat') -or $n.Contains('new thread') -or $n.Contains('new conversation'))) { "
+            "  if ($n.Contains($hint) -and -not ($n.Contains('archive') -or $n.Contains('归档') -or $n.Contains('delete') -or $n.Contains('删除') -or $n.Contains('remove') -or $n.Contains('移除')) -and ($n.Contains('开始新聊天') -or $n.Contains('新聊天') -or $n.Contains('新建会话') -or $n.Contains('new chat') -or $n.Contains('new thread') -or $n.Contains('new conversation'))) { "
             "    try { $inv = $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern); $inv.Invoke(); exit 0 } catch { exit 3 } "
             "  } "
             "}; exit 1"

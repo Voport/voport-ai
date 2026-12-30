@@ -1456,6 +1456,19 @@ struct NewSessionResult {
     let errorMessage: String?
 }
 
+func isDestructiveOrNonNewActionLabel(_ text: String) -> Bool {
+    let low = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if low.isEmpty { return false }
+    let banned = [
+        "archive", "unarchive", "归档", "取消归档",
+        "delete", "remove", "trash", "discard", "删除", "移除", "废纸篓", "清空",
+        "close", "hide", "关闭", "隐藏",
+        "rename", "重命名", "pin", "unpin", "置顶", "取消置顶",
+        "more", "menu", "options", "settings", "更多", "菜单", "选项", "设置",
+    ]
+    return banned.contains(where: { low.contains($0) })
+}
+
 func triggerNewSessionInWindow(
     win: AXUIElement,
     projectHint: String,
@@ -1489,6 +1502,9 @@ func triggerNewSessionInWindow(
                     axString(el, kAXDescriptionAttribute),
                     axString(el, kAXHelpAttribute),
                 ].map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
+                if allTexts.contains(where: { isDestructiveOrNonNewActionLabel($0) }) {
+                    continue
+                }
                 for txt in allTexts {
                     let hasProj = txt.contains(cleanHint)
                     let isNewAction = txt.contains("开始新聊天") || txt.contains("创建新聊天") || txt.contains("新聊天")
@@ -1562,11 +1578,12 @@ func triggerNewSessionInWindow(
                     axString(el, kAXValueAttribute),
                 ].map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
                 for txt in texts {
+                    if txt.count > 80 || isDestructiveOrNonNewActionLabel(txt) { continue }
                     var sc = -1
                     if txt == cleanHint {
                         sc = 100
-                    } else if txt.hasPrefix(cleanHint + " ") || txt.contains(cleanHint) {
-                        sc = 75
+                    } else if txt.hasPrefix(cleanHint + " ") {
+                        sc = 80
                     }
                     if sc > projScore {
                         projScore = sc
@@ -1604,21 +1621,24 @@ func triggerNewSessionInWindow(
                     continue
                 }
                 let role = axString(el, kAXRoleAttribute)
+                let maxRowDY = max(12.0, updatedFrame.height * 0.45)
                 if role == kAXButtonRole as String || role == "AXLink" {
                     if let f = axFrame(el), f.width > 6, f.height > 6, f.width <= 120,
-                       f.midX <= sidebarMaxX, abs(f.midY - updatedFrame.midY) <= 24.0
+                       f.midX <= sidebarMaxX, abs(f.midY - updatedFrame.midY) <= maxRowDY
                     {
                         let t = axString(el, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let d = axString(el, kAXDescriptionAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let help = axString(el, kAXHelpAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let all = [t, d, help]
+                        // Never click archive/delete/more/menu buttons when looking for a project's "+" button.
+                        if all.contains(where: { isDestructiveOrNonNewActionLabel($0) }) {
+                            continue
+                        }
                         var sc = -1
                         if all.contains(where: { rowNewLabels.contains($0) }) {
                             sc = 100
                         } else if all.contains(where: { $0.contains("开始新聊天") || $0.contains("创建新聊天") || $0.contains("new thread") || $0.contains("new chat") || $0.contains("新线程") || $0.contains("新建") }) {
                             sc = 90
-                        } else if f.minX >= updatedFrame.maxX - 40 && f.width <= 36 && f.height <= 36 {
-                            sc = 60
                         }
                         if sc > rowBtnScore {
                             rowBtnScore = sc
@@ -1669,6 +1689,9 @@ func triggerNewSessionInWindow(
             let d = axString(el, kAXDescriptionAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
             let lowT = t.lowercased()
             let lowD = d.lowercased()
+            if isDestructiveOrNonNewActionLabel(lowT) || isDestructiveOrNonNewActionLabel(lowD) {
+                continue
+            }
             var score = -1
             if exactNewLabels.contains(lowT) || exactNewLabels.contains(lowD) {
                 score = 100

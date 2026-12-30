@@ -37,12 +37,13 @@ RELEASES_DOWNLOAD_BASE = f"https://github.com/{GITHUB_REPO}/releases/download"
 RELEASES_API_BASE = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 ASSET_MACOS = "VoPort-macOS.dmg"
+ASSET_MACOS_X64 = "VoPort-macOS-x64.dmg"
 ASSET_WINDOWS = "VoPort-Windows-x64-Setup.exe"
 ASSET_WINDOWS_ZIP = "VoPort-Windows-x64.zip"
 ASSET_ANDROID = "VoPort-Android.apk"
 ASSET_SHA256 = "SHA256SUMS.txt"
 
-ALLOWED_PROXY_ASSETS = {ASSET_ANDROID, ASSET_MACOS, ASSET_WINDOWS, ASSET_WINDOWS_ZIP}
+ALLOWED_PROXY_ASSETS = {ASSET_ANDROID, ASSET_MACOS, ASSET_MACOS_X64, ASSET_WINDOWS, ASSET_WINDOWS_ZIP}
 UPDATE_CACHE_TTL_SEC = 300.0
 UPDATE_CACHE_DIR = Path.home() / ".voport" / "updates"
 
@@ -149,6 +150,9 @@ def _fetch_sha256sums(tag: str, timeout: float = 8.0) -> dict[str, str]:
 
 def current_platform_asset() -> str:
     if sys.platform == "darwin":
+        import platform as _platform
+        if _platform.machine().lower() in ("x86_64", "amd64"):
+            return ASSET_MACOS_X64
         return ASSET_MACOS
     if sys.platform == "win32":
         return ASSET_WINDOWS
@@ -197,7 +201,7 @@ def check_for_updates(
                 "url": f"{RELEASES_DOWNLOAD_BASE}/{tag}/{name}",
                 "sha256": checksums.get(name, ""),
             }
-            for name in (ASSET_MACOS, ASSET_WINDOWS, ASSET_WINDOWS_ZIP, ASSET_ANDROID)
+            for name in (ASSET_MACOS, ASSET_MACOS_X64, ASSET_WINDOWS, ASSET_WINDOWS_ZIP, ASSET_ANDROID)
         }
         plat_asset = current_platform_asset()
         result: dict[str, Any] = {

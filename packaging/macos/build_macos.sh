@@ -52,7 +52,11 @@ HELPER_BIN="$ROOT_DIR/host/bin/voport-injector"
 if [ -f "$SWIFT_SRC" ] && command -v swiftc >/dev/null 2>&1; then
   echo "[2/5] Pre-compiling macos_injector.swift -> host/bin/voport-injector..."
   mkdir -p "$ROOT_DIR/host/bin"
-  swiftc -O "$SWIFT_SRC" -o "$HELPER_BIN"
+  if [ -n "${SWIFTC_TARGET:-}" ]; then
+    swiftc -O -target "$SWIFTC_TARGET" "$SWIFT_SRC" -o "$HELPER_BIN"
+  else
+    swiftc -O "$SWIFT_SRC" -o "$HELPER_BIN"
+  fi
 else
   echo "[2/5] Skipping swiftc pre-compile (swiftc unavailable or source missing)."
 fi
@@ -135,7 +139,8 @@ VoPort (macOS) 使用说明
    点击菜单栏「检查/下载离线语音模型」即可一键下载 SenseVoiceSmall + Silero VAD 并自动启用离线语音。
 EOF
 
-DMG_PATH="$OUT_DIR/VoPort-macOS.dmg"
+DMG_NAME="${DMG_NAME:-VoPort-macOS.dmg}"
+DMG_PATH="$OUT_DIR/$DMG_NAME"
 rm -f "$DMG_PATH"
 hdiutil create \
   -volname "VoPort" \
