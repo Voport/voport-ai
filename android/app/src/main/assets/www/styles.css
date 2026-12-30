@@ -4951,6 +4951,15 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   background: var(--surface-2, rgba(148, 163, 184, 0.16));
   color: var(--ink);
   word-break: break-all;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.md-file-link .md-code-inline,
+.md-link .md-code-inline {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
 }
 .md-del {
   text-decoration: line-through;

@@ -287,6 +287,14 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   assert.match(angleAmpOut, /<a class="md-link" href="https:\/\/example\.com\/\?a=1&amp;b=2" data-ext-url="https:\/\/example\.com\/\?a=1&amp;b=2">docs<\/a>/);
   // Regression (L2): escapeHtml must escape single quotes too
   assert.equal(sandbox.escapeHtml("a'b\"c<d>&e"), "a&#39;b&quot;c&lt;d&gt;&amp;e");
+  // Regression: bare URL wrapped in bold/strikethrough or followed by CJK punctuation must not swallow delimiters
+  const bareUrlOut = sandbox.renderSimpleMarkdown(
+    "打开 **http://192.168.49.64**，点开第 5 个标签页（https://example.com/~user）和 ~~https://old.example~~"
+  );
+  assert.match(bareUrlOut, /<strong><a class="md-link" href="http:\/\/192\.168\.49\.64" data-ext-url="http:\/\/192\.168\.49\.64">http:\/\/192\.168\.49\.64<\/a><\/strong>，点开第 5/);
+  assert.match(bareUrlOut, /（<a class="md-link" href="https:\/\/example\.com\/~user" data-ext-url="https:\/\/example\.com\/~user">https:\/\/example\.com\/~user<\/a>）/);
+  assert.match(bareUrlOut, /<del class="md-del"><a class="md-link" href="https:\/\/old\.example" data-ext-url="https:\/\/old\.example">https:\/\/old\.example<\/a><\/del>/);
+  assert.match(styles, /\.md-file-link \.md-code-inline[\s\S]{0,120}background:\s*transparent/, "Code inside file links must not render double pill boxes");
 
   // Regression: inline triple backticks (e.g. ` ``` ` or `` ``` ``) must NOT open a fenced code block
   const inlineTicksMd = [

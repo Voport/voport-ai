@@ -2356,9 +2356,9 @@
       return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${label}</span>`);
     });
 
-    // 6. Bare http(s):// URLs
-    s = s.replace(/(https?:\/\/[^\s<>"')\]\u0000]+)/g, (url) => {
-      const trimmed = url.replace(/[.,;:!?。，；：！？]+$/, "");
+    // 6. Bare http(s):// URLs (stop before markdown delimiters & CJK punctuation so **https://host**，正文 never gets swallowed)
+    s = s.replace(/(https?:\/\/[^\s<>"')\]\u0000*`。，；：！？、（）【】《》「」『』“”‘’]+)/g, (url) => {
+      const trimmed = url.replace(/[.,;:!?。，；：！？、*~`]+$/, "");
       const trail = url.slice(trimmed.length);
       const cleanUrl = trimmed.replace(/&amp;/g, "&");
       const safeUrl = escapeHtml(cleanUrl);
