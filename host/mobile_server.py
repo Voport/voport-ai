@@ -5256,6 +5256,11 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 return True
             return bool(req_host and orig_host != req_host)
 
+        def _is_trusted_local_console(self) -> bool:
+            """Allow the desktop /pair WebView on loopback without requiring a mobile vpdev_ token,
+            while still rejecting cross-site browser origins."""
+            return self._is_localhost() and not self._is_cross_site_browser_origin()
+
         def _check_auth(self, allow_revoked: bool = False) -> bool:
             del allow_revoked  # Revoked devices can no longer self-unrevoke; must scan a fresh pair_code
             cid, cname, ip = self._client_identity()
@@ -5804,6 +5809,25 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     pass
                 return
 
+            if parsed.path == "/api/quotas":
+                if not self._is_trusted_local_console() and not self._check_auth():
+                    return
+                force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
+                try:
+                    self._send_json(state.get_quotas(force=force))
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, status=500)
+                return
+            if parsed.path == "/api/quota-providers":
+                if not self._is_trusted_local_console() and not self._check_auth():
+                    return
+                self._send_json({
+                    "ok": True,
+                    "templates": quota_store.PROVIDER_TEMPLATES,
+                    "providers": state.quota_store.list_providers(include_secret=False),
+                })
+                return
+
             if not self._check_auth():
                 return
             if parsed.path == "/api/health":
@@ -5814,12 +5838,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 fresh = state.refresh_agents_catalog()
                 installed_count = sum(1 for a in fresh if a.get("installed"))
                 self._send_json({"ok": True, "agents": fresh, "installed_count": installed_count})
-            elif parsed.path == "/api/quota-providers":
-                self._send_json({
-                    "ok": True,
-                    "templates": quota_store.PROVIDER_TEMPLATES,
-                    "providers": state.quota_store.list_providers(include_secret=False),
-                })
             elif parsed.path == "/api/attachments/check":
                 sha = str(qs.get("sha256", [""])[0] or "").strip().lower()
                 hit = state.quota_store.lookup_upload_hash(sha) if sha else None
@@ -5867,12 +5885,6 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 refresh_q = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
                 try:
                     self._send_json(state.list_composer_models(agent_q, refresh=refresh_q))
-                except Exception as exc:
-                    self._send_json({"ok": False, "error": str(exc)}, status=500)
-            elif parsed.path == "/api/quotas":
-                force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
-                try:
-                    self._send_json(state.get_quotas(force=force))
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=500)
             elif parsed.path == "/api/battle-record":
@@ -6238,8 +6250,13 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self._send_json(state.pair_info(http_port), allow_cors=False)
                 return
 
-            if not self._check_auth():
-                return
+            if not self._is_trusted_local_console() or parsed.path not in (
+                "/api/quota-providers",
+                "/api/quota-providers/test",
+                "/api/quota-providers/delete",
+            ):
+                if not self._check_auth():
+                    return
 
             if parsed.path == "/api/attachments/upload-raw":
                 if length <= 0 or length > 20 * 1024 * 1024:

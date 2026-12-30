@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-30
+
+### Added
+- **Intel Mac (`x86_64`) Release Build (`VoPort-macOS-x64.dmg`)**: Added a GitHub Actions matrix target on `macos-15-intel` alongside Apple Silicon (`VoPort-macOS.dmg`), targeting macOS 12.0+ (`SWIFTC_TARGET=x86_64-apple-macos12.0`), with architecture-aware auto-update selection in `host/updater.py` (closes #3).
+
+### Fixed
+- **Prevent Accidental Archiving During New-Session Creation**: Removed the unlabeled right-edge hover-button fallback in `host/macos_injector.swift`, tightened vertical row matching, restricted project-row fallback matching to exact/prefix labels, and filtered destructive labels (`archive`, `delete`, `remove`, `more`, `pin`, `rename`, etc.) on both macOS and Windows.
+- **Desktop Quota Hub Stuck on "Syncing…" (#14)**: Trusted non-cross-site loopback requests from the desktop `/pair` console for `/api/quotas` and `/api/quota-providers*` without requiring legacy master tokens, stopped sending legacy master tokens from `pair_console.html`, and added explicit error + Retry UI instead of silent `catch (_) {}`.
+- **Listening Addresses Inert After QR Auto-Refresh (#12)**: Preserved `data-select-host`, `role="button"`, `tabindex="0"`, active styling, `selected_host`, click handlers, and Enter/Space activation inside `renderHosts()` and `applyInfo()`.
+- **Devices & Queue Stale Records & Delivery Errors (#13)**: Collapsed duplicate offline history records sharing the same device name into an expandable group, updated badge wording to distinguish online devices from historical pairing records, and surfaced `last_error` on failed queued prompts.
+- **Full Reply Reader Markdown & CSS Cleanup**: Stopped bare URL matching before Markdown/CJK delimiters (fixing `**http://...**` swallowing bold text), fixed `&amp;` query-string matching in HTML `<img>`/`<a>`, supported optional titles and emphasis inside links, supported tab-indented nested lists, unified `renderMdLink()`/`applyMdEmphasis()` helpers, and removed the duplicate `.md-code-inline` override from `styles-compose.css`.
+
 ## [1.5.3] - 2026-12-29
 
 ### Fixed

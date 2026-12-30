@@ -872,7 +872,7 @@
   function bindHostRowClicks() {
     if (!hostList) return;
     hostList.querySelectorAll('[data-select-host]').forEach(function(row) {
-      row.onclick = function() {
+      const activate = function() {
         const chosen = row.getAttribute('data-select-host') || '';
         if (!chosen) return;
         fetch('/api/pair-info?host=' + encodeURIComponent(chosen))
@@ -895,6 +895,13 @@
             }
           })
           .catch(function() { showToast('切换地址失败'); });
+      };
+      row.onclick = activate;
+      row.onkeydown = function(ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          activate();
+        }
       };
     });
   }
@@ -1208,7 +1215,10 @@
     const o = Object.assign({}, opts || {});
     const headers = Object.assign({}, o.headers || {});
     const tok = getActiveToken();
-    if (tok) headers['X-VoPort-Token'] = tok;
+    // Do not send the legacy master token for same-origin desktop console requests;
+    // the server authenticates loopback non-cross-site console calls directly, while
+    // keeping remote devices strictly on per-device vpdev_ tokens.
+    if (tok && tok.startsWith('vpdev_')) headers['X-VoPort-Token'] = tok;
     o.headers = headers;
     return fetch(url, o);
   }
@@ -1752,21 +1762,49 @@
     }
   }
 
+  function renderLiveQuotasError(msg) {
+    if (!liveQuotaList) return;
+    if (liveQuotaBadge) {
+      liveQuotaBadge.textContent = pairLang === 'en' ? 'Sync failed' : '同步失败';
+      liveQuotaBadge.className = 'badge badge-err';
+    }
+    const safeMsg = escHtml(msg || (pairLang === 'en' ? 'Failed to load quotas.' : '读取额度失败。'));
+    const retryTxt = pairLang === 'en' ? 'Retry' : '重试';
+    liveQuotaList.innerHTML = '<div class="list-body-pad" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'
+      + '<span style="font-size:12px;color:#ef4444;">' + safeMsg + '</span>'
+      + '<button type="button" id="qh-retry-btn" style="flex-shrink:0;padding:4px 12px;font-size:12px;">' + retryTxt + '</button>'
+      + '</div>';
+    const rbtn = document.getElementById('qh-retry-btn');
+    if (rbtn) rbtn.addEventListener('click', function() { fetchLiveQuotas(true); });
+  }
+
   async function fetchLiveQuotas(force) {
     if (!liveQuotaList) return;
     try {
       const res = await apiFetch('/api/quotas' + (force ? '?force=1' : ''));
-      const data = await res.json();
-      if (res.ok && data) renderLiveQuotas(data);
-    } catch (_) {}
+      const data = await res.json().catch(function() { return null; });
+      if (res.ok && data) {
+        if (liveQuotaBadge) liveQuotaBadge.className = 'badge';
+        renderLiveQuotas(data);
+      } else {
+        const err = (data && data.error) ? data.error : ('HTTP ' + res.status);
+        renderLiveQuotasError(err);
+      }
+    } catch (e) {
+      renderLiveQuotasError((e && e.message) ? e.message : (pairLang === 'en' ? 'Network error' : '网络异常'));
+    }
   }
 
   async function fetchQuotaProviders() {
     if (!qpList) return;
     try {
       const res = await apiFetch('/api/quota-providers');
-      const data = await res.json();
-      if (!res.ok || !data.ok) return;
+      const data = await res.json().catch(function() { return null; });
+      if (!res.ok || !data || !data.ok) {
+        const err = (data && data.error) ? data.error : ('HTTP ' + res.status);
+        showToast((pairLang === 'en' ? 'Failed to load API providers: ' : '加载 API 服务商失败：') + err, true);
+        return;
+      }
       const items = data.providers || [];
       if (qpCountBadge) qpCountBadge.textContent = items.length + (pairLang === 'en' ? ' configured' : ' 个已配置');
       if (qpAddForm) {
@@ -1890,18 +1928,27 @@
     }
   }
 
-  function renderHosts(hosts, port) {
+  function renderHosts(hosts, port, selectedHost) {
     hostList.innerHTML = '';
     if (!hosts || !hosts.length) {
       const empty = document.createElement('div');
       empty.className = 'muted';
-      empty.textContent = '未检测到局域网 IP';
+      empty.textContent = pairLang === 'en' ? 'No LAN IP detected' : '未检测到局域网 IP';
       hostList.appendChild(empty);
       return;
     }
+    const activeIp = selectedHost || (latestPairData && latestPairData.selected_host) || hosts[0] || '';
     hosts.forEach(function(ip) {
       const row = document.createElement('div');
       row.className = 'host-row';
+      row.setAttribute('data-select-host', ip);
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
+      row.style.cursor = 'pointer';
+      if (ip === activeIp) {
+        row.style.borderColor = '#0284c7';
+        row.style.background = 'rgba(2,132,199,0.08)';
+      }
       const code = document.createElement('code');
       code.textContent = ip + ':' + port;
       const tag = document.createElement('span');
@@ -1917,23 +1964,27 @@
         )
       ) {
         tag.className = 'tag tag-lan';
-        tag.textContent = '局域网';
+        tag.textContent = pairLang === 'en' ? 'LAN' : '局域网';
       } else {
         tag.className = 'tag';
-        tag.textContent = '网络';
+        tag.textContent = pairLang === 'en' ? 'Net' : '网络';
       }
       row.appendChild(code);
       row.appendChild(tag);
       hostList.appendChild(row);
     });
+    bindHostRowClicks();
   }
 
   function applyInfo(data) {
+    const prevSelected = (latestPairData && latestPairData.selected_host) || '';
+    const nextSelected = data.selected_host || prevSelected || ((data.hosts && data.hosts[0]) || '');
     latestPairData = {
       svg: data.svg || '',
       uri: data.uri || '',
       web_svg: data.web_svg || '',
       web_url: data.web_url || '',
+      selected_host: nextSelected,
     };
     renderQrMode();
     authBadge.className = 'badge badge-ok';
@@ -1941,7 +1992,7 @@
     if (data.token && tokenVal) {
       tokenVal.dataset.raw = data.token;
     }
-    renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__);
+    renderHosts(data.hosts || [], data.port || __VOPORT_PORT_INT__, nextSelected);
     markQrFresh(data.pair_code_ttl || 120);
   }
 
@@ -2068,6 +2119,14 @@
       txt.title = it.text || '';
       left.appendChild(meta);
       left.appendChild(txt);
+      const qErr = (it.last_error || it.dispatch_error || '').trim();
+      if (qErr) {
+        const errLine = document.createElement('div');
+        errLine.style.cssText = 'font-size:11px;color:#ef4444;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        errLine.textContent = (pairLang === 'en' ? 'Last error: ' : '投递异常：') + qErr;
+        errLine.title = qErr;
+        left.appendChild(errLine);
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = pairLang === 'en' ? 'Cancel' : '取消';
@@ -2103,6 +2162,7 @@
   setInterval(fetchLocalQueues, 2500);
 
   let _editingClientId = null;
+  let _staleClientsExpanded = false;
   function renderLocalClients(clients) {
     if (!localClientsList || !localClientsBadge) return;
     if (_editingClientId) return;
@@ -2110,9 +2170,21 @@
     const onlineCnt = arr.filter(function(c) { return c.online; }).length;
     lastOnlineClientsCount = onlineCnt;
     syncDevicesNavBadge();
+    const seenNames = {};
+    const primaryRows = [];
+    const staleRows = [];
+    arr.forEach(function(c) {
+      const key = ((c.custom_name || '').trim() || c.client_name || c.client_id || '').toLowerCase();
+      if (c.online || !seenNames[key]) {
+        seenNames[key] = true;
+        primaryRows.push(c);
+      } else {
+        staleRows.push(c);
+      }
+    });
     localClientsBadge.textContent = pairLang === 'en'
-      ? (onlineCnt + ' online' + (arr.length > onlineCnt ? ' · ' + arr.length + ' total' : ''))
-      : (onlineCnt + ' 台在线' + (arr.length > onlineCnt ? ' · 共 ' + arr.length + ' 台' : ''));
+      ? (onlineCnt + ' online' + (staleRows.length > 0 ? ' · ' + staleRows.length + ' historical' : (arr.length > onlineCnt ? ' · ' + arr.length + ' records' : '')))
+      : (onlineCnt + ' 台在线' + (staleRows.length > 0 ? ' · 另有 ' + staleRows.length + ' 条历史记录' : (arr.length > onlineCnt ? ' · ' + arr.length + ' 条记录' : '')));
     localClientsBadge.className = onlineCnt > 0 ? 'badge badge-ok' : 'badge';
     localClientsList.innerHTML = '';
     if (!arr.length) {
@@ -2122,7 +2194,13 @@
       localClientsList.appendChild(empty);
       return;
     }
+    const staleWrap = staleRows.length > 0 ? document.createElement('div') : null;
+    if (staleWrap) {
+      staleWrap.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:8px;';
+    }
     arr.forEach(function(c) {
+      const isStale = staleRows.indexOf(c) !== -1;
+      const targetContainer = (isStale && staleWrap) ? staleWrap : localClientsList;
       const isOnline = !!c.online;
       const origName = c.client_name || c.client_id || (pairLang === 'en' ? 'Unknown Phone' : '未知手机');
       const displayName = (c.custom_name || '').trim() || origName;
@@ -2257,8 +2335,22 @@
       actions.appendChild(btn);
       row.appendChild(left);
       row.appendChild(actions);
-      localClientsList.appendChild(row);
+      targetContainer.appendChild(row);
     });
+    if (staleWrap && staleRows.length > 0) {
+      const details = document.createElement('details');
+      details.open = _staleClientsExpanded;
+      details.style.cssText = 'margin-top:4px;';
+      details.addEventListener('toggle', function() { _staleClientsExpanded = details.open; });
+      const summary = document.createElement('summary');
+      summary.style.cssText = 'cursor:pointer;font-size:11.5px;color:var(--ink-3);padding:4px 2px;user-select:none;';
+      summary.textContent = pairLang === 'en'
+        ? (staleRows.length + ' historical pairing record' + (staleRows.length > 1 ? 's' : '') + ' (same device)')
+        : ('展开 ' + staleRows.length + ' 条同设备历史配对记录');
+      details.appendChild(summary);
+      details.appendChild(staleWrap);
+      localClientsList.appendChild(details);
+    }
   }
 
   let _lastSeenPairConsumedSeq = null;

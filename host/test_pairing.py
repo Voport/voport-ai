@@ -1167,6 +1167,26 @@ class TestPairingServerEndpoints(unittest.TestCase):
             self.state._inject_text = orig_inject
             self.state._resolve_agent = orig_resolve
 
+    def test_issue_14_local_console_quota_endpoints_and_cross_site_guard(self):
+        # Same-origin loopback desktop console must access quota endpoints without a mobile vpdev_ token
+        st_qp, _, raw_qp = self._req("GET", "/api/quota-providers")
+        self.assertEqual(st_qp, 200)
+        self.assertTrue(json.loads(raw_qp.decode("utf-8")).get("ok"))
+
+        # Cross-site browser origins hitting 127.0.0.1 must still be blocked with 403
+        for method, path in (
+            ("GET", "/api/quotas"),
+            ("GET", "/api/quota-providers"),
+            ("POST", "/api/quota-providers/test"),
+        ):
+            st_cs, _, _ = self._req(
+                method,
+                path,
+                body=b"{}" if method == "POST" else None,
+                headers={"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
+            )
+            self.assertEqual(st_cs, 403, msg=f"Expected 403 for cross-site {method} {path}")
+
 
 if __name__ == "__main__":
     unittest.main()
