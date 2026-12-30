@@ -169,6 +169,7 @@ class TestAgentAdapters(unittest.TestCase):
         import json
         import tempfile
         from pathlib import Path
+        from unittest import mock
         import reply_reader
         import skills_catalog
 
@@ -277,7 +278,8 @@ class TestAgentAdapters(unittest.TestCase):
             cfg_path = home / "Library" / "Application Support" / "Claude-3p" / "claude_desktop_config.json"
             cfg_path.write_text(json.dumps({"mcpServers": {"desktop-mcp": {"command": "npx"}}}), encoding="utf-8")
 
-            tb = skills_catalog.list_toolbox_for_agent("claude-desktop", home=home)
+            with mock.patch.object(skills_catalog.sys, "platform", "darwin"):
+                tb = skills_catalog.list_toolbox_for_agent("claude-desktop", home=home)
             self.assertTrue(any(s["name"] == "my-plugin-skill" for s in tb["skills"]))
             self.assertTrue(any(s["name"] == "goal" for s in tb["skills"]))
             self.assertTrue(any(m["name"] == "desktop-mcp" for m in tb["mcps"]))
