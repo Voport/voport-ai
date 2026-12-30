@@ -4945,10 +4945,11 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 :root[data-theme="dark"] .md-diff-del { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
 .md-code-inline {
   font-family: var(--font-mono, monospace);
-  font-size: 0.86em;
+  font-size: 0.84em;
   padding: 1px 5px;
   border-radius: 5px;
   background: var(--surface-2, rgba(148, 163, 184, 0.16));
+  border: 1px solid var(--line);
   color: var(--ink);
   word-break: break-all;
   box-decoration-break: clone;
@@ -4957,6 +4958,7 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
 .md-file-link .md-code-inline,
 .md-link .md-code-inline {
   background: transparent;
+  border: none;
   padding: 0;
   color: inherit;
   font-size: inherit;
@@ -4973,14 +4975,17 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   cursor: pointer;
 }
 .md-file-link {
-  display: inline-block;
-  padding: 0 5px;
+  display: inline;
+  padding: 1px 5px;
   border-radius: 5px;
   background: var(--surface-2, rgba(148, 163, 184, 0.16));
   color: var(--accent, #2563eb);
   font-family: var(--font-mono, monospace);
   font-size: 0.9em;
   text-decoration: underline dotted;
+  word-break: break-all;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
   cursor: pointer;
 }
 .md-img-wrap {

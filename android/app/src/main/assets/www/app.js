@@ -2301,8 +2301,25 @@
       s = out;
     }
 
-    // 2. Markdown images: ![alt](src) and ![alt](<src with spaces or &>)
-    s = s.replace(/!\[([^\]]*)\]\((?:&lt;(.+?)&gt;|([^)\s]+))\)/g, (full, alt, angleUrl, plainUrl) => {
+    const applyMdEmphasis = (str) => String(str || "")
+      .replace(/~~([^~\n]+)~~/g, '<del class="md-del">$1</del>')
+      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\s][^*\n]*?[^*\s]|[^*\s])\*(?!\*)/g, "$1<em>$2</em>");
+
+    const renderMdLink = (label, rawUrl) => {
+      const cleanUrl = String(rawUrl || "").replace(/&amp;/g, "&").trim();
+      const labelHtml = applyMdEmphasis(label);
+      if (/^https?:\/\//i.test(cleanUrl)) {
+        const safeUrl = escapeHtml(cleanUrl);
+        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${labelHtml}</a>`);
+      }
+      const cleanPath = cleanUrl.replace(/^file:\/\//i, "");
+      const safePath = escapeHtml(cleanPath);
+      return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${labelHtml}</span>`);
+    };
+
+    // 2. Markdown images: ![alt](src), ![alt](<src with spaces or &>), optional "title"
+    s = s.replace(/!\[([^\]]*)\]\(\s*(?:&lt;(.+?)&gt;|([^)\s]+))(?:\s+(?:&quot;|&#39;).*?(?:&quot;|&#39;))?\s*\)/g, (full, alt, angleUrl, plainUrl) => {
       const rawUrl = (angleUrl || plainUrl || "").replace(/&amp;/g, "&").trim();
       const resolved = resolveReplyMediaSrc(rawUrl);
       if (!resolved) return full;
@@ -2312,9 +2329,9 @@
       );
     });
 
-    // 3. HTML <img ... src="...">
-    s = s.replace(/&lt;img\b[^&]*?\bsrc=(?:&quot;|&#39;)([^&"']+)(?:&quot;|&#39;)[^&]*?\/?&gt;/gi, (full, rawUrl) => {
-      const resolved = resolveReplyMediaSrc(rawUrl);
+    // 3. HTML <img ... src="..."> (supports query strings containing &amp;)
+    s = s.replace(/&lt;img\b(?:(?!&gt;).)*?\bsrc=(?:&quot;|&#39;)((?:(?!&quot;|&#39;|&gt;).)+)(?:&quot;|&#39;)(?:(?!&gt;).)*?\/?&gt;/gi, (full, rawUrl) => {
+      const resolved = resolveReplyMediaSrc(rawUrl.replace(/&amp;/g, "&").trim());
       if (!resolved) return full;
       const safeSrc = escapeHtml(resolved);
       return stash(
@@ -2322,39 +2339,21 @@
       );
     });
 
-    // 4. HTML <a href="...">label</a>
+    // 4. HTML <a href="...">label</a> (supports query strings containing &amp;)
     s = s.replace(
-      /&lt;a\b[^&]*?\bhref=(?:&quot;|&#39;)(https?:\/\/[^&"'\s]+)(?:&quot;|&#39;)[^&]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
+      /&lt;a\b(?:(?!&gt;).)*?\bhref=(?:&quot;|&#39;)(https?:\/\/(?:(?!&quot;|&#39;|&gt;|\s).)+)(?:&quot;|&#39;)(?:(?!&gt;).)*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
       (_m, url, label) => {
         const cleanUrl = url.replace(/&amp;/g, "&");
         const safeUrl = escapeHtml(cleanUrl);
-        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label || safeUrl}</a>`);
+        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label ? applyMdEmphasis(label) : safeUrl}</a>`);
       }
     );
 
     // 5a. Markdown angle-bracket links: [label](<https://... | file:///... | /abs/path>)
-    s = s.replace(/\[([^\]]+)\]\(&lt;(.+?)&gt;\)/g, (_m, label, rawUrl) => {
-      const cleanUrl = rawUrl.replace(/&amp;/g, "&").trim();
-      if (/^https?:\/\//i.test(cleanUrl)) {
-        const safeUrl = escapeHtml(cleanUrl);
-        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label}</a>`);
-      }
-      const cleanPath = cleanUrl.replace(/^file:\/\//i, "");
-      const safePath = escapeHtml(cleanPath);
-      return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${label}</span>`);
-    });
+    s = s.replace(/\[([^\]]+)\]\(\s*&lt;(.+?)&gt;\s*\)/g, (_m, label, rawUrl) => renderMdLink(label, rawUrl));
 
-    // 5b. Markdown links: [label](https://... | file:///... | /abs/path)
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+|\/[^\s)]+)\)/g, (_m, label, url) => {
-      const cleanUrl = url.replace(/&amp;/g, "&");
-      if (/^https?:\/\//i.test(cleanUrl)) {
-        const safeUrl = escapeHtml(cleanUrl);
-        return stash(`<a class="md-link" href="${safeUrl}" data-ext-url="${safeUrl}">${label}</a>`);
-      }
-      const cleanPath = cleanUrl.replace(/^file:\/\//i, "");
-      const safePath = escapeHtml(cleanPath);
-      return stash(`<span class="md-file-link" role="button" tabindex="0" data-copy-path="${safePath}" title="${safePath}">${label}</span>`);
-    });
+    // 5b. Markdown links: [label](https://... | file:///... | /abs/path), optional "title"
+    s = s.replace(/\[([^\]]+)\]\(\s*(https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+|\/[^\s)]+)(?:\s+(?:&quot;|&#39;).*?(?:&quot;|&#39;))?\s*\)/g, (_m, label, url) => renderMdLink(label, url));
 
     // 6. Bare http(s):// URLs (stop before markdown delimiters & CJK punctuation so **https://host**，正文 never gets swallowed)
     s = s.replace(/(https?:\/\/[^\s<>"')\]\u0000*`。，；：！？、（）【】《》「」『』“”‘’]+)/g, (url) => {
@@ -2366,9 +2365,7 @@
     });
 
     // 7. Strikethrough, Bold, Italic
-    s = s.replace(/~~([^~\n]+)~~/g, '<del class="md-del">$1</del>');
-    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/(^|[^*])\*([^*\s][^*\n]*?[^*\s]|[^*\s])\*(?!\*)/g, "$1<em>$2</em>");
+    s = applyMdEmphasis(s);
 
     // 8. Restore protected tokens
     s = s.replace(/\u0000MDTOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || "");
@@ -2615,7 +2612,7 @@
         if (ulMatch || olMatch) {
           flushPara();
           const wantTag = olMatch ? "ol" : "ul";
-          const indent = (ulMatch ? ulMatch[1] : olMatch[1]).length;
+          const indent = (ulMatch ? ulMatch[1] : olMatch[1]).replace(/\t/g, "  ").length;
           const itemText = ulMatch ? ulMatch[3] : olMatch[3];
           if (listTag && listTag !== wantTag) closeList();
           if (!listTag) {

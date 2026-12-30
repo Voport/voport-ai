@@ -295,6 +295,18 @@ test("Full Reply Reader renders GFM tables, code copy/diff, lists, callouts, and
   assert.match(bareUrlOut, /（<a class="md-link" href="https:\/\/example\.com\/~user" data-ext-url="https:\/\/example\.com\/~user">https:\/\/example\.com\/~user<\/a>）/);
   assert.match(bareUrlOut, /<del class="md-del"><a class="md-link" href="https:\/\/old\.example" data-ext-url="https:\/\/old\.example">https:\/\/old\.example<\/a><\/del>/);
   assert.match(styles, /\.md-file-link \.md-code-inline[\s\S]{0,120}background:\s*transparent/, "Code inside file links must not render double pill boxes");
+  // Regression: HTML <img>/<a> with &amp; query strings, emphasis inside links, titled links, tab-indented lists, no duplicate .md-code-inline in styles-compose.css
+  const richEdgeOut = sandbox.renderSimpleMarkdown(
+    '<img src="https://example.com/a.png?w=1&h=2" /> <a href="https://example.com/?a=1&b=2">docs</a> [**bold**](https://example.com) [titled](https://example.com "hi")\n- parent\n\t- child'
+  );
+  assert.match(richEdgeOut, /<img class="md-img" src="https:\/\/example\.com\/a\.png\?w=1&amp;h=2"/);
+  assert.match(richEdgeOut, /<a class="md-link" href="https:\/\/example\.com\/\?a=1&amp;b=2" data-ext-url="https:\/\/example\.com\/\?a=1&amp;b=2">docs<\/a>/);
+  assert.match(richEdgeOut, /<a class="md-link" href="https:\/\/example\.com" data-ext-url="https:\/\/example\.com"><strong>bold<\/strong><\/a>/);
+  assert.match(richEdgeOut, /<a class="md-link" href="https:\/\/example\.com" data-ext-url="https:\/\/example\.com">titled<\/a>/);
+  assert.match(richEdgeOut, /class="md-li-sub">child<\/li>/);
+  const composeStyles = fs.readFileSync(path.join(wwwDir, "styles-compose.css"), "utf8");
+  assert.doesNotMatch(composeStyles, /\.md-code-inline\s*\{/, "styles-compose.css must not duplicate .md-code-inline override");
+  assert.match(styles, /\.md-file-link \.md-code-inline[\s\S]{0,140}border:\s*none/, "Code inside links must clear border from .md-code-inline");
 
   // Regression: inline triple backticks (e.g. ` ``` ` or `` ``` ``) must NOT open a fenced code block
   const inlineTicksMd = [

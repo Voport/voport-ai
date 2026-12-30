@@ -919,15 +919,6 @@
   font-size: 0.84rem;
 }
 
-.md-code-inline {
-  font-family: var(--font-mono);
-  font-size: 0.82em;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-
 .md-pre {
   margin: 8px 0;
   padding: 10px 11px;
