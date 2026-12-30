@@ -716,6 +716,8 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
             wi.WindowInfo(hwnd=1, pid=100, title="ChatGPT", process_name="Codex.exe")
         ]
         fake_backend.focus_window.return_value = True
+        fake_backend.get_foreground_window.return_value = 1
+        fake_backend.get_window_pid.return_value = 100
         fake_backend.get_clipboard_text.return_value = ""
         win_inj = wi.WindowsChatInjector(backend=fake_backend, sleep_fn=lambda _: None)
         res = win_inj.inject_target(

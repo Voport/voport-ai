@@ -129,6 +129,7 @@ class AntigravityAdapter(AgentAdapter):
         skill_trigger="/",
         supports_project_new_session=True,
         strict_project_new_session=False,
+        supports_retry=True,
         has_quota=True,
         quota_protocol="cli_json",
     )

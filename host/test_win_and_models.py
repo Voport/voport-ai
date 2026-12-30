@@ -313,6 +313,93 @@ class TestWindowsChatInjector(unittest.TestCase):
         self.assertEqual(backend.focused_hwnds, [22])
         self.assertEqual(backend.sent_combos, [(wi.VK_RETURN,)])
 
+    def test_closed_desktop_app_never_hijacks_browser_or_explorer_by_title(self):
+        browser = wi.WindowInfo(31, 301, "chrome.exe", "WorkBuddy 文档 - Google Chrome")
+        explorer = wi.WindowInfo(32, 302, "explorer.exe", "WorkBuddy")
+        backend = FakeWin32Backend(windows=[browser, explorer], clipboard="orig")
+        inj = wi.WindowsChatInjector(backend=backend, sleep_fn=lambda _: None)
+
+        with self.assertRaises(TargetAppNotRunningError) as ctx:
+            inj.inject_target("com.tencent.workbuddy", "WorkBuddy", "在吗")
+        self.assertEqual(ctx.exception.code, "app_not_running")
+        self.assertEqual(backend.focused_hwnds, [])
+        self.assertEqual(backend.sent_combos, [])
+
+        # Non-minimized target process window is preferred over minimized one.
+        wb_min = wi.WindowInfo(33, 303, "WorkBuddy-app.exe", "WorkBuddy", is_minimized=True, z_order=0)
+        wb_vis = wi.WindowInfo(34, 304, "WorkBuddy-app.exe", "WorkBuddy", is_minimized=False, z_order=1)
+        picked = wi.match_target_window([wb_min, wb_vis], wi.resolve_agent_target("com.tencent.workbuddy", "WorkBuddy"))
+        self.assertIsNotNone(picked)
+        self.assertEqual(picked[0].hwnd, 34)
+
+    def test_foreground_mismatch_aborts_without_typing(self):
+        class ForegroundSpyBackend(FakeWin32Backend):
+            def __init__(self, windows, fg_hwnd, pid_map):
+                super().__init__(windows=windows)
+                self._fg_hwnd = fg_hwnd
+                self._pid_map = pid_map
+
+            def get_foreground_window(self) -> int:
+                return self._fg_hwnd
+
+            def get_window_pid(self, hwnd: int) -> int:
+                return self._pid_map.get(hwnd, 0)
+
+        wb = wi.WindowInfo(41, 401, "WorkBuddy-app.exe", "WorkBuddy")
+        backend = ForegroundSpyBackend(windows=[wb], fg_hwnd=999, pid_map={41: 401, 999: 888})
+        inj = wi.WindowsChatInjector(backend=backend, sleep_fn=lambda _: None)
+        with self.assertRaises(ChatInjectionError) as ctx:
+            inj.inject_target("com.tencent.workbuddy", "WorkBuddy", "hello", auto_send=True)
+        self.assertEqual(ctx.exception.code, "focus_failed")
+        self.assertEqual(backend.sent_combos, [])
+
+    def test_unverified_session_switch_aborts_instead_of_misrouting(self):
+        wb = wi.WindowInfo(51, 501, "WorkBuddy-app.exe", "WorkBuddy")
+
+        class FakeRealWin32(wi.Win32Backend):
+            def __init__(self):
+                self.sent_combos = []
+                self.sent_text = []
+
+            def enum_windows(self):
+                return [wb]
+
+            def focus_window(self, hwnd: int) -> bool:
+                return True
+
+            def get_foreground_window(self) -> int:
+                return 51
+
+            def get_window_pid(self, hwnd: int) -> int:
+                return 501
+
+            def get_clipboard_text(self):
+                return None
+
+            def send_unicode_text(self, text: str) -> bool:
+                self.sent_text.append(text)
+                return True
+
+            def send_key_combo(self, vk_codes) -> bool:
+                self.sent_combos.append(tuple(vk_codes))
+                return True
+
+        fake_b = FakeRealWin32()
+        inj = wi.WindowsChatInjector(backend=fake_b, sleep_fn=lambda _: None)
+        with mock.patch.object(inj, "_try_uia_switch_session", return_value="uia_unavailable"):
+            with self.assertRaises(ChatInjectionError) as ctx:
+                inj.inject_target(
+                    "com.tencent.workbuddy",
+                    "WorkBuddy",
+                    "发给A的消息",
+                    auto_send=True,
+                    session_id="workbuddy:0127a1a7",
+                    session_title="Test project · 测试一下",
+                )
+        self.assertEqual(ctx.exception.code, "session_switch_unverified")
+        self.assertEqual(fake_b.sent_text, [])
+        self.assertEqual(fake_b.sent_combos, [])
+
     def test_submit_target_not_running_and_error_cases(self):
         backend = FakeWin32Backend(windows=[])
         inj = wi.WindowsChatInjector(backend=backend, sleep_fn=lambda _: None)

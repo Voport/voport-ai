@@ -1070,14 +1070,14 @@
   }
 
   const AGENT_MODES_CATALOG = [
-    { id: "goal", icon: "🎯", nameKey: "mode.goal.name", cmd: "/goal", descKey: "mode.goal.desc", agents: ["antigravity", "codex"] },
+    { id: "goal", icon: "🎯", nameKey: "mode.goal.name", cmd: "/goal", descKey: "mode.goal.desc", agents: ["antigravity", "codex", "claude-desktop", "claude"] },
     { id: "plan", icon: "📋", nameKey: "mode.plan.name", cmd: "/plan", descKey: "mode.plan.desc", agents: ["antigravity", "codex"] },
     { id: "boost", icon: "🚀", nameKey: "mode.boost.name", cmd: "/boost", descKey: "mode.boost.desc", agents: ["antigravity"] },
     { id: "grill-me", icon: "🔥", nameKey: "mode.grill.name", cmd: "/grill-me", descKey: "mode.grill.desc", agents: ["antigravity"] },
     { id: "teamwork", icon: "🤝", nameKey: "mode.teamwork.name", cmd: "/teamwork", descKey: "mode.teamwork.desc", agents: ["antigravity"] },
     { id: "browser", icon: "🌐", nameKey: "mode.browser.name", cmd: "/browser", descKey: "mode.browser.desc", agents: ["antigravity"] },
     { id: "schedule", icon: "⏰", nameKey: "mode.schedule.name", cmd: "/schedule", descKey: "mode.schedule.desc", agents: ["antigravity"] },
-    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "workbuddy-ai", "claude-desktop"] },
+    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "workbuddy-ai", "claude-desktop", "claude"] },
     { id: "learn", icon: "🧠", nameKey: "mode.learn.name", cmd: "/learn", descKey: "mode.learn.desc", agents: ["antigravity"] },
   ];
 
@@ -3102,6 +3102,15 @@
     }
   }
 
+  function supportsDesktopRetry(agentId) {
+    const aid = String(agentId || state.agent || "").toLowerCase();
+    const meta = getAgentMeta(aid);
+    if (meta && meta.capabilities && typeof meta.capabilities.supports_retry === "boolean") {
+      return meta.capabilities.supports_retry;
+    }
+    return aid === "antigravity" || aid === "claude-desktop";
+  }
+
   function syncOpenReaderWithSessions(sessions) {
     const drawer = $("replyReaderDrawer");
     const meta = state.readerSessionMeta;
@@ -3111,7 +3120,7 @@
     const lc = String(matched.lifecycle || matched.state || "").toLowerCase();
     const retryFootBtn = $("replyReaderRetryBtn");
     if (retryFootBtn) {
-      retryFootBtn.hidden = !(meta.agent === "antigravity" && lc === "failed");
+      retryFootBtn.hidden = !(supportsDesktopRetry(meta.agent) && lc === "failed");
     }
     updateReaderLiveStatusOnly(matched);
     if (state.readerImmersive) {
@@ -3417,7 +3426,7 @@
     const lc = curSess ? String(curSess.lifecycle || "") : "";
     const agId = curSess ? String(curSess.agent || state.agent || "") : "";
     const isRunning = lc === "running";
-    const isAgFailed = agId === "antigravity" && lc === "failed";
+    const isAgFailed = supportsDesktopRetry(agId) && lc === "failed";
 
     if (idleActs) idleActs.hidden = hasPayload;
     if (sendBtn) {
@@ -3642,7 +3651,7 @@
     }
     const retryFootBtn = $("replyReaderRetryBtn");
     if (retryFootBtn) {
-      const isAgFailed = (agentId || state.agent) === "antigravity"
+      const isAgFailed = supportsDesktopRetry(agentId || state.agent)
         && matchedSess && String(matchedSess.lifecycle || matchedSess.state || "").toLowerCase() === "failed";
       retryFootBtn.hidden = !isAgFailed;
     }
@@ -10656,8 +10665,14 @@
         } else {
           haptic("heavy");
           const agName = getAgentMeta(state.agent).name;
-          const errMsg = res.error_code === "app_not_running"
-            ? t("chat.app_not_running", { agent: agName })
+          const errCodeMap = {
+            app_not_running: "chat.app_not_running",
+            session_switch_unverified: "chat.session_switch_unverified",
+            focus_failed: "chat.focus_failed",
+            project_new_session_not_found: "chat.project_new_session_not_found",
+          };
+          const errMsg = errCodeMap[res.error_code]
+            ? t(errCodeMap[res.error_code], { agent: agName })
             : (res.error || t("chat.send_failed"));
           showSnack(errMsg, 5000);
         }

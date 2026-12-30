@@ -713,4 +713,10 @@ test("Smoke regressions: Android Back z-order, active device delete, optimistic 
   assert.match(mainActivity, /private volatile String currentMainFrameUrl/, "Android MainActivity must track main-frame URL in a volatile field");
   assert.match(mainActivity, /public String getI18nPackJson\(\)[\s\S]{0,260}www\/i18n\/voport_i18n\.json/, "Android NativeBridge must expose getI18nPackJson() for bundled assets under setAllowFileAccessFromFileURLs(false)");
   assert.match(i18nJs, /window\.NativeBridge[\s\S]{0,160}nb\.getI18nPackJson/, "i18n.js must load bundled translations via window.NativeBridge.getI18nPackJson before XHR fallback");
+
+  // 18. Claude Desktop T1 parity: capability-driven Retry & native goal/compact modes
+  assert.match(appJs, /function supportsDesktopRetry\(/, "supportsDesktopRetry helper must drive Retry button via adapter capabilities");
+  assert.match(appJs, /capabilities\.supports_retry/, "supportsDesktopRetry must read capabilities.supports_retry");
+  assert.match(appJs, /id: "goal"[\s\S]{0,140}"claude-desktop"/, "goal mode must include claude-desktop");
+  assert.match(appJs, /id: "compact"[\s\S]{0,160}"claude-desktop", "claude"/, "compact mode must include claude-desktop and claude");
 });

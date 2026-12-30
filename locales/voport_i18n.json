@@ -4386,6 +4386,30 @@
       "ko": "컴퓨터에서 {agent}가 실행 중이지 않습니다. 먼저 데스크톱 앱을 연 뒤 전송해 주세요.",
       "es": "{agent} no está abierto en tu ordenador. Ábrelo primero en el escritorio."
     },
+    "chat.session_switch_unverified": {
+      "zh-CN": "无法自动切换到 {agent} 的目标会话，已中止发送以免误发到其他对话；请先在电脑上打开该会话后再试",
+      "zh-TW": "無法自動切換到 {agent} 的目標工作階段，已中止發送以免誤發到其他對話；請先在電腦上開啟該對話後再試",
+      "en": "Could not verify switching to the target {agent} session. Send canceled to avoid messaging the wrong chat — please open that session on desktop first.",
+      "ja": "{agent} の対象セッションへ自動切り替えできないため誤送信防止で中止しました。PC でその会話を開いてから再試行してください。",
+      "ko": "{agent}의 대상 세션으로 전환을 확인할 수 없어 오발송 방지를 위해 중단했습니다. 컴퓨터에서 해당 대화를 연 뒤 다시 시도해 주세요.",
+      "es": "No se pudo confirmar el cambio a la sesión objetivo de {agent}. Envío cancelado para evitar enviar al chat equivocado; ábrela primero en el escritorio."
+    },
+    "chat.focus_failed": {
+      "zh-CN": "未能将 {agent} 窗口切到前台，已中止发送以免误输入到其他应用",
+      "zh-TW": "未能將 {agent} 視窗切到前景，已中止發送以免誤輸入到其他應用",
+      "en": "Could not bring {agent} to the foreground. Send canceled to avoid typing into another app.",
+      "ja": "{agent} を前面に表示できなかったため誤入力防止で中止しました。",
+      "ko": "{agent} 창을 전면으로 가져오지 못해 오입력을 방지하고자 중단했습니다.",
+      "es": "No se pudo traer {agent} al primer plano. Envío cancelado para evitar escribir en otra aplicación."
+    },
+    "chat.project_new_session_not_found": {
+      "zh-CN": "未在 {agent} 侧边栏找到目标项目的新建会话按钮，已中止发送以免误发到其他项目",
+      "zh-TW": "未在 {agent} 側邊欄找到目標專案的新建對話按鈕，已中止發送以免誤發到其他專案",
+      "en": "Could not find the New Session button for that project in {agent}. Send canceled to avoid starting in the wrong project.",
+      "ja": "{agent} のサイドバーに対象プロジェクトの新規会話ボタンが見つからないため中止しました。",
+      "ko": "{agent} 사이드바에서 해당 프로젝트의 새 대화 버튼을 찾지 못해 중단했습니다.",
+      "es": "No se encontró el botón de nueva sesión para ese proyecto en {agent}. Envío cancelado para evitar usar el proyecto equivocado."
+    },
     "reader.rename_sess": {
       "en": "Session Alias",
       "zh-CN": "会话备注",

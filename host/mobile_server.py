@@ -3170,10 +3170,11 @@ class MobileCompanionState:
             if prev and (now - prev[0]) < 2.0:
                 return dict(prev[1])
             res = self.injector.inspect_prompt(agent_info["bundle_id"])
-            # For Antigravity, ask_question choice cards are authoritatively read from local
-            # transcript.jsonl above. Never let AX radio/toggle heuristics fabricate a choice card
-            # (e.g. "答得好/答得不好" or "Display the source diff/rich diff"); only allow AX approval dialogs.
-            if aid == "antigravity" and res.get("found") and (res.get("kind") or "") == "choice":
+            # For agents with structured local transcript choice extraction (Antigravity,
+            # Claude Desktop, Claude Code), never let AX radio/toggle heuristics fabricate a
+            # choice card (e.g. "答得好/答得不好" or "Display the source diff/rich diff");
+            # only allow AX approval (Allow/Deny) dialogs.
+            if aid in ("antigravity", "claude-desktop", "claude") and res.get("found") and (res.get("kind") or "") == "choice":
                 res = {"ok": True, "found": False, "kind": "", "options": [], "actions": []}
             opts = res.get("options") or []
             title = res.get("title") or ""

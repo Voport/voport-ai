@@ -291,6 +291,7 @@ _GENERIC_PROJECT_NAMES = {
     "untitled",
     "unknown",
     "workspace",
+    "empty",
 }
 
 
@@ -2825,10 +2826,19 @@ def _parse_generic_jsonl(
             lifecycle = "succeeded"
             activity = "idle"
             continue
+        if otype == "system" and str(obj.get("subtype") or "") == "status":
+            st = str(obj.get("status") or "").lower()
+            if st in ("requesting", "compacting", "thinking", "working"):
+                lifecycle = "running"
+                activity = "compacting" if st == "compacting" else "thinking"
+                if st == "compacting":
+                    latest_step = "正在压缩上下文…"
+            continue
         if otype == "command_lifecycle":
             st = str(obj.get("state") or "").lower()
             if st == "completed":
-                lifecycle = "succeeded" if reply_preview else "idle"
+                if lifecycle != "failed":
+                    lifecycle = "succeeded" if reply_preview else "idle"
                 activity = "idle"
             elif st in ("queued", "started", "running"):
                 lifecycle = "running"
@@ -2836,7 +2846,18 @@ def _parse_generic_jsonl(
             continue
         if otype == "result":
             sr = str(obj.get("stop_reason") or obj.get("finish_reason") or "").lower()
-            if sr in ("end_turn", "stop", "stop_sequence", "max_tokens"):
+            res_sub = str(obj.get("subtype") or "").lower()
+            api_err = obj.get("api_error_status")
+            is_err = bool(obj.get("is_error")) or ("error" in res_sub) or (api_err not in (None, "", 0, False))
+            if is_err:
+                lifecycle = "failed"
+                activity = "idle"
+                err_txt = _clean_line(str(obj.get("result") or obj.get("error") or api_err or "Execution failed"), 120)
+                if err_txt:
+                    latest_step = err_txt
+                    if not reply_preview:
+                        reply_preview = err_txt
+            elif sr in ("end_turn", "stop", "stop_sequence", "max_tokens") or res_sub == "success":
                 lifecycle = "succeeded" if reply_preview else "idle"
                 activity = "idle"
             continue
@@ -2895,9 +2916,11 @@ def _parse_generic_jsonl(
             stop_reason = str(container.get("stop_reason") or container.get("finish_reason") or "").lower()
             if tool_name or stop_reason in ("tool_use", "tool_calls"):
                 act = _classify_tool_activity(tool_name)
+                if tool_name.strip().lower() in ("askuserquestion", "ask_user_question", "ask_question"):
+                    act = "waiting_answer"
                 lifecycle = "waiting_answer" if act == "waiting_answer" else "running"
                 activity = act
-                latest_step = tool_sum or "正在执行工具…"
+                latest_step = "等待你选择回复…" if act == "waiting_answer" else (tool_sum or "正在执行工具…")
             elif txt:
                 reply_preview = txt
                 reply_raw = raw_txt

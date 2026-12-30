@@ -38,6 +38,7 @@ class AgentCapabilities:
     skill_trigger: str = "/"
     supports_project_new_session: bool = True
     strict_project_new_session: bool = False
+    supports_retry: bool = False
     has_quota: bool = False
     quota_protocol: str = "none"
 

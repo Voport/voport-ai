@@ -407,6 +407,47 @@ def _title_matches(title: str, patterns: Sequence[str]) -> bool:
     return False
 
 
+def _is_generic_app_window_title(title: str) -> bool:
+    t = (title or "").strip().lower()
+    return t in {
+        "",
+        "workbuddy",
+        "workbuddy ai",
+        "codebuddy",
+        "claude",
+        "codex",
+        "chatgpt",
+        "antigravity",
+        "deepseek",
+        "deepseek harness",
+        "muse",
+        "grok",
+    }
+
+
+def _strip_project_prefix(title: str) -> str:
+    raw = (title or "").strip()
+    if "·" in raw:
+        tail = raw.split("·", 1)[1].strip()
+        if len(tail) >= 2:
+            return tail
+    return raw
+
+
+def _window_title_matches_session(window_title: str, session_title: str) -> bool:
+    wt = (window_title or "").strip().lower()
+    st = _strip_project_prefix(session_title).strip().lower()
+    if not wt or not st or _is_generic_app_window_title(wt):
+        return False
+    if wt == st or st in wt or wt in st:
+        return True
+    wt_clean = wt.rstrip(".… ")
+    st_clean = st.rstrip(".… ")
+    if len(wt_clean) >= 6 and (st_clean.startswith(wt_clean) or wt_clean.startswith(st_clean)):
+        return True
+    return False
+
+
 def match_target_window(
     windows: Sequence[WindowInfo],
     target: WindowsAgentTarget,
@@ -414,23 +455,26 @@ def match_target_window(
     """Pick the best matching visible window for *target*.
 
     Returns ``(window, match_strategy)`` or ``None`` if no matching window is open.
-    Ranking (highest priority first, tie-broken by Z-order):
+    Ranking (highest priority first, preferring non-minimized windows, tie-broken by Z-order):
       1. ``win32_process_title``: process matches target AND title matches target
       2. ``win32_process``: process matches target
       3. ``win32_terminal_title``: terminal window whose title mentions target
       4. ``win32_title``: non-terminal window whose title matches target
+         (ONLY allowed when the target has no dedicated desktop process list or allows terminal fallback;
+          never misroute a closed desktop app like WorkBuddy into a browser tab or Explorer folder!)
       5. ``win32_terminal_fallback``: any active terminal window (only if ``target.terminal_fallback``)
     """
     proc_set = {p.lower() for p in target.processes if p}
+    allow_title_only_match = target.terminal_fallback or not proc_set
     terminal_set = {p.lower() for p in get_terminal_processes()}
     all_terminal_set = terminal_set | {p.lower() for p in EXTRA_TERMINAL_PROCESSES}
 
-    best: tuple[int, int, WindowInfo, str] | None = None
+    best: tuple[int, int, int, WindowInfo, str] | None = None
 
     def _consider(rank: int, win: WindowInfo, strategy: str) -> None:
         nonlocal best
-        cand = (rank, win.z_order, win, strategy)
-        if best is None or (cand[0], cand[1]) < (best[0], best[1]):
+        cand = (rank, 1 if win.is_minimized else 0, win.z_order, win, strategy)
+        if best is None or (cand[0], cand[1], cand[2]) < (best[0], best[1], best[2]):
             best = cand
 
     for idx, win in enumerate(windows):
@@ -456,7 +500,7 @@ def match_target_window(
             _consider(2, w, "win32_process")
         elif is_term and title_hit:
             _consider(3, w, "win32_terminal_title")
-        elif (not is_term) and title_hit:
+        elif allow_title_only_match and (not is_term) and title_hit:
             _consider(4, w, "win32_title")
         elif target.terminal_fallback and proc_low in terminal_set:
             _consider(5, w, "win32_terminal_fallback")
@@ -465,13 +509,23 @@ def match_target_window(
 
     if best is None:
         return None
-    return best[2], best[3]
+    return best[3], best[4]
 
 
 class Win32BackendProtocol(Protocol):
     """Abstract Win32 operations so WindowsChatInjector is cleanly mockable."""
 
     def enum_windows(self) -> list[WindowInfo]: ...
+    def get_foreground_window(self) -> int:
+        return int(self._user32.GetForegroundWindow() or 0)
+
+    def get_window_pid(self, hwnd: int) -> int:
+        if not hwnd:
+            return 0
+        pid = self._wintypes.DWORD(0)
+        self._user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return int(pid.value)
+
     def focus_window(self, hwnd: int) -> bool: ...
     def get_clipboard_text(self) -> str | None: ...
     def set_clipboard_text(self, text: str) -> bool: ...
@@ -733,6 +787,16 @@ class Win32Backend:
         self._user32.EnumWindows(self._WNDENUMPROC(_callback), 0)
         return results
 
+    def get_foreground_window(self) -> int:
+        return int(self._user32.GetForegroundWindow() or 0)
+
+    def get_window_pid(self, hwnd: int) -> int:
+        if not hwnd:
+            return 0
+        pid = self._wintypes.DWORD(0)
+        self._user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return int(pid.value)
+
     def focus_window(self, hwnd: int) -> bool:
         fg_hwnd = self._user32.GetForegroundWindow()
         cur_tid = int(self._kernel32.GetCurrentThreadId())
@@ -935,7 +999,9 @@ class WindowsChatInjector:
         project_hint: str = "",
         submit_shortcut: str = "",
     ) -> InjectionResult:
-        del prompt_permission, session_title, session_id, require_window_match, strict_project_new_session, require_idle
+        del prompt_permission, require_window_match, require_idle
+        target_session_id = (session_id or "").strip()
+        target_session_title = (session_title or "").strip()
         proj_hint = (project_name or project_hint or window_title or "").strip()
         clean_deeplink = (deeplink_url or "").strip()
         clean = (text or "").strip()
@@ -973,10 +1039,12 @@ class WindowsChatInjector:
             except Exception:
                 previous_clip = None
 
+        deeplink_switched = False
         if clean_deeplink and clean_deeplink.lower().startswith("codex://") and hasattr(os, "startfile"):
             try:
                 os.startfile(clean_deeplink)  # type: ignore[attr-defined]
                 self._sleep(0.45)
+                deeplink_switched = True
             except Exception:
                 pass
 
@@ -990,13 +1058,60 @@ class WindowsChatInjector:
             )
         self._sleep(0.08)
 
-        if new_session and not is_terminal_process(win.process_name):
+        # Real foreground check: never blind-type when Windows blocked focus stealing.
+        if not self._verify_foreground_belongs_to(backend, win):
+            copied = self._copy_fallback(backend, clean)
+            raise ChatInjectionError(
+                f"未能将 {agent_name} 窗口真正切到前台，已中止发送以免误发到其他应用。",
+                code="focus_failed",
+                copied_to_clipboard=copied,
+            )
+
+        is_term = is_terminal_process(win.process_name)
+        session_switch_strategy = ""
+        if (
+            not new_session
+            and not is_term
+            and not deeplink_switched
+            and (target_session_title or target_session_id)
+            and isinstance(backend, Win32Backend)
+        ):
+            pure_title = _strip_project_prefix(target_session_title)
+            if _window_title_matches_session(win.title, target_session_title):
+                session_switch_strategy = "window_already_matched"
+            else:
+                sw_status = self._try_uia_switch_session(win.hwnd, pure_title, proj_hint)
+                if sw_status in ("already_open", "switched"):
+                    session_switch_strategy = f"uia_{sw_status}"
+                    self._sleep(0.28)
+                elif _is_generic_app_window_title(win.title) or (
+                    pure_title and not _window_title_matches_session(win.title, pure_title)
+                ):
+                    # Refuse to blind-send session A's message into whatever session B happens to be open!
+                    reason = (
+                        f"Windows 上 {agent_name} 暂未开放可读取的界面树，无法自动切换到指定会话「{pure_title or target_session_id}」"
+                        if sw_status == "uia_unavailable"
+                        else f"未能在 {agent_name} 侧边栏定位到目标会话「{pure_title or target_session_id}」"
+                    )
+                    raise ChatInjectionError(
+                        f"{reason}，已中止发送以免误发到其他会话。请先在电脑桌面切换到该会话后再试。",
+                        code="session_switch_unverified",
+                        copied_to_clipboard=False,
+                    )
+
+        if new_session and not is_term:
             # Prefer clicking the project-scoped "New chat in <project>" button via UIA when project_name is given
             used_uia = False
             if proj_hint:
                 used_uia = self._try_uia_project_new_session(win.hwnd, proj_hint)
             if used_uia:
                 self._sleep(0.36)
+            elif strict_project_new_session and proj_hint:
+                raise ChatInjectionError(
+                    f"未在 Windows {agent_name} 侧边栏找到项目「{proj_hint}」的新建会话按钮，已中止发送以免误发到其他项目。",
+                    code="project_new_session_not_found",
+                    copied_to_clipboard=False,
+                )
             else:
                 # Fallback: trigger Ctrl+N in desktop app to open a fresh conversation before pasting
                 VK_N = 0x4E
@@ -1007,12 +1122,20 @@ class WindowsChatInjector:
             backend.send_key_combo((VK_ESCAPE,))
             self._sleep(0.24)
 
-        is_term = is_terminal_process(win.process_name)
         composer_focused = False
         if not is_term:
             composer_focused = self._try_uia_focus_composer(win.hwnd)
             if composer_focused:
                 self._sleep(0.08)
+
+        # Re-verify foreground right before typing (in case focus jumped during UIA/sleep).
+        if not self._verify_foreground_belongs_to(backend, win):
+            copied = self._copy_fallback(backend, clean)
+            raise ChatInjectionError(
+                f"{agent_name} 窗口已失去前台焦点，已中止输入以免误发到其他应用。",
+                code="focus_failed",
+                copied_to_clipboard=copied,
+            )
 
         utf16_units = len(clean.encode("utf-16-le")) // 2
         used_unicode = False
@@ -1068,18 +1191,139 @@ class WindowsChatInjector:
             except Exception:
                 pass
 
+        strategy_parts = [match_strategy]
+        if session_switch_strategy:
+            strategy_parts.append(session_switch_strategy)
+        if composer_focused:
+            strategy_parts.append("uia_composer")
+        strategy_parts.append(shortcut_label)
         return InjectionResult(
             agent=agent_id,
             agent_name=agent_name,
             bundle_id=bundle_id,
             app_name=win.process_name or agent_name,
-            focus_strategy=f"{match_strategy}:{'uia_composer:' if composer_focused else ''}{shortcut_label}",
+            focus_strategy=":".join(strategy_parts),
             focused_role="terminal" if is_term else ("composer" if composer_focused else "window"),
             focused_label=win.title,
             paste_verified=bool(
-                composer_focused or used_unicode or is_term or not isinstance(backend, Win32Backend)
+                composer_focused or is_term or not isinstance(backend, Win32Backend)
             ),
         )
+
+    def _verify_foreground_belongs_to(self, backend: Win32BackendProtocol, win: WindowInfo) -> bool:
+        get_fg = getattr(backend, "get_foreground_window", None)
+        if not callable(get_fg):
+            return True
+        try:
+            fg_hwnd = int(get_fg() or 0)
+        except Exception:
+            return False
+        if not fg_hwnd:
+            return False
+        if fg_hwnd == int(win.hwnd):
+            return True
+        get_pid = getattr(backend, "get_window_pid", None)
+        if callable(get_pid) and win.pid:
+            try:
+                return int(get_pid(fg_hwnd) or 0) == int(win.pid)
+            except Exception:
+                return False
+        return False
+
+    def _try_uia_switch_session(self, hwnd: int, session_title: str, project_hint: str = "") -> str:
+        """Attempt to switch to a target session via Windows UIA left sidebar.
+
+        Returns one of: ``'switched'``, ``'already_open'``, ``'uia_unavailable'``, ``'not_found'``.
+        """
+        title = (session_title or "").strip()
+        if not title or sys.platform != "win32" or not isinstance(self._backend, Win32Backend):
+            return "not_found"
+        import base64 as _b64
+        import subprocess as _sp
+
+        title_b64 = _b64.b64encode(title.encode("utf-8")).decode("ascii")
+        proj_b64 = _b64.b64encode((project_hint or "").strip().encode("utf-8")).decode("ascii")
+        ps_script = (
+            "Add-Type -AssemblyName UIAutomationClient; "
+            "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; "
+            "public class VoPortSw { "
+            "[DllImport(\"user32.dll\")] public static extern bool SetCursorPos(int X, int Y); "
+            "[DllImport(\"user32.dll\")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e); "
+            "[DllImport(\"user32.dll\")] public static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, UIntPtr w, IntPtr l, uint fl, uint to, out UIntPtr r); "
+            "}'; "
+            f"$hwnd = [IntPtr]{int(hwnd)}; "
+            "$r = [UIntPtr]::Zero; "
+            "[VoPortSw]::SendMessageTimeoutW($hwnd, 0x003D, [UIntPtr]::Zero, [IntPtr](-4), 2, 800, [ref]$r) | Out-Null; "
+            "Start-Sleep -Milliseconds 120; "
+            "$root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd); "
+            "if ($null -eq $root) { Write-Output 'uia_unavailable'; exit 0 }; "
+            "$all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition); "
+            "if ($all.Count -le 4) { Write-Output 'uia_unavailable'; exit 0 }; "
+            f"$target = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{title_b64}')).Trim().ToLowerInvariant(); "
+            f"$proj = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{proj_b64}')).Trim().ToLowerInvariant(); "
+            "$wr = $root.Current.BoundingRectangle; "
+            "$best = $null; $bestScore = 0; "
+            "foreach ($e in $all) { "
+            "  try { "
+            "    if (-not $e.Current.IsEnabled -or $e.Current.IsOffscreen) { continue }; "
+            "    $n = ($e.Current.Name + '').Trim().ToLowerInvariant(); "
+            "    if (-not $n -or $n.Length -gt 120) { continue }; "
+            "    if ($n -match 'archive|归档|delete|删除|remove|移除|rename|重命名|more options|更多操作') { continue }; "
+            "    $er = $e.Current.BoundingRectangle; "
+            "    if ($er.Width -lt 20 -or $er.Height -lt 12) { continue }; "
+            "    $relX = if ($wr.Width -gt 0) { ($er.Left - $wr.Left) / $wr.Width } else { 0.0 }; "
+            "    if ($relX -gt 0.45) { continue }; "
+            "    $ct = $e.Current.ControlType; "
+            "    $isClick = ($ct -eq [System.Windows.Automation.ControlType]::ListItem -or $ct -eq [System.Windows.Automation.ControlType]::Button -or $ct -eq [System.Windows.Automation.ControlType]::Hyperlink -or $ct -eq [System.Windows.Automation.ControlType]::TreeItem); "
+            "    $sc = 0; "
+            "    if ($n -eq $target) { $sc = 200 } "
+            "    elseif ($target.Length -ge 4 -and ($n.StartsWith($target) -or $target.StartsWith($n.TrimEnd('.','…')))) { $sc = 140 } "
+            "    elseif ($target.Length -ge 4 -and $n.Contains($target)) { $sc = 110 } "
+            "    if ($sc -gt 0) { "
+            "      if ($isClick) { $sc += 25 }; "
+            "      if ($sc -gt $bestScore) { $bestScore = $sc; $best = $e } "
+            "    } "
+            "  } catch {} "
+            "}; "
+            "if ($null -eq $best) { Write-Output 'not_found'; exit 0 }; "
+            "$clicked = $false; "
+            "try { $inv = $best.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern); $inv.Invoke(); $clicked = $true } catch {}; "
+            "if (-not $clicked) { "
+            "  try { $sel = $best.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $sel.Select(); $clicked = $true } catch {}; "
+            "}; "
+            "$br = $best.Current.BoundingRectangle; "
+            "if ($br.Width -gt 4 -and $br.Height -gt 4) { "
+            "  $cx = [int]($br.Left + $br.Width * 0.45); "
+            "  $cy = [int]($br.Top + $br.Height * 0.50); "
+            "  [VoPortSw]::SetCursorPos($cx, $cy) | Out-Null; "
+            "  [VoPortSw]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); "
+            "  [VoPortSw]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); "
+            "  $clicked = $true; "
+            "}; "
+            "if ($clicked) { Write-Output 'switched' } else { Write-Output 'not_found' }"
+        )
+        try:
+            si = _sp.STARTUPINFO()
+            si.dwFlags |= _sp.STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            res = _sp.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                stdin=_sp.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=4.5,
+                creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0x08000000),
+                startupinfo=si,
+            )
+            out = (res.stdout or "").strip().splitlines()
+            status = out[-1].strip().lower() if out else "not_found"
+            if status in ("switched", "already_open", "uia_unavailable", "not_found"):
+                return status
+            return "not_found"
+        except Exception:
+            return "uia_unavailable"
 
     def inspect_prompt(self, bundle_id: str) -> dict[str, object]:
         del bundle_id
@@ -1163,6 +1407,8 @@ class WindowsChatInjector:
                 stdin=_sp.DEVNULL,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=3.5,
                 creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0x08000000),
                 startupinfo=si,
@@ -1207,6 +1453,8 @@ class WindowsChatInjector:
                 stdin=_sp.DEVNULL,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=4.5,
                 creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0x08000000),
                 startupinfo=si,
@@ -1254,7 +1502,7 @@ class WindowsChatInjector:
             if matched is None:
                 return {"ok": False, "message": "未找到正在运行的目标桌面窗口"}
             win, _ = matched
-            if not backend.focus_window(win.hwnd):
+            if not backend.focus_window(win.hwnd) or not self._verify_foreground_belongs_to(backend, win):
                 return {"ok": False, "message": "无法置前目标桌面窗口"}
             self._sleep(0.06)
             VK_ESCAPE = 0x1B
@@ -1302,7 +1550,7 @@ class WindowsChatInjector:
             )
 
         win, match_strategy = matched
-        if not backend.focus_window(win.hwnd):
+        if not backend.focus_window(win.hwnd) or not self._verify_foreground_belongs_to(backend, win):
             raise ChatInjectionError(
                 f"无法将 {agent_name}（{win.process_name or win.title}）窗口置前，无法触发发送。",
                 code="focus_failed",

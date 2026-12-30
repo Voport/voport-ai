@@ -293,6 +293,26 @@ func enableAppAccessibility(_ appEl: AXUIElement) {
     AXUIElementSetAttributeValue(appEl, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
 }
 
+func waitForCandidates(root: AXUIElement, windowFrame: CGRect?, timeoutMs: Int = 720) -> [(AXUIElement, CandidateInfo)] {
+    let deadline = Date().addingTimeInterval(Double(max(0, timeoutMs)) / 1000.0)
+    var cands = collectCandidates(root: root, windowFrame: windowFrame)
+    while cands.isEmpty && Date() < deadline {
+        usleep(80_000)
+        cands = collectCandidates(root: root, windowFrame: windowFrame)
+    }
+    return cands
+}
+
+func waitForComposerReady(win: AXUIElement, timeoutMs: Int = 720) -> LiveComposerMatch? {
+    let deadline = Date().addingTimeInterval(Double(max(0, timeoutMs)) / 1000.0)
+    var match = inspectComposer(win: win)
+    while match == nil && Date() < deadline {
+        usleep(80_000)
+        match = inspectComposer(win: win)
+    }
+    return match
+}
+
 func primaryWindow(_ appEl: AXUIElement) -> AXUIElement? {
     if let w = axAttr(appEl, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() {
         return (w as! AXUIElement)
@@ -391,12 +411,45 @@ func windowMatchScore(windowTitle: String, hint: String) -> Int {
     return best
 }
 
+func activeWebAreaTitle(_ win: AXUIElement) -> String {
+    var stack: [(AXUIElement, Int)] = [(win, 0)]
+    var visited = 0
+    while let (node, depth) = stack.popLast(), visited < 2000 {
+        visited += 1
+        if axString(node, kAXRoleAttribute) == "AXWebArea" {
+            let t = axString(node, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty {
+                return t
+            }
+        }
+        if depth < 16 {
+            let children = axChildren(node)
+            for c in children.reversed() {
+                stack.append((c, depth + 1))
+            }
+        }
+    }
+    return ""
+}
+
+func effectiveWindowTitle(_ win: AXUIElement) -> String {
+    let wt = axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+    let low = wt.lowercased()
+    if low.isEmpty || low == "claude" || low == "chatgpt" || low == "codex" || low == "workbuddy" || low == "workbuddy ai" || low == "codebuddy" {
+        let webTitle = activeWebAreaTitle(win)
+        if !webTitle.isEmpty {
+            return webTitle
+        }
+    }
+    return wt
+}
+
 func findMatchingWindow(_ appEl: AXUIElement, titleHint: String) -> (AXUIElement?, String, Int) {
     var bestWin: AXUIElement? = nil
     var bestTitle = ""
     var bestScore = 0
     for w in allAppWindows(appEl) {
-        let t = axString(w, kAXTitleAttribute)
+        let t = effectiveWindowTitle(w)
         let sc = windowMatchScore(windowTitle: t, hint: titleHint)
         if sc > bestScore {
             bestScore = sc
@@ -665,7 +718,7 @@ func switchSidebarSession(
 
     // Scroll sidebar link/button into view and press it
     let preUrl = activeWebAreaURL(win)
-    let preTitle = axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+    let preTitle = effectiveWindowTitle(win).trimmingCharacters(in: .whitespacesAndNewlines)
     let genericFixedTitles: Set<String> = [
         "workbuddy", "workbuddy ai", "codebuddy", "claude", "codex",
         "antigravity", "chatgpt", "deepseek", "deepseek harness", "muse", "grok", ""
@@ -689,7 +742,7 @@ func switchSidebarSession(
             return (nil, "", "", "sidebar_click_failed", "无法点击桌面左侧边栏中的目标会话")
         }
         usleep(360_000)
-        return (win, "sidebar_switch", axString(win, kAXTitleAttribute), nil, nil)
+        return (win, "sidebar_switch", effectiveWindowTitle(win), nil, nil)
     }
 
     // Wait and verify that the active AXWebArea URL or window title actually switched to the target session.
@@ -703,7 +756,7 @@ func switchSidebarSession(
     while Date() < deadline {
         usleep(90_000)
         let curUrl = activeWebAreaURL(win)
-        let curTitle = axString(win, kAXTitleAttribute)
+        let curTitle = effectiveWindowTitle(win)
         if !sessionId.isEmpty && urlMatchesSessionId(curUrl, sessionId: sessionId) {
             switched = true
             break
@@ -1672,9 +1725,10 @@ func triggerNewSessionInWindow(
     }
 
     let exactNewLabels: Set<String> = [
-        "new conversation", "new chat", "new thread", "start new chat",
+        "new conversation", "new chat", "new thread", "new task", "start new chat",
         "新聊天", "新建会话", "新建对话", "新对话", "发起新对话", "开启新对话"
     ]
+    let wfNew = axFrame(win)
     var bestBtn: AXUIElement? = nil
     var bestScore = -1
     var queue: [(AXUIElement, Int)] = [(win, 0)]
@@ -1695,6 +1749,13 @@ func triggerNewSessionInWindow(
             var score = -1
             if exactNewLabels.contains(lowT) || exactNewLabels.contains(lowD) {
                 score = 100
+            } else if (lowT == "new" || lowD == "new"), let wf = wfNew, let f = axFrame(el),
+                wf.width > 0, wf.height > 0,
+                (f.minX - wf.minX) / wf.width < 0.25,
+                (f.minY - wf.minY) / wf.height < 0.20
+            {
+                // Claude Desktop top-left sidebar button is literally titled "New".
+                score = 95
             } else if lowT.hasPrefix("new conversation") || lowD.hasPrefix("new conversation")
                 || lowT.hasPrefix("new chat") || lowD.hasPrefix("new chat")
                 || lowT.hasPrefix("新聊天") || lowD.hasPrefix("新聊天")
@@ -2297,8 +2358,8 @@ if args["--inspect"] != nil {
     usleep(120_000)
     let win = primaryWindow(appEl)
     let wf = win.flatMap { axFrame($0) }
+    let candidates = win.map { waitForCandidates(root: $0, windowFrame: wf).prefix(12).map { $0.1 } } ?? []
     let focused = focusedElement(appEl).map { describeElement($0, windowFrame: wf).0 }
-    let candidates = win.map { collectCandidates(root: $0, windowFrame: wf).prefix(12).map { $0.1 } } ?? []
     emitJSON(InspectOutput(
         ok: true,
         code: "ok",
@@ -2485,13 +2546,13 @@ if args["--inspect-composer"] != nil {
             appName: app.localizedName, windowTitle: "", currentModel: "", hasModelPicker: false, isBusy: false, canSteerNow: false, queuedMessages: [], ghostPrompt: ""
         ))
     }
-    if let match = inspectComposer(win: win) {
+    if let match = waitForComposerReady(win: win) {
         emitJSON(ComposerStateOutput(
             ok: true,
             code: "ok",
             message: "Inspected composer",
             appName: app.localizedName,
-            windowTitle: match.windowTitle,
+            windowTitle: effectiveWindowTitle(win),
             currentModel: match.currentModel,
             hasModelPicker: match.modelButton != nil,
             isBusy: match.stopButton != nil,
@@ -2502,7 +2563,7 @@ if args["--inspect-composer"] != nil {
     } else {
         emitJSON(ComposerStateOutput(
             ok: true, code: "no_composer", message: "No composer detected",
-            appName: app.localizedName, windowTitle: axString(win, kAXTitleAttribute).trimmingCharacters(in: .whitespacesAndNewlines), currentModel: "", hasModelPicker: false, isBusy: false, canSteerNow: false, queuedMessages: [], ghostPrompt: ""
+            appName: app.localizedName, windowTitle: effectiveWindowTitle(win), currentModel: "", hasModelPicker: false, isBusy: false, canSteerNow: false, queuedMessages: [], ghostPrompt: ""
         ))
     }
 }
@@ -2533,7 +2594,7 @@ if args["--list-models"] != nil {
     _ = AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
     AXUIElementPerformAction(win, kAXRaiseAction as CFString)
     usleep(100_000)
-    guard let match = inspectComposer(win: win), let mBtn = match.modelButton else {
+    guard let match = waitForComposerReady(win: win), let mBtn = match.modelButton else {
         emitJSON(ModelListOutput(
             ok: false, code: "model_picker_not_found", message: "当前桌面会话未检测到模型切换入口",
             appName: app.localizedName, currentModel: "", models: []
@@ -2635,7 +2696,7 @@ if args["--switch-model"] != nil {
     _ = AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
     AXUIElementPerformAction(win, kAXRaiseAction as CFString)
     usleep(100_000)
-    guard let match = inspectComposer(win: win), let mBtn = match.modelButton else {
+    guard let match = waitForComposerReady(win: win), let mBtn = match.modelButton else {
         emitJSON(ModelSwitchOutput(
             ok: false, code: "model_picker_not_found", message: "当前桌面会话未检测到模型切换入口",
             appName: app.localizedName, currentModel: "", switchedTo: nil

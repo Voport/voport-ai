@@ -382,7 +382,7 @@ class WhisperASR:
             )
             if p.returncode:
                 raise RuntimeError('Local speech recognition failed')
-            text = result.with_suffix('.txt').read_text().strip()
+            text = result.with_suffix('.txt').read_text(encoding='utf-8', errors='replace').strip()
             cleaned = self.hotwords.apply(clean_transcript(text, raise_on_empty=True))
             self.last_stats = {
                 'audio_sec': round(len(pcm) / float(sample_rate * 2), 2),

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,40 @@ ANTIGRAVITY_BUILTIN_SLASH: list[dict[str, str]] = [
     {"id": "schedule", "name": "schedule", "trigger": "/", "description": "创建定时或周期性自动化任务", "source": "builtin"},
     {"id": "learn", "name": "learn", "trigger": "/", "description": "沉淀偏好与规范供后续任务复用", "source": "builtin"},
 ]
+
+# Built-in Claude Desktop / Claude Code slash commands
+CLAUDE_BUILTIN_SLASH: list[dict[str, str]] = [
+    {"id": "goal", "name": "goal", "trigger": "/", "description": "长程目标模式，持续推进直至完成", "source": "builtin"},
+    {"id": "compact", "name": "compact", "trigger": "/", "description": "压缩上下文以释放窗口空间", "source": "builtin"},
+    {"id": "deep-research", "name": "deep-research", "trigger": "/", "description": "深入调研并综合整理多方信息", "source": "builtin"},
+    {"id": "context", "name": "context", "trigger": "/", "description": "查看当前上下文占用情况", "source": "builtin"},
+    {"id": "usage", "name": "usage", "trigger": "/", "description": "查看当前会话用量明细", "source": "builtin"},
+    {"id": "effort", "name": "effort", "trigger": "/", "description": "调整模型思考深度与推理强度", "source": "builtin"},
+    {"id": "fast", "name": "fast", "trigger": "/", "description": "切换快速响应模式", "source": "builtin"},
+]
+
+
+def _claude_app_data_dirs(home: Path) -> list[Path]:
+    bases: list[Path] = []
+    if sys.platform == "darwin":
+        bases.append(home / "Library" / "Application Support")
+    elif sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            bases.append(Path(appdata))
+        bases.append(home / "AppData" / "Roaming")
+    else:
+        bases.append(home / ".config")
+    out: list[Path] = []
+    seen: set[str] = set()
+    for base in bases:
+        for app_dir in ("Claude", "Claude-3p"):
+            cand = base / app_dir
+            key = os.path.normcase(str(cand))
+            if key not in seen:
+                seen.add(key)
+                out.append(cand)
+    return out
 
 
 def _unquote(val: str) -> str:
@@ -154,12 +189,30 @@ def list_skills_for_agent(agent: str, home: Path | None = None) -> dict[str, Any
 
     if ag in ("claude", "claude-desktop"):
         trigger = "/"
-        roots = [
+        roots: list[tuple[Path, str, str]] = [
             (h / ".claude" / "skills", "/", "claude"),
             (h / ".claude" / "commands", "/", "command"),
         ]
-        skills = _scan_skill_dirs(roots)
-        return {"ok": True, "agent": ag, "trigger": trigger, "skills": skills}
+        # Also discover Claude Desktop plugin skills (Claude & Claude-3p)
+        for app_dir in _claude_app_data_dirs(h):
+            sp_root = app_dir / "local-agent-mode-sessions" / "skills-plugin"
+            if not sp_root.is_dir():
+                continue
+            try:
+                for sk_dir in sp_root.glob("*/*/skills"):
+                    if sk_dir.is_dir():
+                        roots.append((sk_dir, "/", "claude-plugin"))
+            except OSError:
+                continue
+        user_skills = _scan_skill_dirs(roots)
+        seen = {s["token"].lower() for s in user_skills}
+        merged = list(user_skills)
+        for item in CLAUDE_BUILTIN_SLASH:
+            tok = f"{item['trigger']}{item['name']}"
+            if tok.lower() not in seen:
+                seen.add(tok.lower())
+                merged.append({**item, "token": tok})
+        return {"ok": True, "agent": ag, "trigger": trigger, "skills": merged}
 
     if ag == "hermes":
         trigger = "/"
@@ -243,7 +296,10 @@ def list_mcp_servers_for_agent(agent: str, home: Path | None = None) -> list[dic
             except OSError:
                 pass
     elif ag in ("claude", "claude-desktop"):
-        for p in (h / ".claude.json", h / ".claude" / "settings.json"):
+        cfg_paths: list[Path] = [h / ".claude.json", h / ".claude" / "settings.json"]
+        for app_dir in _claude_app_data_dirs(h):
+            cfg_paths.append(app_dir / "claude_desktop_config.json")
+        for p in cfg_paths:
             for item in _read_json_mcp_names(p, "claude"):
                 _add(item)
     else:

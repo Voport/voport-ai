@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.6] - 2026-12-30
+### Fixed
+- **Windows Anti-Misrouting & Process Safety**: Prevent `match_target_window` from matching unrelated browser/Explorer windows via title fallback when a dedicated desktop app (WorkBuddy, Codex, Antigravity, Claude Desktop, etc.) is not running; strictly return `app_not_running` instead.
+- **Windows Foreground & Session Switch Verification**: Verify `GetForegroundWindow()` belongs to the target process before sending any input (`focus_failed`), add UIA sidebar session switching with Base64-safe arguments, and abort with `session_switch_unverified` whenever a generic-titled desktop window cannot confirm switching to the requested session (eliminates cross-session delivery from A to B).
+- **Windows Encoding & Project Guard**: Add explicit UTF-8 decoding/encoding across Windows UIA PowerShell calls and `asr.py` transcript reads, and abort with `project_new_session_not_found` when `strict_project_new_session` fails to locate a project button.
+- **Claude Desktop Electron AX & Ungrouped Fix**: Fix cold-start `AXManualAccessibility` races in `macos_injector.swift` with polling warmup, verify session switches via `AXWebArea` title, filter static `"Reply"` / `"Write your prompt to Claude"` composer placeholders, and normalize `/private/var/empty` sessions to ungrouped.
+
+### Added
+- **Claude Desktop T1 Parity & Claude Code Upgrade**: Add local `AskUserQuestion` choice-card extraction from `audit.jsonl` / `*.jsonl`, `system/status` & `result.is_error` lifecycle tracking (`failed` / `waiting_answer`), capability-driven one-tap Retry (`supports_retry`), Claude Desktop plugin skills (`skills-plugin/*/*/skills`) + `claude_desktop_config.json` MCP discovery, and built-in `goal` / `compact` slash modes.
+- **i18n Error Guidance**: Add 6-language strings for `chat.session_switch_unverified`, `chat.focus_failed`, and `chat.project_new_session_not_found`.
+
 ## [1.5.5] - 2026-12-30
 
 ### Fixed

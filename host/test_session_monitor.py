@@ -1707,6 +1707,60 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertNotIn("<uploaded_files", full["turns"][0]["text"])
             self.assertEqual(full["turns"][1]["text"], "已完成代码和 PRD 审阅。")
 
+    def test_claude_desktop_error_and_ask_user_question_status(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            sid = "97a32e5e-da22-40f5-b354-ba9bca7608d7"
+            acct_dir = home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions" / "org1" / "acct1"
+            sess_dir = acct_dir / "97a32e5e"
+            sess_dir.mkdir(parents=True)
+            (acct_dir / f"local_{sid}.json").write_text(
+                json.dumps({"sessionId": f"local_{sid}", "title": "Error Test", "isArchived": False}),
+                encoding="utf-8",
+            )
+            audit = sess_dir / "audit.jsonl"
+            audit.write_text(
+                "\n".join([
+                    json.dumps({"type": "user", "message": {"role": "user", "content": "run test"}}),
+                    json.dumps({"type": "result", "subtype": "error_during_execution", "is_error": True, "result": "API 429 rate limited"}),
+                    json.dumps({"type": "command_lifecycle", "state": "completed"}),
+                ]) + "\n",
+                encoding="utf-8",
+            )
+            rec = sm._parse_generic_jsonl(
+                "claude-desktop",
+                audit,
+                time.time(),
+                db_meta=sm._load_claude_desktop_meta([home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions"]),
+            )
+            self.assertIsNotNone(rec)
+            self.assertEqual(rec["lifecycle"], "failed")
+            self.assertIn("429", rec["latest_step"])
+
+            # AskUserQuestion tool_use transitions session to waiting_answer
+            audit.write_text(
+                "\n".join([
+                    json.dumps({"type": "user", "message": {"role": "user", "content": "choose"}}),
+                    json.dumps({
+                        "type": "assistant",
+                        "message": {
+                            "role": "assistant",
+                            "stop_reason": "tool_use",
+                            "content": [{"type": "tool_use", "id": "t1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Q?", "options": [{"label": "A"}, {"label": "B"}]}]}}],
+                        },
+                    }),
+                ]) + "\n",
+                encoding="utf-8",
+            )
+            rec2 = sm._parse_generic_jsonl(
+                "claude-desktop",
+                audit,
+                time.time(),
+                db_meta=sm._load_claude_desktop_meta([home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions"]),
+            )
+            self.assertIsNotNone(rec2)
+            self.assertEqual(rec2["lifecycle"], "waiting_answer")
+
     def test_deepseek_harness_projcache_sessions_and_full_reply(self):
         import reply_reader as rr
         with tempfile.TemporaryDirectory() as td:

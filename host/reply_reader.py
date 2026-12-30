@@ -672,6 +672,27 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 obj = json.loads(line)
             except Exception:
                 continue
+            otype_low = str(obj.get("type") or "").lower()
+            if otype_low == "result":
+                res_sub = str(obj.get("subtype") or "").lower()
+                api_err = obj.get("api_error_status")
+                if bool(obj.get("is_error")) or ("error" in res_sub) or (api_err not in (None, "", 0, False)):
+                    err_txt = str(obj.get("result") or obj.get("error") or f"API error {api_err}").strip()
+                    if err_txt:
+                        ts_err = _extract_obj_epoch(obj, None)
+                        err_entry: dict[str, Any] = {"role": "assistant", "text": f"⚠️ {err_txt}"}
+                        if ts_err is not None:
+                            err_entry["ts"] = ts_err
+                            err_entry["start_ts"] = ts_err
+                        if obj.get("duration_ms"):
+                            err_entry["duration_ms"] = int(obj["duration_ms"])
+                        turns.append(err_entry)
+                elif turns and turns[-1]["role"] == "assistant" and obj.get("duration_ms"):
+                    try:
+                        turns[-1]["duration_ms"] = max(int(turns[-1].get("duration_ms") or 0), int(obj["duration_ms"]))
+                    except (TypeError, ValueError):
+                        pass
+                continue
             raw_msg = obj.get("message")
             msg = raw_msg if isinstance(raw_msg, dict) and ("role" in raw_msg or "content" in raw_msg or "text" in raw_msg) else obj
             role_raw = str(

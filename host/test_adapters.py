@@ -165,6 +165,123 @@ class TestAgentAdapters(unittest.TestCase):
             self.assertEqual(turns[1]["role"], "assistant")
             self.assertEqual(turns[1]["text"], "第四轮报告已经生成。")
 
+    def test_claude_t1_capabilities_placeholders_and_ask_user_question(self) -> None:
+        import json
+        import tempfile
+        from pathlib import Path
+        import reply_reader
+        import skills_catalog
+
+        cd = get_adapter("claude-desktop")
+        cc = get_adapter("claude")
+        self.assertTrue(cd.capabilities.supports_retry)
+        self.assertFalse(cc.capabilities.supports_retry)
+        self.assertIn("goal", cd.capabilities.native_modes)
+        self.assertIn("compact", cd.capabilities.native_modes)
+        self.assertIn("goal", cc.capabilities.native_modes)
+        self.assertEqual(cd.sanitize_desktop_ghost_prompt("Reply"), "")
+        self.assertEqual(cd.sanitize_desktop_ghost_prompt("Write your prompt to Claude"), "")
+        self.assertEqual(cd.sanitize_desktop_ghost_prompt("继续检查下发布流程"), "继续检查下发布流程")
+
+        # AskUserQuestion pending prompt parsing (single + multi-select)
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            sess_dir = home / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions" / "org1" / "acct1" / "97a32e5e"
+            sess_dir.mkdir(parents=True)
+            audit = sess_dir / "audit.jsonl"
+            ask_ev = {
+                "type": "assistant",
+                "timestamp": "2026-12-30T10:00:00Z",
+                "message": {
+                    "role": "assistant",
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": "toolu_ask_1",
+                            "name": "AskUserQuestion",
+                            "input": {
+                                "questions": [
+                                    {
+                                        "question": "选择哪个方案？",
+                                        "multiSelect": False,
+                                        "options": [{"label": "方案 A"}, {"label": "方案 B"}],
+                                    },
+                                    {
+                                        "question": "需要包含哪些平台？",
+                                        "multiSelect": True,
+                                        "options": [{"label": "macOS"}, {"label": "Windows"}],
+                                    },
+                                ]
+                            },
+                        }
+                    ],
+                },
+            }
+            audit.write_text(json.dumps(ask_ev, ensure_ascii=False) + "\n", encoding="utf-8")
+            pending = cd.parse_pending_ask_question(audit)
+            self.assertIsNotNone(pending)
+            self.assertTrue(pending["found"])
+            self.assertEqual(pending["title"], "选择哪个方案？")
+            self.assertEqual(len(pending["questions"]), 2)
+            self.assertFalse(pending["questions"][0]["is_multi_select"])
+            self.assertTrue(pending["questions"][1]["is_multi_select"])
+            self.assertEqual([o["label"] for o in pending["options"]], ["方案 A", "方案 B"])
+
+            # Once tool_result arrives, pending prompt clears
+            ans_ev = {
+                "type": "user",
+                "message": {
+                    "role": "user",
+                    "content": [{"type": "tool_result", "tool_use_id": "toolu_ask_1", "content": "方案 A"}],
+                },
+            }
+            audit.write_text(
+                json.dumps(ask_ev, ensure_ascii=False) + "\n" + json.dumps(ans_ev, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            self.assertIsNone(cd.parse_pending_ask_question(audit))
+
+            # Claude result.is_error surfaces as failed reply error in reply_reader
+            err_ev = {
+                "type": "result",
+                "subtype": "error_during_execution",
+                "is_error": True,
+                "result": "Rate limit exceeded",
+                "duration_ms": 1234,
+            }
+            audit.write_text(
+                json.dumps({"type": "user", "message": {"role": "user", "content": "hello"}})
+                + "\n"
+                + json.dumps(err_ev)
+                + "\n",
+                encoding="utf-8",
+            )
+            turns, _ = reply_reader._read_generic_jsonl_full_turns("claude-desktop", "97a32e5e", home)
+            self.assertTrue(any("Rate limit exceeded" in t["text"] for t in turns))
+
+            # Claude Desktop plugin skills & claude_desktop_config.json MCP discovery
+            sk_dir = (
+                home
+                / "Library"
+                / "Application Support"
+                / "Claude-3p"
+                / "local-agent-mode-sessions"
+                / "skills-plugin"
+                / "org1"
+                / "acct1"
+                / "skills"
+                / "my-plugin-skill"
+            )
+            sk_dir.mkdir(parents=True)
+            (sk_dir / "SKILL.md").write_text("---\nname: my-plugin-skill\ndescription: Test plugin skill\n---\n", encoding="utf-8")
+            cfg_path = home / "Library" / "Application Support" / "Claude-3p" / "claude_desktop_config.json"
+            cfg_path.write_text(json.dumps({"mcpServers": {"desktop-mcp": {"command": "npx"}}}), encoding="utf-8")
+
+            tb = skills_catalog.list_toolbox_for_agent("claude-desktop", home=home)
+            self.assertTrue(any(s["name"] == "my-plugin-skill" for s in tb["skills"]))
+            self.assertTrue(any(s["name"] == "goal" for s in tb["skills"]))
+            self.assertTrue(any(m["name"] == "desktop-mcp" for m in tb["mcps"]))
+
     def test_antigravity_pending_ask_question_and_full_fallback(self) -> None:
         import json
         import tempfile
