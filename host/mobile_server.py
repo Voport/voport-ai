@@ -1496,9 +1496,24 @@ class MobileCompanionState:
             frag_parts.append(f"name={quote(self.hostname, safe='')}")
         if self.os_name:
             frag_parts.append(f"os={quote(self.os_name, safe='')}")
-        ordered_hosts = [primary_host] + [h for h in hosts if h != primary_host]
-        if ordered_hosts:
-            hosts_param = ",".join(f"{h}:{port}" for h in ordered_hosts[:6])
+        # Keep the QR payload compact for reliable iOS Web / jsQR photo scanning:
+        # primary host + up to 1 Tailscale IP + up to 1 secondary LAN IP (max 3 total).
+        # Omit redundant ':8768' suffix since scanners default to 8768.
+        compact_hosts: list[str] = [primary_host]
+        for h in hosts:
+            if h == primary_host or not pairing.is_tailscale_ip(h):
+                continue
+            compact_hosts.append(h)
+            break
+        for h in hosts:
+            if h in compact_hosts or not pairing.is_private_lan_ip(h):
+                continue
+            compact_hosts.append(h)
+            if len(compact_hosts) >= 3:
+                break
+        if compact_hosts:
+            host_tokens = [h if port == 8768 else f"{h}:{port}" for h in compact_hosts]
+            hosts_param = ",".join(host_tokens)
             frag_parts.append(f"hosts={quote(hosts_param, safe=',:')}")
         web_url = f"http://{primary_host}:{port}/m/" + ("#" + "&".join(frag_parts) if frag_parts else "")
         web_svg = pairing.render_svg_qr(web_url)

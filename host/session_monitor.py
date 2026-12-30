@@ -340,16 +340,30 @@ def _norm_match_path(raw: str | None) -> str:
 
 
 def _resolve_dir_safe(p: Path) -> Path:
+    """Safely resolve a path and any symlink/NTFS-junction ancestor (guards against Windows WinError 448)."""
     try:
-        target = os.readlink(str(p))
-        if target:
-            if target.startswith("\\\\?\\"):
-                target = target[4:]
-            tp = Path(target)
-            if not tp.is_absolute():
-                tp = p.parent / tp
-            return tp
-    except OSError:
+        tail_parts: list[str] = []
+        cur = p
+        for _ in range(12):
+            try:
+                target = os.readlink(str(cur))
+            except OSError:
+                target = ""
+            if target:
+                if target.startswith("\\\\?\\UNC\\"):
+                    target = "//" + target[8:]
+                elif target.startswith("\\\\?\\"):
+                    target = target[4:]
+                tp = Path(target)
+                if not tp.is_absolute():
+                    tp = cur.parent / tp
+                return tp.joinpath(*reversed(tail_parts)) if tail_parts else tp
+            parent = cur.parent
+            if parent == cur:
+                break
+            tail_parts.append(cur.name)
+            cur = parent
+    except Exception:
         pass
     return p
 
@@ -499,11 +513,12 @@ def _scan_recent_files(
     found: list[tuple[float, Path]] = []
     seen: set[Path] = set()
     for root in roots:
-        if not root.is_dir():
+        safe_root = _resolve_dir_safe(root)
+        if not safe_root.is_dir():
             continue
         for pat in patterns:
             try:
-                for p in root.rglob(pat):
+                for p in safe_root.rglob(pat):
                     if p in seen or not p.is_file():
                         continue
                     if any(ex in p.parts for ex in exclude_parts):
@@ -541,7 +556,7 @@ def _is_codex_internal_prompt(txt: str) -> bool:
 
 def _load_codex_thread_names(codex_root: Path) -> dict[str, str]:
     """Read real Codex Desktop sidebar titles from ~/.codex/session_index.jsonl."""
-    idx_path = codex_root.parent / "session_index.jsonl"
+    idx_path = _resolve_dir_safe(codex_root.parent) / "session_index.jsonl"
     if not idx_path.is_file():
         return {}
     names: dict[str, str] = {}
@@ -2969,9 +2984,9 @@ def _default_agent_roots(home: Path) -> dict[str, list[Path]]:
         if sys.platform == "win32"
         else home / ".local" / "share"
     )
-    cx_home = Path(os.environ["CODEX_HOME"]) if os.environ.get("CODEX_HOME") else home / ".codex"
-    ag_brain = Path(os.environ["ANTIGRAVITY_BRAIN_DIR"]) if os.environ.get("ANTIGRAVITY_BRAIN_DIR") else home / ".gemini" / "antigravity" / "brain"
-    cl_home = Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else home / ".claude"
+    cx_home = _resolve_dir_safe(Path(os.environ["CODEX_HOME"]) if os.environ.get("CODEX_HOME") else home / ".codex")
+    ag_brain = _resolve_dir_safe(Path(os.environ["ANTIGRAVITY_BRAIN_DIR"]) if os.environ.get("ANTIGRAVITY_BRAIN_DIR") else home / ".gemini" / "antigravity" / "brain")
+    cl_home = _resolve_dir_safe(Path(os.environ["CLAUDE_CONFIG_DIR"]) if os.environ.get("CLAUDE_CONFIG_DIR") else home / ".claude")
 
     codex_roots = [cx_home / "sessions"]
     alt_codex_sessions = app_data / "Codex" / "sessions"

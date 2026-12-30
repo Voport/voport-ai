@@ -608,7 +608,9 @@ def render_svg_qr(
     px = dim * max(1, int(module_size))
 
     mid = (size - 1) / 2.0
-    use_logo = bool(logo and size >= 25)
+    # Keep center logo compact and omit on dense multi-host QRs (size >= 45)
+    # so ECC M (15%) reserves maximum recovery margin for phone camera / jsQR decoding.
+    use_logo = bool(logo and 25 <= size < 45)
     # Keep center cutout compact (<= ~3% of total modules) so ECC M (15%) retains
     # generous recovery headroom for phone camera glare, moire, and jsQR photo decoding.
     cut_r = max(2.8, min(3.8, size * 0.085)) if use_logo else 0.0

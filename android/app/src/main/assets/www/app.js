@@ -10946,11 +10946,13 @@
       const cv = document.createElement("canvas");
       const ctx = cv.getContext("2d", { willReadFrequently: true });
       const passes = [
-        { maxDim: 1400, crop: 1.0 },
-        { maxDim: 960, crop: 0.65 },
-        { maxDim: 800, crop: 0.48 },
-        { maxDim: 720, crop: 1.0 },
-        { maxDim: 480, crop: 0.8 },
+        { maxDim: 1800, crop: 1.0, binarize: false },
+        { maxDim: 1400, crop: 1.0, binarize: false },
+        { maxDim: 960, crop: 0.65, binarize: false },
+        { maxDim: 800, crop: 0.48, binarize: false },
+        { maxDim: 1400, crop: 0.72, binarize: true },
+        { maxDim: 720, crop: 1.0, binarize: false },
+        { maxDim: 480, crop: 0.8, binarize: false },
       ];
       for (const pass of passes) {
         const sw = Math.max(1, Math.round(iw * pass.crop));
@@ -10964,6 +10966,17 @@
         cv.height = dh;
         ctx.drawImage(imgSource, sx, sy, sw, sh, 0, 0, dw, dh);
         const imgData = ctx.getImageData(0, 0, dw, dh);
+        if (pass.binarize) {
+          const d = imgData.data;
+          let sum = 0;
+          const cnt = dw * dh;
+          for (let i = 0; i < d.length; i += 4) sum += (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+          const avg = cnt > 0 ? (sum / cnt) * 0.92 : 128;
+          for (let i = 0; i < d.length; i += 4) {
+            const v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) > avg ? 255 : 0;
+            d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+          }
+        }
         const res = jsQR(imgData.data, dw, dh, { inversionAttempts: "attemptBoth" });
         if (res && res.data) {
           await handleQrPairing(res.data);
