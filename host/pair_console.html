@@ -500,15 +500,32 @@
   .badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--surface-subtle); color: var(--ink-2); }
   .badge-ok { background: var(--ok-soft); color: var(--ok); }
   .badge-warn { background: var(--warn-soft); color: var(--warn); }
-  .host-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .badge-err { background: var(--danger-soft); color: var(--danger); }
+  .host-list-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .host-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .host-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
   .host-row {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-subtle); font-size: 12px;
+    padding: 7px 11px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface-subtle); font-size: 12px; cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
   }
-  .host-row code { font-family: var(--mono); color: var(--ink); }
-  .tag { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); }
+  .host-row:hover { border-color: var(--line-strong); }
+  .host-row.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft, rgba(2, 132, 199, 0.08));
+  }
+  .host-row code { font-family: var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .host-row-tags { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .tag { font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
   .tag-lan { color: var(--ok); }
   .tag-ts { color: var(--accent); }
+  .tag-active { background: var(--accent); color: #fff; border-color: transparent; }
   .progress-wrap { width: 100%; margin-top: 8px; }
   .progress-track { height: 6px; border-radius: 99px; background: var(--surface-inset); overflow: hidden; }
   .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
@@ -779,12 +796,12 @@
       <div class="section-group">
         <div class="group-head"><span class="group-title" data-i18n="g_network">网络与安全</span></div>
         <div class="list-card">
-          <div class="list-row">
-            <div class="row-main">
+          <div class="list-row host-list-row">
+            <div class="host-list-head">
               <div class="row-title" data-i18n="net_hosts_title">本机监听地址</div>
-              <div class="host-list" id="host-list">__VOPORT_HOSTS_HTML__</div>
+              <button type="button" id="refresh-btn" data-i18n="btn_refresh">刷新</button>
             </div>
-            <div class="row-actions"><button type="button" id="refresh-btn" data-i18n="btn_refresh">刷新</button></div>
+            <div class="host-list" id="host-list">__VOPORT_HOSTS_HTML__</div>
           </div>
           <div class="list-row">
             <div class="row-main">
@@ -885,12 +902,7 @@
               latestPairData.web_url = d.web_url || latestPairData.web_url;
               latestPairData.selected_host = d.selected_host || chosen;
               renderQrMode();
-              hostList.querySelectorAll('[data-select-host]').forEach(function(el) {
-                const h = el.getAttribute('data-select-host') || '';
-                const active = (h === latestPairData.selected_host);
-                el.style.borderColor = active ? '#0284c7' : '';
-                el.style.background = active ? 'rgba(2,132,199,0.08)' : '';
-              });
+              updateHostRowActiveState(latestPairData.selected_host);
               showToast('已切换配对入口地址：' + latestPairData.selected_host);
             }
           })
@@ -1005,8 +1017,6 @@
       add_api_panel_title: '添加 API 服务商余额',
       btn_close: '收起',
       btn_refresh: '刷新',
-      cx_label_ph: '账号备注（如 工作号 / 个人号）',
-      cx_home_ph: 'CODEX_HOME 目录（如 ~/.codex-work）',
       tpl_deepseek: 'DeepSeek 官方 (CNY)',
       tpl_siliconflow: '硅基流动 SiliconFlow (CNY)',
       tpl_newapi: 'One API / New API 兼容接口',
@@ -1075,8 +1085,6 @@
       add_api_panel_title: 'Add API Balance Provider',
       btn_close: 'Close',
       btn_refresh: 'Refresh',
-      cx_label_ph: 'Label (e.g. Work / Personal)',
-      cx_home_ph: 'CODEX_HOME path (e.g. ~/.codex-work)',
       tpl_deepseek: 'DeepSeek Official (CNY)',
       tpl_siliconflow: 'SiliconFlow (CNY)',
       tpl_newapi: 'One API / New API Compatible',
@@ -1574,19 +1582,6 @@
   if (qhAddCloseBtn) {
     qhAddCloseBtn.addEventListener('click', function() { setQhAddOpen(false); });
   }
-  document.querySelectorAll('[data-qh-tab]').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      const t = btn.getAttribute('data-qh-tab') || 'codex';
-      document.querySelectorAll('[data-qh-tab]').forEach(function(b) {
-        const on = (b === btn);
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      document.querySelectorAll('[data-qh-pane]').forEach(function(p) {
-        p.classList.toggle('active', p.getAttribute('data-qh-pane') === t);
-      });
-    });
-  });
 
   function escHtml(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1928,6 +1923,27 @@
     }
   }
 
+  function updateHostRowActiveState(activeIp) {
+    if (!hostList) return;
+    hostList.querySelectorAll('[data-select-host]').forEach(function(el) {
+      const isAct = (el.getAttribute('data-select-host') || '') === activeIp;
+      el.classList.toggle('is-active', isAct);
+      let tags = el.querySelector('.host-row-tags');
+      if (!tags) return;
+      let actBadge = tags.querySelector('.tag-active');
+      if (isAct && !actBadge) {
+        actBadge = document.createElement('span');
+        actBadge.className = 'tag tag-active';
+        actBadge.textContent = pairLang === 'en' ? 'Active' : '当前';
+        tags.appendChild(actBadge);
+      } else if (!isAct && actBadge) {
+        actBadge.remove();
+      } else if (isAct && actBadge) {
+        actBadge.textContent = pairLang === 'en' ? 'Active' : '当前';
+      }
+    });
+  }
+
   function renderHosts(hosts, port, selectedHost) {
     hostList.innerHTML = '';
     if (!hosts || !hosts.length) {
@@ -1939,18 +1955,16 @@
     }
     const activeIp = selectedHost || (latestPairData && latestPairData.selected_host) || hosts[0] || '';
     hosts.forEach(function(ip) {
+      const isAct = (ip === activeIp);
       const row = document.createElement('div');
-      row.className = 'host-row';
+      row.className = 'host-row' + (isAct ? ' is-active' : '');
       row.setAttribute('data-select-host', ip);
       row.setAttribute('role', 'button');
       row.setAttribute('tabindex', '0');
-      row.style.cursor = 'pointer';
-      if (ip === activeIp) {
-        row.style.borderColor = '#0284c7';
-        row.style.background = 'rgba(2,132,199,0.08)';
-      }
       const code = document.createElement('code');
       code.textContent = ip + ':' + port;
+      const tags = document.createElement('span');
+      tags.className = 'host-row-tags';
       const tag = document.createElement('span');
       const parts = ip.split('.').map(Number);
       if (parts.length === 4 && parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) {
@@ -1969,8 +1983,15 @@
         tag.className = 'tag';
         tag.textContent = pairLang === 'en' ? 'Net' : '网络';
       }
+      tags.appendChild(tag);
+      if (isAct) {
+        const actBadge = document.createElement('span');
+        actBadge.className = 'tag tag-active';
+        actBadge.textContent = pairLang === 'en' ? 'Active' : '当前';
+        tags.appendChild(actBadge);
+      }
       row.appendChild(code);
-      row.appendChild(tag);
+      row.appendChild(tags);
       hostList.appendChild(row);
     });
     bindHostRowClicks();

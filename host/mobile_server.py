@@ -1062,11 +1062,11 @@ def render_pair_page_html(info: dict[str, Any]) -> str:
         else:
             tag = '<span class="tag">网络</span>'
         is_sel = (h == selected_host)
-        sel_style = ' style="cursor:pointer;border-color:#0284c7;background:rgba(2,132,199,0.08);"' if is_sel else ' style="cursor:pointer;"'
-        sel_badge = '<span class="tag" style="background:#0284c7;color:#fff;margin-left:4px;">当前网页码</span>' if is_sel else ''
+        cls_attr = "host-row is-active" if is_sel else "host-row"
+        sel_badge = '<span class="tag tag-active">当前</span>' if is_sel else ''
         host_chips.append(
-            f'<div class="host-row" data-select-host="{h_esc}" role="button" tabindex="0" title="点击切换网页直连码使用的地址"{sel_style}>'
-            f'<code>{h_esc}:{port_int}</code><span>{tag}{sel_badge}</span></div>'
+            f'<div class="{cls_attr}" data-select-host="{h_esc}" role="button" tabindex="0" title="点击切换网页直连码使用的地址">'
+            f'<code>{h_esc}:{port_int}</code><span class="host-row-tags">{tag}{sel_badge}</span></div>'
         )
     hosts_html = "".join(host_chips) if host_chips else '<div class="muted">未检测到局域网 IP</div>'
 
