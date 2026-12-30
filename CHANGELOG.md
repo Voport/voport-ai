@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-12-30
+
+### Fixed
+- **Windows Cross-Drive NTFS Junction Session Discovery**: Upgraded `_resolve_dir_safe()` to walk ancestor symlink/junction segments (stripping `\\?\` and `\\?\UNC\` prefixes) and wired it into `_default_agent_roots()`, `_scan_recent_files()`, and `_load_codex_thread_names()`, fixing empty session lists when `~/.codex` (or other agent directories) is mounted on another drive (`D:\`, `E:\`).
+- **Compact Multi-Host QR Codes for Reliable iOS Web Scanning**: Trimmed QR `hosts=` to the primary host plus up to one Tailscale IP and one secondary LAN IP (omitting redundant `:8768`), removed center logo cutouts on dense multi-host QRs (`size >= 45`), and added a `1800px` pass plus high-contrast binarized `jsQR` fallback pass.
+
+### Changed
+- **Desktop Console Listening Addresses Layout & Cleanup**: Aligned the Refresh button with the Listening Addresses heading, converted stacked IP bars into a responsive 2-column grid, unified active badge styling across SSR and live refresh, added the missing `.badge-err` style, and removed obsolete Codex multi-account tab hooks and unused i18n keys.
+
 ## [1.5.4] - 2026-12-30
 
 ### Added
