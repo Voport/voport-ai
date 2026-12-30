@@ -14,6 +14,30 @@ import updater  # noqa: E402
 
 
 class UpdaterTests(unittest.TestCase):
+    def test_macos_asset_selection(self) -> None:
+        """Use the physical Mac architecture, including when running under Rosetta."""
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(
+            updater.platform, "machine"
+        ) as machine, mock.patch.object(updater.subprocess, "run") as sysctl:
+            machine.return_value = "arm64"
+            self.assertEqual(updater.current_platform_asset(), "VoPort-macOS.dmg")
+            machine.return_value = "x86_64"
+            sysctl.return_value.stdout = ""
+            self.assertEqual(updater.current_platform_asset(), "VoPort-macOS-x64.dmg")
+            sysctl.return_value.stdout = "1\n"
+            self.assertEqual(updater.current_platform_asset(), "VoPort-macOS.dmg")
+            machine.return_value = "unknown"
+            self.assertEqual(updater.current_platform_asset(), "")
+
+    def test_missing_intel_checksum_blocks_cached_update(self) -> None:
+        """A release containing only the ARM checksum cannot authorize an Intel update."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            updater, "_fetch_sha256sums", return_value={updater.ASSET_MACOS: "a" * 64}
+        ):
+            (Path(tmp) / updater.ASSET_MACOS_INTEL).write_bytes(b"x" * 2048)
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                updater.download_verified_asset("v1.6", updater.ASSET_MACOS_INTEL, dest_dir=Path(tmp))
+
     def test_semver_comparison(self) -> None:
         self.assertEqual(updater.parse_semver("v1.4.0"), (1, 4, 0))
         self.assertEqual(updater.parse_semver("1.3.50"), (1, 3, 50))

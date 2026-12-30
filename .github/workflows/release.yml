@@ -16,8 +16,17 @@ permissions:
 
 jobs:
   build-macos:
-    name: Build macOS Companion (.dmg)
-    runs-on: macos-latest
+    name: Build macOS Companion (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            asset: VoPort-macOS.dmg
+          - runner: macos-15-intel
+            arch: x86_64
+            asset: VoPort-macOS-x64.dmg
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout repository
@@ -41,14 +50,14 @@ jobs:
           fi
           chmod +x packaging/macos/build_macos.sh
           VERSION="${TAG#v}" PYTHON_BIN="$(command -v python)" ./packaging/macos/build_macos.sh
-          test -f dist/macos/VoPort-macOS.dmg
-          ls -lh dist/macos/VoPort-macOS.dmg
+          test "$(lipo -archs dist/pyinstaller-macos/VoPort.app/Contents/MacOS/VoPort)" = "${{ matrix.arch }}"
+          hdiutil verify "dist/macos/${{ matrix.asset }}"
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VoPort-macOS
-          path: dist/macos/VoPort-macOS.dmg
+          name: VoPort-macOS-${{ matrix.arch }}
+          path: dist/macos/${{ matrix.asset }}
           if-no-files-found: error
 
   build-windows:
@@ -170,8 +179,8 @@ jobs:
         run: |
           cd release-assets
           ls -lh
-          sha256sum VoPort-macOS.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum VoPort-macOS.dmg VoPort-macOS-x64.dmg VoPort-Windows-x64-Setup.exe VoPort-Windows-x64.zip VoPort-Android.apk > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md
         run: |
@@ -187,8 +196,10 @@ jobs:
           name: "VoPort AI ${{ github.ref_name }}"
           generate_release_notes: true
           body_path: release-notes.md
+          fail_on_unmatched_files: true
           files: |
             release-assets/VoPort-macOS.dmg
+            release-assets/VoPort-macOS-x64.dmg
             release-assets/VoPort-Windows-x64-Setup.exe
             release-assets/VoPort-Windows-x64.zip
             release-assets/VoPort-Android.apk

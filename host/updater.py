@@ -17,6 +17,7 @@ import hashlib
 import http.client
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -37,12 +38,13 @@ RELEASES_DOWNLOAD_BASE = f"https://github.com/{GITHUB_REPO}/releases/download"
 RELEASES_API_BASE = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 ASSET_MACOS = "VoPort-macOS.dmg"
+ASSET_MACOS_INTEL = "VoPort-macOS-x64.dmg"
 ASSET_WINDOWS = "VoPort-Windows-x64-Setup.exe"
 ASSET_WINDOWS_ZIP = "VoPort-Windows-x64.zip"
 ASSET_ANDROID = "VoPort-Android.apk"
 ASSET_SHA256 = "SHA256SUMS.txt"
 
-ALLOWED_PROXY_ASSETS = {ASSET_ANDROID, ASSET_MACOS, ASSET_WINDOWS, ASSET_WINDOWS_ZIP}
+ALLOWED_PROXY_ASSETS = {ASSET_ANDROID, ASSET_MACOS, ASSET_MACOS_INTEL, ASSET_WINDOWS, ASSET_WINDOWS_ZIP}
 UPDATE_CACHE_TTL_SEC = 300.0
 UPDATE_CACHE_DIR = Path.home() / ".voport" / "updates"
 
@@ -149,7 +151,15 @@ def _fetch_sha256sums(tag: str, timeout: float = 8.0) -> dict[str, str]:
 
 def current_platform_asset() -> str:
     if sys.platform == "darwin":
-        return ASSET_MACOS
+        machine = platform.machine()
+        if machine == "x86_64":
+            # Rosetta reports x86_64 even on Apple Silicon.
+            translated = subprocess.run(
+                ["/usr/sbin/sysctl", "-in", "sysctl.proc_translated"],
+                capture_output=True, text=True, check=True,
+            )
+            return ASSET_MACOS if translated.stdout.strip() == "1" else ASSET_MACOS_INTEL
+        return ASSET_MACOS if machine == "arm64" else ""
     if sys.platform == "win32":
         return ASSET_WINDOWS
     return ""
@@ -197,7 +207,7 @@ def check_for_updates(
                 "url": f"{RELEASES_DOWNLOAD_BASE}/{tag}/{name}",
                 "sha256": checksums.get(name, ""),
             }
-            for name in (ASSET_MACOS, ASSET_WINDOWS, ASSET_WINDOWS_ZIP, ASSET_ANDROID)
+            for name in (ASSET_MACOS, ASSET_MACOS_INTEL, ASSET_WINDOWS, ASSET_WINDOWS_ZIP, ASSET_ANDROID)
         }
         plat_asset = current_platform_asset()
         result: dict[str, Any] = {
@@ -261,6 +271,9 @@ def download_verified_asset(
     if not exp or len(exp) != 64:
         raise ValueError(f"Missing official SHA-256 checksum for {asset_name}; refusing unverified download")
 
+    if not re.fullmatch(r"[0-9a-f]{64}", exp):
+        raise ValueError(f"Missing or invalid SHA-256 for {asset_name}")
+
     if final_path.is_file() and final_path.stat().st_size > 1024:
         if sha256_file(final_path) == exp:
             if progress_cb:
@@ -295,7 +308,7 @@ def download_verified_asset(
                     f"Incomplete download for {asset_name}: received {downloaded} of {total} bytes"
                 )
             actual_sha = h.hexdigest().lower()
-            if exp and actual_sha != exp:
+            if actual_sha != exp:
                 if total == 0 and attempt < attempts:
                     raise OSError(
                         f"Incomplete or mismatched stream for {asset_name}: "

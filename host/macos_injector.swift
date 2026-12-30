@@ -548,6 +548,86 @@ func findSidebarSessionLink(_ win: AXUIElement, sessionId: String, titleHint: St
     return fallbackScore >= 80 ? fallbackLink : nil
 }
 
+// 只读取当前行内的标题，跳过归档等嵌套按钮，避免把操作文案当成会话名。
+func codexRowHasTitle(_ row: AXUIElement, title: String) -> Bool {
+    var stack = [row]
+    var count = 0
+    while let item = stack.popLast(), count < 60 {
+        count += 1
+        let role = axString(item, kAXRoleAttribute)
+        if count > 1 && (role == "AXButton" || role == "AXLink") { continue }
+        for attr in [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute] {
+            let value = axString(item, attr).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            if value == title { return true }
+        }
+        stack.append(contentsOf: axChildren(item))
+    }
+    return false
+}
+
+// 只核对 Codex 内部会话路径，防止预览网页或查询参数中的 UUID 被当作当前会话。
+func codexRouteMatches(_ address: String, id: String) -> Bool {
+    guard let url = URL(string: address), let scheme = url.scheme,
+          ["app", "codex"].contains(scheme) else { return false }
+    return url.lastPathComponent.lowercased() == id.lowercased()
+}
+
+// 优先验证当前页面 UUID。固定页面地址下，只接受已选中的会话行，不能用模糊标题推断。
+func codexTargetStatus(_ win: AXUIElement, id: String, title: String) -> String {
+    let url = activeWebAreaURL(win)
+    if urlLooksLikeSessionRoute(url) {
+        return codexRouteMatches(url, id: id) ? "verified_url" : "other_url"
+    }
+    let maxX = axFrame(win).map { $0.minX + max(360, $0.width * 0.45) } ?? 520
+    var stack = [findSidebarGroup(win) ?? win]
+    var visited = 0
+    while let item = stack.popLast(), visited < 4000 {
+        visited += 1
+        if isStrictlyRightOfSidebar(item, sidebarMaxX: maxX) { continue }
+        let role = axString(item, kAXRoleAttribute)
+        if role == "AXButton" || role == "AXLink" {
+            let current = axString(item, "AXARIACurrent").lowercased()
+            if axBool(item, kAXSelectedAttribute) || axBool(item, "AXARIACurrent")
+                || ["page", "true", "location"].contains(current) {
+                let rowURL = axString(item, kAXURLAttribute)
+                if urlLooksLikeSessionRoute(rowURL) {
+                    return codexRouteMatches(rowURL, id: id) ? "verified_row" : "other_row"
+                }
+                if !title.isEmpty && codexRowHasTitle(item, title: title) { return "verified_title" }
+            }
+            continue
+        }
+        if role != "AXStaticText" { stack.append(contentsOf: axChildren(item).reversed()) }
+    }
+    return title.isEmpty ? "no_unique_title" : "no_matching_current_row"
+}
+
+// 仅向 Codex 请求打开指定 UUID，等前台窗口确认切换；不模拟点击或回退到其他会话。
+func openCodexTarget(_ app: NSRunningApplication, appEl: AXUIElement, id: String, title: String)
+    -> (window: AXUIElement?, strategy: String, windowTitle: String, errorCode: String?, errorMessage: String?) {
+    guard UUID(uuidString: id) != nil, let link = URL(string: "codex://threads/\(id)") else {
+        return (nil, "", "", "session_switch_unverified", "Codex 会话 ID 无效，已停止发送")
+    }
+    _ = activateApp(app)
+    enableAppAccessibility(appEl)
+    guard NSWorkspace.shared.open(link) else {
+        return (nil, "", "", "session_switch_unverified", "无法打开 Codex 会话链接，已停止发送")
+    }
+    let deadline = Date().addingTimeInterval(5)
+    var status = "no_window"
+    repeat {
+        usleep(200_000)
+        guard app.isActive, let w = primaryWindow(appEl) else { continue }
+        status = codexTargetStatus(w, id: id, title: title)
+        if status.hasPrefix("verified_") {
+            usleep(220_000)
+            return (w, "deeplink_switch", axString(w, kAXTitleAttribute), nil, nil)
+        }
+    } while Date() < deadline
+    NSLog("VoPort Codex %@ route=%@", String(id.prefix(8)), status)
+    return (nil, "", "", "session_switch_unverified", "无法确认 Codex 当前会话（\(status)），已停止发送。请展开侧边栏并打开目标会话后重试")
+}
+
 func switchSidebarSession(
     app: NSRunningApplication,
     appEl: AXUIElement,
@@ -1456,13 +1536,44 @@ struct NewSessionResult {
     let errorMessage: String?
 }
 
+// 只接受带完整项目名的新建操作，避免同名片段、无标签按钮或归档操作被误选。
+func matchesCodexProjectChat(_ labels: [String], project: String) -> Bool {
+    let allowed: Set<String> = [
+        "在 \(project) 中开始新对话", "在 \(project) 中开始新聊天", "在 \(project) 中创建新聊天",
+        "start new chat in \(project)", "new chat in \(project)", "new thread in \(project)"
+    ]
+    return labels.contains(where: allowed.contains) && !labels.contains { label in
+        !allowed.contains(label) && ["归档", "删除", "archive", "delete"].contains(where: label.contains)
+    }
+}
+
+// 执行前重新读取控件，只向已确认的新建按钮发送辅助功能操作，不点击屏幕坐标。
+func pressCodexProjectChat(_ button: AXUIElement, project: String) -> NewSessionResult {
+    let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].map {
+        axString(button, $0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+    guard matchesCodexProjectChat(labels, project: project),
+          AXUIElementPerformAction(button, kAXPressAction as CFString) == .success else {
+        return NewSessionResult(strategy: "", errorCode: "project_new_session_not_found",
+                                errorMessage: "无法确认或操作 Codex 项目「\(project)」的新建按钮，已停止发送")
+    }
+    usleep(420_000)
+    return NewSessionResult(strategy: "ax_codex_project_new_session", errorCode: nil, errorMessage: nil)
+}
+
 func triggerNewSessionInWindow(
     win: AXUIElement,
+    bundleId: String,
     projectHint: String,
     matchedWindowTitle: String = "",
     strictProject: Bool = false
 ) -> NewSessionResult {
     let cleanHint = projectHint.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    #if arch(x86_64)
+    let exactCodexAction = bundleId == "com.openai.codex"
+    #else
+    let exactCodexAction = false
+    #endif
     let winFrame = axFrame(win)
     let sidebarMaxX = winFrame.map { $0.minX + max(360.0, $0.width * 0.42) } ?? 480.0
     let searchRoot = findSidebarGroup(win) ?? win
@@ -1489,7 +1600,13 @@ func triggerNewSessionInWindow(
                     axString(el, kAXDescriptionAttribute),
                     axString(el, kAXHelpAttribute),
                 ].map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
-                for txt in allTexts {
+                if exactCodexAction {
+                    if matchesCodexProjectChat(allTexts, project: cleanHint) {
+                        directBtn = el
+                        break
+                    }
+                }
+                for txt in allTexts where !exactCodexAction {
                     let hasProj = txt.contains(cleanHint)
                     let isNewAction = txt.contains("开始新聊天") || txt.contains("创建新聊天") || txt.contains("新聊天")
                         || txt.contains("新建会话") || txt.contains("新线程")
@@ -1518,6 +1635,9 @@ func triggerNewSessionInWindow(
         }
 
         if let btn = directBtn {
+            if exactCodexAction {
+                return pressCodexProjectChat(btn, project: cleanHint)
+            }
             let initialFrame = axFrame(btn)
             if initialFrame == nil || (initialFrame!.height <= 4 || initialFrame!.width <= 4) {
                 _ = AXUIElementPerformAction(btn, "AXScrollToVisible" as CFString)
@@ -1612,6 +1732,12 @@ func triggerNewSessionInWindow(
                         let d = axString(el, kAXDescriptionAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let help = axString(el, kAXHelpAttribute).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         let all = [t, d, help]
+                        if exactCodexAction {
+                            if matchesCodexProjectChat(all, project: cleanHint) {
+                                return pressCodexProjectChat(el, project: cleanHint)
+                            }
+                            continue
+                        }
                         var sc = -1
                         if all.contains(where: { rowNewLabels.contains($0) }) {
                             sc = 100
@@ -1642,7 +1768,7 @@ func triggerNewSessionInWindow(
         // would create the thread in the wrong default project!
         let windowAlreadyMatchesProject = !matchedWindowTitle.isEmpty
             && windowMatchScore(windowTitle: matchedWindowTitle, hint: cleanHint) >= 50
-        if strictProject || !windowAlreadyMatchesProject {
+        if exactCodexAction || strictProject || !windowAlreadyMatchesProject {
             return NewSessionResult(
                 strategy: "",
                 errorCode: "project_new_session_not_found",
@@ -2943,7 +3069,9 @@ var switchPrefix: String = ""
 var forceRefocusComposer = false
 
 if !sessionIdArg.isEmpty {
-    let sw = switchSidebarSession(
+    let sw = bundleId == "com.openai.codex"
+        ? openCodexTarget(app, appEl: appEl, id: sessionIdArg, title: windowTitleHint)
+        : switchSidebarSession(
         app: app,
         appEl: appEl,
         sessionId: sessionIdArg,
@@ -3026,6 +3154,7 @@ let wf = win.flatMap { axFrame($0) }
 if newSessionFlag, let w = win {
     let newRes = triggerNewSessionInWindow(
         win: w,
+        bundleId: bundleId,
         projectHint: windowTitleHint,
         matchedWindowTitle: matchedWindowTitle,
         strictProject: strictProjectNewSession
@@ -3170,6 +3299,18 @@ if !alreadyFocusedChatBox, let w = win {
             usleep(80_000)
             strategy = "ax_click"
         }
+    }
+}
+
+// 聚焦输入框期间用户可能切换会话，写入前必须再次核对前台窗口和目标。
+if bundleId == "com.openai.codex" && !sessionIdArg.isEmpty {
+    guard app.isActive, let current = primaryWindow(appEl), let target = win, CFEqual(current, target),
+          codexTargetStatus(current, id: sessionIdArg, title: windowTitleHint).hasPrefix("verified_"),
+          let focused = focusedElement(appEl), let editor = resolvedTargetEl, CFEqual(focused, editor),
+          describeElement(focused, windowFrame: wf).1 else {
+        NSLog("VoPort Codex %@ route=focus_or_target_changed", String(sessionIdArg.prefix(8)))
+        emitJSON(InjectorOutput(ok: false, code: "session_switch_unverified",
+            message: "Codex 当前会话或输入框焦点未确认，已停止发送", bundleId: bundleId), exitCode: 5)
     }
 }
 

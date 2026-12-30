@@ -539,11 +539,47 @@ def _is_codex_internal_prompt(txt: str) -> bool:
     return any(low.startswith(p) for p in _CODEX_INTERNAL_PROMPT_PREFIXES)
 
 
+def _codex_state_titles(codex_root: Path) -> dict[str, str]:
+    """按 UUID 读取未归档的桌面标题，优先使用用户重命名后的 name。"""
+    db = _find_codex_state_db(codex_root.parent)
+    if not db:
+        return {}
+    try:
+        conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.5)
+        try:
+            rows = conn.execute(
+                "SELECT id, substr(name,1,512), substr(title,1,512) FROM threads "
+                "WHERE coalesce(archived,0)=0"
+            )
+            names = {}
+            for tid, name, title in rows:
+                value = (name or "").strip() or (title or "").strip()
+                if value and not _is_codex_internal_prompt(value):
+                    names[tid] = _WS_RE.sub(" ", value)
+            return names
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return {}
+
+
+def codex_unique_title(session_id: str) -> str:
+    """回复前重新核对桌面记录，同名、截断或未知标题不能作为定位依据。"""
+    titles = {}
+    for root in _default_agent_roots(Path.home())["codex"]:
+        titles.update(_codex_state_titles(root))
+    title = titles.get(session_id, "")
+    if not title or len(title) >= 512 or list(titles.values()).count(title) != 1:
+        return ""
+    return title
+
+
 def _load_codex_thread_names(codex_root: Path) -> dict[str, str]:
-    """Read real Codex Desktop sidebar titles from ~/.codex/session_index.jsonl."""
+    """优先使用桌面数据库，其次使用 session_index 中的历史标题。"""
+    current = _codex_state_titles(codex_root)
     idx_path = codex_root.parent / "session_index.jsonl"
     if not idx_path.is_file():
-        return {}
+        return current
     names: dict[str, str] = {}
     try:
         raw = idx_path.read_text(encoding="utf-8", errors="ignore")
@@ -559,8 +595,8 @@ def _load_codex_thread_names(codex_root: Path) -> dict[str, str]:
             if tid and tname:
                 names[tid] = tname
     except OSError:
-        return {}
-    return names
+        return current
+    return {**names, **current}
 
 
 def _find_codex_state_db(codex_home: Path) -> Path | None:
@@ -1101,7 +1137,7 @@ def _parse_codex_file(
         activity = "idle"
 
     proj = _resolve_codex_project(session_id, cwd, project_meta)
-    idx_title = (thread_names or {}).get(session_id, "")
+    idx_title = (thread_names or {}).get(session_id, "") or first_prompt
     title_override = ""
     if idx_title:
         title_override = f"{proj} · {idx_title}" if proj and proj.lower() != "codex" else idx_title

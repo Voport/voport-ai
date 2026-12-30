@@ -260,14 +260,19 @@ class TestMobileServerParsing(unittest.TestCase):
                 fake_injector.inject_target.side_effect = ms.ChatInjectionError(
                     "未在桌面左侧边栏找到该会话", code="session_not_found_in_sidebar"
                 )
-                with mock.patch.object(state, "_find_cli_binary", return_value="/usr/local/bin/codex"), \
+                with mock.patch.object(state, "os_name", "macOS"), \
+                     mock.patch.object(ms.session_monitor, "codex_unique_title", return_value="桌面标题"), \
+                     mock.patch.object(state, "_find_cli_binary", return_value="/usr/local/bin/codex"), \
                      mock.patch.object(ms.subprocess, "run") as m_run_blocked:
                     res_blocked = state.inject_text(
                         "codex",
                         "请帮我确认 prod 分支",
                         auto_send=True,
                         target_session_id="codex:01a2-thread",
+                        target_session_title="过期的手机标题",
                     )
+                    self.assertEqual(fake_injector.inject_target.call_args.kwargs["window_title"], "桌面标题")
+                    self.assertEqual(fake_injector.inject_target.call_args.kwargs["session_id"], "01a2-thread")
                     self.assertFalse(res_blocked["ok"])
                     self.assertEqual(res_blocked["error_code"], "session_not_found_in_sidebar")
                     m_run_blocked.assert_not_called()

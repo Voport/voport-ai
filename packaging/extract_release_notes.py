@@ -38,7 +38,7 @@ def build_release_notes(tag: str, changelog_path: Path) -> str:
 <summary><strong>Downloads & Quick Start</strong></summary>
 
 ### Downloads
-- **macOS (Menu-Bar Companion)**: `VoPort-macOS.dmg` — Drag `VoPort.app` into `Applications`.
+- **macOS (Menu-Bar Companion)**: Apple Silicon `VoPort-macOS.dmg`, Intel `VoPort-macOS-x64.dmg` — Drag `VoPort.app` into `Applications`.
 - **Windows x64 (One-Click User Installer, No UAC)**: `VoPort-Windows-x64-Setup.exe` — Installs to `%LOCALAPPDATA%\\Programs\\VoPort` without Administrator privileges (supports silent upgrade via `/VERYSILENT /NORESTART`, or `/ALLUSERS` for machine-wide install + Firewall rules).
 - **Windows x64 (Portable ZIP)**: `VoPort-Windows-x64.zip` — Extract anywhere and run `VoPort.exe` directly.
 - **Android Companion App**: `VoPort-Android.apk` — Android 8.0+ (API 26+), signed with the persistent VoPort release key for seamless in-place upgrades.
