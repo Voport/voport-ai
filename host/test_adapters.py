@@ -396,6 +396,15 @@ class TestAgentAdapters(unittest.TestCase):
         self.assertIsNone(
             codex.clean_user_text('<in-app-browser-context source="ambient-ui-state">This tab is open')
         )
+        hb_raw = (
+            "<heartbeat>\n"
+            "<automation_id>sdk</automation_id>\n"
+            "<current_time_iso>2026-12-02T08:50:08.488Z</current_time_iso>\n"
+            "<instructions>\n轮询线上工单状态\n</instructions>\n"
+            "</heartbeat>"
+        )
+        self.assertIsNone(codex.clean_user_text(hb_raw))
+        self.assertEqual(codex.clean_user_text("检查最新进度\n\n" + hb_raw), "检查最新进度")
         # Antigravity mode/workflow wrappers stripped cleanly
         ag = get_adapter("antigravity")
         ag_raw = (

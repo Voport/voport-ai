@@ -1048,6 +1048,13 @@ class WindowsChatInjector:
                 os.startfile(clean_deeplink)  # type: ignore[attr-defined]
                 self._sleep(1.35 if clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://")) else 0.50)
                 deeplink_switched = True
+                # Re-resolve the live target hwnd after deep-link dispatch in case the app swapped/recreated its window.
+                try:
+                    rematched = match_target_window(backend.enum_windows(), target)
+                    if rematched is not None:
+                        win, match_strategy = rematched
+                except Exception:
+                    pass
             except Exception:
                 pass
 

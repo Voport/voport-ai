@@ -542,6 +542,7 @@ _CODEX_INTERNAL_PROMPT_PREFIXES = (
     "<environment_context>",
     "<codex internal context",
     "<in-app-browser-context",
+    "<heartbeat",
     "<turn_aborted>",
     "side conversation boundary.",
     "# agents.md",
