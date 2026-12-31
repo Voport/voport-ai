@@ -7,12 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.7] - 2026-12-30
+## [1.5.7] - 2026-12-31
 ### Added
-- **WorkBuddy & WorkBuddy AI Native Deep-Link Session Switching**: Implement `workbuddy://chat/<id>` and `workbuddy-ai://chat/<id>` deep links in `host/adapters/workbuddy.py` so both macOS and Windows jump straight to the exact target conversation even when Electron UIA exposes no DOM nodes or the session sits inside a collapsed project group.
+- **OpenCode v2 T1 Adapter with SSE Live State Cache**: Added dedicated `host/adapters/opencode.py` connecting directly to OpenCode v2's local HTTP API and read-only SQLite database (`opencode.db`) with zero focus stealing:
+  - Server-filtered SSE subscription (`GET /api/event?types=...`) driving sub-millisecond in-memory caches for active sessions, session models, permissions, forms, and model/skill/MCP catalogs, with exponential backoff reconnect and single retry for idempotent `GET` requests.
+  - Project-scoped session creation using `location: {directory}` (preventing sessions from falling back into uncategorized `/Users/ava`), empty-project discovery (`agent_projects`), and explicit `opencode_api_error` failure instead of blind desktop fallback.
+  - Native routing for `/compact`, `/plan` (`agent-switched`), `/goal`/`/review`/`/init`/`/automation` commands, live `/api/skill` attachments (`skills: [{id}]`), multimodal file attachments (`files`), model listing/switching with `session_id`, and `/interrupt` stop control.
+  - Per-session permission approvals (`resources[]`) and interactive single-select, multi-select, and boolean forms (`/form`) keyed accurately by `field.key` and 0-based `option.index`.
+- **WorkBuddy & WorkBuddy AI Native Deep-Link Session Switching**: Implemented `workbuddy://chat/<id>` and `workbuddy-ai://chat/<id>` deep links in `host/adapters/workbuddy.py` so both macOS and Windows jump straight to the exact target conversation even inside collapsed project groups.
 
 ### Fixed
-- **Windows WorkBuddy Send Targeting**: Allow `workbuddy://`, `workbuddy-ai://`, and `codebuddy://` deep links in `host/win_injector.py`, extend route-switch settle delay (`0.85s`), record `deeplink_switch` in `focus_strategy`, and adjust the fallback composer click offset (`Bottom - 118`) so clicks land inside the prompt textarea rather than the bottom toolbar.
+- **OpenCode Form & Prompt Safety**: Fixed `(NaN)` option badges and `TypeError: int() ... NoneType` crashes when `option_indices` contains `null`, fixed 0-based option index matching and boolean JSON answer conversion, skipped `hidden` and `external` form fields, routed `custom_focus` to `#immersiveDraftInput` in full-screen chat, and supported `once`/`always`/`reject`/`approve`/`deny` permission actions.
+- **OpenCode Session Monitoring & Full Reply Reader**: Added message-level model fallback (`assistant` / `model-switched`), surfaced `Step interrupted` for interrupted sessions, skipped internal message types (`model-switched`, `agent-switched`, `location-switched`, `compaction`, `revert`), reconstructed inline user image thumbnails from `md.files`, and extracted `/goal` `synthetic` `<untrusted_objective>` wrappers into clean user turns.
+- **Model Pill Truncation, Pure-Image Optimistic Bubble & Nested Markdown**: Stripped redundant matching `agent/` prefixes in narrow model pills (`formatCompactModelLabel`) while keeping the `▾` caret and new-session project badge visible, enabled local preview URLs (`blob:`/`content://`) strictly for optimistic user bubbles (`allowLocalPreview`), and looped inline Markdown placeholder expansion to eliminate unexpanded `MDTOK` tokens.
+- **Web/PWA QR Photo Decode**: Added Otsu histogram thresholding, `createImageBitmap` → `<img>` fallback, white canvas background fill, and larger QR matrices so photos of dark-mode monitors decode reliably on iOS PWA.
+- **Windows Cross-Drive & Cold-Start Deep-Link Hardening**: Shared multi-hop `resolve_dir_safe()` across 6 host modules, waited for newly spawned WorkBuddy cold-start helper processes before re-resolving window handles, preserved `win=` title logging and `1.35s` settle timing, fixed single-line Windows attachment paths, and sanitized test fixtures.
+- **WorkBuddy, Claude Desktop & Codex E2E Fixes**: Raised `.snackbar` z-index to `260`, returned honest unsupported status for Windows WorkBuddy model listing, filtered permission button labels out of Claude model detection, isolated Claude interrupt/abort rules into `host/adapters/claude.py`, protected fenced code blocks from Codex `<heartbeat>` / `<in-app-browser-context>` stripping, honored `CODEX_HOME` and `ANTIGRAVITY_BRAIN_DIR` in `reply_reader.py`, and served `HEAD /m/*` static assets with traversal protection.
+- **6-Language i18n Cleanup**: Moved remaining hardcoded Chinese strings across model switching, voice capture, interactive prompts, new-session readiness, and `service_not_running` into `locales/voport_i18n.json` (synced to Android and iOS).
 
 ## [1.5.6] - 2026-12-30
 ### Fixed
