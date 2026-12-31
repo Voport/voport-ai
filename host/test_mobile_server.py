@@ -1274,6 +1274,33 @@ class TestDesktopConsoleAndCrossPlatformSmoke(unittest.TestCase):
         self.assertIn('ditto "$MNT/VoPort.app" "/Applications/VoPort.app.new"', upd)
         self.assertIn('open -n "/Applications/VoPort.app"', upd)
 
+        # macOS model-pill matcher must reject permission/approval banner buttons (e.g. "Allow Claude to read and...")
+        self.assertIn('"allow "', swift)
+        self.assertIn('"to read and"', swift)
+
+    def test_workbuddy_models_skips_cache_when_injector_disables_model_switch(self):
+        from unittest.mock import MagicMock, patch
+
+        state = ms.MobileCompanionState(no_asr=True)
+        state.injector = MagicMock()
+        state.injector.supports_model_switch = False
+        state.injector.list_models.return_value = {
+            "ok": False,
+            "currentModel": "",
+            "models": [],
+            "message": "Windows 端暂不支持读取桌面模型列表",
+        }
+        with patch.object(
+            ms.MobileCompanionState,
+            "_read_workbuddy_models_from_cache",
+            return_value=[{"name": "GLM-5.1", "selected": False}, {"name": "Kimi-K2.5", "selected": False}],
+        ) as mock_cache:
+            res = state.list_composer_models("workbuddy", refresh=True)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["models"], [])
+        self.assertIn("Windows", res["error"])
+        mock_cache.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -234,7 +234,11 @@ def _extract_image_refs(content: Any) -> list[dict[str, str]]:
     return found
 
 
-_ATTACH_BLOCK_HEADER_RE = re.compile(r"(?:^|\n{1,2})参考附件路径[：:]\s*\n((?:[ \t]*-[ \t]+[^\n]+\n?)+)", re.MULTILINE)
+_ATTACH_BLOCK_HEADER_RE = re.compile(
+    r"(?:^|\n{1,2})参考附件路径[：:][ \t]*\n((?:[ \t]*-[ \t]+[^\n]+\n?)+)"
+    r"|(?:^|\n{1,2}|[ \t]+)参考附件路径[：:][ \t]*(-[ \t]+(?:[A-Za-z]:[\\/]|/)[^\n]+)",
+    re.MULTILINE,
+)
 
 
 def _hydrate_user_attachment_images(turns: list[dict[str, Any]]) -> None:
@@ -250,7 +254,8 @@ def _hydrate_user_attachment_images(turns: list[dict[str, Any]]) -> None:
         extracted: list[dict[str, str]] = []
 
         def _replace_block(m: re.Match[str]) -> str:
-            block_lines = m.group(1).splitlines()
+            block_raw = m.group(1) or m.group(2) or ""
+            block_lines = block_raw.splitlines()
             kept_lines: list[str] = []
             for raw_line in block_lines:
                 line = raw_line.strip()
@@ -259,7 +264,8 @@ def _hydrate_user_attachment_images(turns: list[dict[str, Any]]) -> None:
                 item_path = re.sub(r"^-\s+", "", line).strip()
                 norm_img = _normalize_image_src(item_path)
                 if norm_img:
-                    alt = Path(norm_img).name[:80] if not norm_img.startswith("data:") else ""
+                    # Extract basename across both POSIX '/' and Windows '\' separators.
+                    alt = (norm_img.replace("\\", "/").rsplit("/", 1)[-1])[:80] if not norm_img.startswith("data:") else ""
                     extracted.append({"src": norm_img, "alt": alt})
                 else:
                     kept_lines.append(raw_line)
@@ -377,6 +383,10 @@ def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str
             txt = _extract_text_blocks(obj.get("content"))
             if not txt or _is_codex_internal_prompt(txt):
                 continue
+            cleaned = _get_agent_adapter("codex").clean_user_text(txt)
+            if not cleaned:
+                continue
+            txt = cleaned
             role = "user"
         elif itype == "agentMessage":
             txt = _get_agent_adapter("codex").clean_assistant_text(str(obj.get("text") or ""))
@@ -675,9 +685,21 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             otype_low = str(obj.get("type") or "").lower()
             if otype_low == "result":
                 res_sub = str(obj.get("subtype") or "").lower()
+                term_reason = str(obj.get("terminal_reason") or "").lower()
                 api_err = obj.get("api_error_status")
+                if (
+                    term_reason.startswith("aborted")
+                    or "interrupt" in term_reason
+                    or (
+                        res_sub == "error_during_execution"
+                        and api_err in (None, "", 0, False)
+                        and not obj.get("result")
+                        and not obj.get("error")
+                    )
+                ):
+                    continue
                 if bool(obj.get("is_error")) or ("error" in res_sub) or (api_err not in (None, "", 0, False)):
-                    err_txt = str(obj.get("result") or obj.get("error") or f"API error {api_err}").strip()
+                    err_txt = str(obj.get("result") or obj.get("error") or (f"API error {api_err}" if api_err not in (None, "", 0, False) else "Execution failed")).strip()
                     if err_txt:
                         ts_err = _extract_obj_epoch(obj, None)
                         err_entry: dict[str, Any] = {"role": "assistant", "text": f"⚠️ {err_txt}"}
@@ -731,7 +753,7 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
                 # Prefer explicit <user_query>/<USER_REQUEST> wrappers over
                 # reminder-stripped text; WorkBuddy buries the real query after
                 # ~15k chars of injected context.
-                txt = _extract_user_query(txt)
+                txt = _extract_user_query(txt, preserve_formatting=True)
                 if txt:
                     cleaned_user = adapter.clean_user_text(txt)
                     if cleaned_user is None:

@@ -4138,7 +4138,7 @@ class MobileCompanionState:
                 pass
             return cached
 
-        if aid == "workbuddy":
+        if aid == "workbuddy" and sys.platform != "win32" and getattr(self.injector, "supports_model_switch", True):
             cur = ""
             try:
                 st = self.get_composer_state(aid, force=True)

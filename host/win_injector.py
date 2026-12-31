@@ -904,6 +904,8 @@ class Win32Backend:
 class WindowsChatInjector:
     """Windows desktop chat-box injector matching ``MacChatInjector``'s interface."""
 
+    supports_model_switch: bool = False
+
     def __init__(
         self,
         backend: Win32BackendProtocol | None = None,
@@ -1044,7 +1046,7 @@ class WindowsChatInjector:
         if clean_deeplink and clean_deeplink.lower().startswith(_allowed_dl) and hasattr(os, "startfile"):
             try:
                 os.startfile(clean_deeplink)  # type: ignore[attr-defined]
-                self._sleep(0.85 if clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://")) else 0.50)
+                self._sleep(1.35 if clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://")) else 0.50)
                 deeplink_switched = True
             except Exception:
                 pass
@@ -1209,6 +1211,7 @@ class WindowsChatInjector:
             paste_verified=bool(
                 composer_focused or is_term or not isinstance(backend, Win32Backend)
             ),
+            window_title=win.title,
         )
 
     def _verify_foreground_belongs_to(self, backend: Win32BackendProtocol, win: WindowInfo) -> bool:

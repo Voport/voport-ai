@@ -201,6 +201,7 @@ _CODEX_HARNESS_TAGS = (
     "INSTRUCTIONS",
     "environment_context",
     "external_codex_apps_open_page",
+    "in-app-browser-context",
     "response-annotations",
     "goal_objective",
     "goal_context",
@@ -211,7 +212,7 @@ _CODEX_HARNESS_BLOCK_RE = re.compile(
     re.IGNORECASE,
 )
 _CODEX_HARNESS_TAIL_RE = re.compile(
-    r"\n*<(?:codex_internal_context(?:\s+[^>\n]*)?>|skill>\s*\n\s*<name>|INSTRUCTIONS>|environment_context>|goal_objective>|collaboration_mode>)[\s\S]*$",
+    r"\n*<(?:codex_internal_context(?:\s+[^>\n]*)?>|in-app-browser-context(?:\s+[^>\n]*)?>|skill>\s*\n\s*<name>|INSTRUCTIONS>|environment_context>|goal_objective>|collaboration_mode>)[\s\S]*$",
     re.IGNORECASE,
 )
 _CODEX_HEARTBEAT_BLOCK_RE = re.compile(

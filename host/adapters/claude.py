@@ -15,6 +15,15 @@ _CLAUDE_COMPACTION_PREFIXES = (
     "this session is being continued from a previous conversation",
 )
 
+_CLAUDE_INTERRUPT_PREFIXES = (
+    "[request interrupted by user",
+)
+
+
+def is_claude_interrupt_text(text: str) -> bool:
+    low = (text or "").strip().lower()
+    return any(low.startswith(p) for p in _CLAUDE_INTERRUPT_PREFIXES)
+
 
 def _read_tail_json_objs(path: Path, max_bytes: int = 262144, max_lines: int = 60) -> list[dict[str, Any]]:
     try:
@@ -164,6 +173,8 @@ class _ClaudeAdapterBase(AgentAdapter):
             return None
         low = raw.lower()
         if any(low.startswith(prefix) for prefix in _CLAUDE_COMPACTION_PREFIXES):
+            return None
+        if is_claude_interrupt_text(raw):
             return None
         return raw
 

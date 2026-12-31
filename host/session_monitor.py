@@ -541,6 +541,7 @@ def _scan_recent_files(
 _CODEX_INTERNAL_PROMPT_PREFIXES = (
     "<environment_context>",
     "<codex internal context",
+    "<in-app-browser-context",
     "<turn_aborted>",
     "side conversation boundary.",
     "# agents.md",
@@ -2281,12 +2282,14 @@ def _clean_uploaded_files_xml(text: str) -> str:
     return cleaned.strip()
 
 
-def _extract_user_query(text: str) -> str:
+def _extract_user_query(text: str, preserve_formatting: bool = False) -> str:
     """Return the real user input from explicit wrapper tags, else reminder-stripped text.
 
     Must be called on the FULL content (before any max_len truncation): some agents
     (notably WorkBuddy) prepend ~15k chars of system reminders ahead of a short
     <user_query> block, so truncating first would lose the actual prompt entirely.
+    When preserve_formatting=True, keep newlines and underscores intact (required
+    for full chat bubbles and Windows/POSIX attachment file paths).
     """
     if not text:
         return ""
@@ -2296,12 +2299,15 @@ def _extract_user_query(text: str) -> str:
     # the phone show an old question as if the user had just typed it again.
     if _is_internal_context_message(text):
         after = _USER_WRAPPER_RE.findall(_internal_event_tail(text))
-        return _clean_line(after[-1][1].strip(), 4000) if after else ""
+        if not after:
+            return ""
+        raw_inner = after[-1][1].strip()
+        return raw_inner[:4000].strip() if preserve_formatting else _clean_line(raw_inner, 4000)
     matches = _USER_WRAPPER_RE.findall(text)
     if matches:
         inner = matches[-1][1].strip()
         if inner:
-            return _clean_line(inner, 4000)
+            return inner[:4000].strip() if preserve_formatting else _clean_line(inner, 4000)
     return _strip_system_reminders(text)
 
 
@@ -2847,7 +2853,23 @@ def _parse_generic_jsonl(
         if otype == "result":
             sr = str(obj.get("stop_reason") or obj.get("finish_reason") or "").lower()
             res_sub = str(obj.get("subtype") or "").lower()
+            term_reason = str(obj.get("terminal_reason") or "").lower()
             api_err = obj.get("api_error_status")
+            is_aborted = (
+                term_reason.startswith("aborted")
+                or "interrupt" in term_reason
+                or (
+                    res_sub == "error_during_execution"
+                    and api_err in (None, "", 0, False)
+                    and not obj.get("result")
+                    and not obj.get("error")
+                )
+            )
+            if is_aborted:
+                lifecycle = "interrupted"
+                activity = "idle"
+                latest_step = "任务已中断"
+                continue
             is_err = bool(obj.get("is_error")) or ("error" in res_sub) or (api_err not in (None, "", 0, False))
             if is_err:
                 lifecycle = "failed"
@@ -2898,7 +2920,11 @@ def _parse_generic_jsonl(
             )
             if not is_tool_result:
                 txt = _user_prompt_from_content(content)
-                if txt and not _is_generated_user_event(obj, container):
+                if txt and txt.strip().lower().startswith("[request interrupted by user"):
+                    lifecycle = "interrupted"
+                    activity = "idle"
+                    latest_step = "任务已中断"
+                elif txt and not _is_generated_user_event(obj, container):
                     cleaned_u = adapter.clean_user_text(txt)
                     if cleaned_u:
                         latest_prompt = cleaned_u

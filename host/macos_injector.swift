@@ -1112,16 +1112,32 @@ func cleanModelLabel(_ raw: String) -> String {
 func isLikelyModelLabel(_ raw: String) -> Bool {
     let low = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
     if low.isEmpty || low.count > 180 { return false }
+    let explicitModelPrefix =
+        low.contains("select model") || low.contains("选择模型")
+        || low.hasPrefix("model:") || low.hasPrefix("current model:")
+        || low.hasPrefix("模型:") || low.hasPrefix("模型：")
+        || low.hasPrefix("当前模型")
+    if !explicitModelPrefix && low.count > 72 { return false }
+    let rejectPrefixes = [
+        "allow ", "approve ", "always allow", "allow once", "don't allow", "dont allow",
+        "deny ", "decline", "reject ", "grant ", "ask every time", "not now", "dismiss",
+        "允许", "拒绝", "拒絕", "批准", "同意", "始终允许", "始終允許", "本次允许", "不再提示"
+    ]
+    for pfx in rejectPrefixes {
+        if low.hasPrefix(pfx) { return false }
+    }
     let rejectTokens = [
-        "permission", "权限", "profile", "个人资料", "usage", "用量",
+        "permission", "权限", "權限", "profile", "个人资料", "usage", "用量",
         "more action", "更多操作", "add context", "添加文件", "attach",
         "voice", "语音", "dictate", "听写", "sidebar", "侧边栏", "new chat", "新聊天",
-        "settings", "设置", "account", "账号", "qr", "扫码", "小程序"
+        "settings", "设置", "account", "账号", "qr", "扫码", "小程序",
+        "to read and", "read and change", "run commands", "request access",
+        "folder access", "cowork directory", "approve access"
     ]
     for rej in rejectTokens {
         if low.contains(rej) { return false }
     }
-    if low.contains("select model") || low.contains("选择模型") || low.hasPrefix("model:") || low.hasPrefix("模型") {
+    if explicitModelPrefix {
         return true
     }
     let modelTokens = [
@@ -1230,7 +1246,10 @@ func inspectComposer(win: AXUIElement) -> LiveComposerMatch? {
                 && abs(frame.midY - compFrame.midY) < 160
             {
                 let checkLabel = !d.isEmpty ? d : (!t.isEmpty ? t : v)
-                if modelBtn == nil && isLikelyModelLabel(checkLabel) {
+                let isDropdownRole = (role == kAXPopUpButtonRole as String || role == kAXMenuButtonRole as String)
+                let curModelRole = modelBtn.map { axString($0, kAXRoleAttribute) } ?? ""
+                let curIsDropdown = (curModelRole == kAXPopUpButtonRole as String || curModelRole == kAXMenuButtonRole as String)
+                if isLikelyModelLabel(checkLabel) && (modelBtn == nil || (isDropdownRole && !curIsDropdown)) {
                     modelBtn = el
                     modelName = cleanModelLabel(checkLabel)
                 }

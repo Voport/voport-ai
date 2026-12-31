@@ -1878,6 +1878,100 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
         self.assertEqual(turns[1]["text"], "只有图片")
         self.assertEqual([im["src"] for im in turns[1]["images"]], ["/Users/ava/.voport/uploads/only.webp"])
 
+    def test_hydrate_user_attachment_images_single_line_windows_path(self):
+        import reply_reader as rr
+
+        turns = [
+            {
+                "role": "user",
+                "text": (
+                    "请查看图片 "
+                    r"参考附件路径： - C:\Users\admin\.voport\uploads\20261230_214010_69f6da69_voport_e2e_4289.png"
+                ),
+            },
+        ]
+        rr._hydrate_user_attachment_images(turns)
+        self.assertEqual(turns[0]["text"], "请查看图片")
+        self.assertEqual(
+            turns[0]["images"],
+            [
+                {
+                    "src": r"C:\Users\admin\.voport\uploads\20261230_214010_69f6da69_voport_e2e_4289.png",
+                    "alt": "20261230_214010_69f6da69_voport_e2e_4289.png",
+                }
+            ],
+        )
+
+    def test_extract_user_query_preserve_formatting_keeps_windows_underscores_and_newlines(self):
+        import session_monitor as sm
+        import reply_reader as rr
+
+        raw = (
+            "<user_query>参考附件路径：\n"
+            r"- C:\Users\admin\.voport\uploads\20261230_230800_b5496d74_voport_e2e_9911.png"
+            "</user_query>"
+        )
+        preserved = sm._extract_user_query(raw, preserve_formatting=True)
+        self.assertIn("\n", preserved)
+        self.assertIn("20261230_230800_b5496d74_voport_e2e_9911.png", preserved)
+        turns = [{"role": "user", "text": preserved}]
+        rr._hydrate_user_attachment_images(turns)
+        self.assertEqual(turns[0]["text"], "")
+        self.assertEqual(
+            turns[0]["images"],
+            [
+                {
+                    "src": r"C:\Users\admin\.voport\uploads\20261230_230800_b5496d74_voport_e2e_9911.png",
+                    "alt": "20261230_230800_b5496d74_voport_e2e_9911.png",
+                }
+            ],
+        )
+
+    def test_claude_desktop_interrupted_turn_no_fake_user_or_api_error_none(self):
+        import json
+        import tempfile
+        import time
+        from pathlib import Path
+        import reply_reader as rr
+        import session_monitor as sm
+
+        with tempfile.TemporaryDirectory() as td:
+            p_dir = Path(td) / "Library" / "Application Support" / "Claude-3p" / "local-agent-mode-sessions" / "org" / "acc" / "s-int-1"
+            p_dir.mkdir(parents=True, exist_ok=True)
+            p = p_dir / "audit.jsonl"
+            now_iso = "2026-12-30T14:13:25Z"
+            lines = [
+                {"type": "user", "timestamp": now_iso, "session_id": "s-int-1", "message": {"role": "user", "content": "Write a long novel"}},
+                {"type": "user", "timestamp": now_iso, "session_id": "s-int-1", "message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
+                {"type": "result", "subtype": "error_during_execution", "terminal_reason": "aborted_streaming", "is_error": True, "api_error_status": None, "timestamp": now_iso, "session_id": "s-int-1"},
+            ]
+            p.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
+
+            rec = sm._parse_generic_jsonl("claude-desktop", p, time.time())
+            self.assertIsNotNone(rec)
+            self.assertEqual(rec["lifecycle"], "interrupted")
+            self.assertEqual(rec["activity"], "idle")
+            self.assertEqual(rec["user_prompt"], "Write a long novel")
+            self.assertEqual(rec["latest_step"], "任务已中断")
+
+            turns, _ = rr._read_generic_jsonl_full_turns("claude-desktop", "s-int-1", Path(td), want_messages=10)
+            self.assertEqual(len(turns), 1)
+            self.assertEqual(turns[0]["role"], "user")
+            self.assertEqual(turns[0]["text"], "Write a long novel")
+
+            # Also verify inner CLI jsonl without a trailing result record stops immediately on interrupt marker
+            inner = Path(td) / "inner.jsonl"
+            inner_lines = [
+                {"type": "user", "timestamp": now_iso, "session_id": "s-int-2", "message": {"role": "user", "content": "Keep going"}},
+                {"type": "user", "timestamp": now_iso, "session_id": "s-int-2", "message": {"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
+                {"type": "last-prompt", "timestamp": now_iso},
+            ]
+            inner.write_text("\n".join(json.dumps(x) for x in inner_lines), encoding="utf-8")
+            rec2 = sm._parse_generic_jsonl("claude-desktop", inner, time.time())
+            self.assertEqual(rec2["lifecycle"], "interrupted")
+            self.assertEqual(rec2["activity"], "idle")
+            self.assertEqual(rec2["user_prompt"], "Keep going")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -389,9 +389,13 @@ class TestAgentAdapters(unittest.TestCase):
             "继续推进目标\n\n"
             "<INSTRUCTIONS>\n# 本机工具\n</INSTRUCTIONS>\n"
             "<environment_context><cwd>/tmp</cwd></environment_context>\n"
+            '<in-app-browser-context source="ambient-ui-state">{"url":"x"}</in-app-browser-context>\n'
             '<response-annotations>[{"id":"1"}]</response-annotations>'
         )
         self.assertEqual(codex.clean_user_text(mixed_raw), "继续推进目标")
+        self.assertIsNone(
+            codex.clean_user_text('<in-app-browser-context source="ambient-ui-state">This tab is open')
+        )
         # Antigravity mode/workflow wrappers stripped cleanly
         ag = get_adapter("antigravity")
         ag_raw = (
