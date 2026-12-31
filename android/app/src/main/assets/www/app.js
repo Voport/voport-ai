@@ -10917,15 +10917,50 @@
     return _jsQrLoadPromise;
   }
 
+  function _computeOtsuThreshold(rgbaData, pixelCount) {
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < rgbaData.length; i += 4) {
+      const lum = Math.min(255, Math.max(0, Math.round(rgbaData[i] * 0.299 + rgbaData[i + 1] * 0.587 + rgbaData[i + 2] * 0.114)));
+      hist[lum]++;
+    }
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sumB = 0;
+    let wB = 0;
+    let maxVar = -1;
+    let threshold = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (!wB) continue;
+      const wF = pixelCount - wB;
+      if (!wF) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB;
+      const mF = (sum - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > maxVar) {
+        maxVar = between;
+        threshold = t;
+      }
+    }
+    return threshold;
+  }
+
   async function decodeQrFromImageFile(file) {
     if (!file) return;
     showSnack(t("pair.qr_decoding"), 2500);
     let imgSource = null;
     let objUrl = "";
     try {
+      // Try createImageBitmap first, then fall back to <img> for iOS Safari / standalone PWA camera JPEGs.
       if (typeof createImageBitmap === "function") {
-        imgSource = await createImageBitmap(file);
-      } else {
+        try {
+          const bmp = await createImageBitmap(file);
+          if (bmp && bmp.width && bmp.height) imgSource = bmp;
+          else if (bmp && typeof bmp.close === "function") bmp.close();
+        } catch (_) {}
+      }
+      if (!imgSource) {
         objUrl = URL.createObjectURL(file);
         imgSource = await new Promise((resolve, reject) => {
           const img = new Image();
@@ -10961,10 +10996,11 @@
       const cv = document.createElement("canvas");
       const ctx = cv.getContext("2d", { willReadFrequently: true });
       const passes = [
-        { maxDim: 1800, crop: 1.0, binarize: false },
-        { maxDim: 1400, crop: 1.0, binarize: false },
-        { maxDim: 960, crop: 0.65, binarize: false },
-        { maxDim: 800, crop: 0.48, binarize: false },
+        { maxDim: 2200, crop: 1.0, binarize: false },
+        { maxDim: 1600, crop: 1.0, binarize: false },
+        { maxDim: 1100, crop: 0.65, binarize: false },
+        { maxDim: 900, crop: 0.48, binarize: false },
+        { maxDim: 1400, crop: 1.0, binarize: true },
         { maxDim: 1400, crop: 0.72, binarize: true },
         { maxDim: 720, crop: 1.0, binarize: false },
         { maxDim: 480, crop: 0.8, binarize: false },
@@ -10979,16 +11015,15 @@
         const dh = Math.max(1, Math.round(sh * scale));
         cv.width = dw;
         cv.height = dh;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, dw, dh);
         ctx.drawImage(imgSource, sx, sy, sw, sh, 0, 0, dw, dh);
         const imgData = ctx.getImageData(0, 0, dw, dh);
         if (pass.binarize) {
           const d = imgData.data;
-          let sum = 0;
-          const cnt = dw * dh;
-          for (let i = 0; i < d.length; i += 4) sum += (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
-          const avg = cnt > 0 ? (sum / cnt) * 0.92 : 128;
+          const thr = _computeOtsuThreshold(d, dw * dh);
           for (let i = 0; i < d.length; i += 4) {
-            const v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) > avg ? 255 : 0;
+            const v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) > thr ? 255 : 0;
             d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
           }
         }
