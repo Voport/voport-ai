@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from adapters.base import AgentAdapter, AgentCapabilities
+from adapters.base import AgentAdapter, AgentCapabilities, resolve_dir_safe
 
 
 def _format_question_reply_xml(text: str) -> str:
@@ -503,8 +503,10 @@ class CodexAdapter(AgentAdapter):
         root = sessions_root
         if root is None:
             codex_home = os.environ.get("CODEX_HOME", "").strip()
-            base = Path(codex_home).expanduser() if codex_home else (Path.home() / ".codex")
+            base = resolve_dir_safe(Path(codex_home).expanduser() if codex_home else (Path.home() / ".codex"))
             root = base / "sessions"
+        else:
+            root = resolve_dir_safe(root)
         if not root.is_dir():
             return None
 

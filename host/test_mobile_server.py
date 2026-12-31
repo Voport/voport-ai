@@ -702,13 +702,13 @@ class TestSteerQueueNoDuplicate(unittest.TestCase):
         import cli_discovery as cd
         import win_injector as wi
         state = self._state()
-        with mock.patch.object(ms, "local_lan_ips", return_value=["192.168.1.10", "192.168.61.43", "100.126.208.8"]):
+        with mock.patch.object(ms, "local_lan_ips", return_value=["192.168.1.10", "192.168.1.20", "100.64.0.10"]):
             p_default = state.pair_info(8768)
             self.assertEqual(p_default["selected_host"], "192.168.1.10")
             self.assertIn("http://192.168.1.10:8768/m/", p_default["web_url"])
-            p_alt = state.pair_info(8768, preferred_host="100.126.208.8")
-            self.assertEqual(p_alt["selected_host"], "100.126.208.8")
-            self.assertIn("http://100.126.208.8:8768/m/", p_alt["web_url"])
+            p_alt = state.pair_info(8768, preferred_host="100.64.0.10")
+            self.assertEqual(p_alt["selected_host"], "100.64.0.10")
+            self.assertIn("http://100.64.0.10:8768/m/", p_alt["web_url"])
 
         # Verify WindowsChatInjector.inject_target accepts deeplink_url and project_hint without TypeError
         fake_backend = mock.Mock()

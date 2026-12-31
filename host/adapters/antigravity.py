@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from adapters.base import AgentAdapter, AgentCapabilities
+from adapters.base import AgentAdapter, AgentCapabilities, resolve_dir_safe
 
 
 def _read_tail_json_lines(path: Path, max_bytes: int = 131072, max_lines: int = 40) -> list[dict[str, Any]]:
@@ -252,6 +252,7 @@ class AntigravityAdapter(AgentAdapter):
         if root is None:
             env_root = os.environ.get("ANTIGRAVITY_BRAIN_DIR", "").strip()
             root = Path(env_root).expanduser() if env_root else (Path.home() / ".gemini" / "antigravity" / "brain")
+        root = resolve_dir_safe(root)
         if not root.is_dir():
             return None
 

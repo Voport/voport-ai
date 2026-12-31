@@ -347,7 +347,9 @@ def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int 
 
 def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
     """Fallback reader for Codex threads whose .jsonl rollout was pruned, using thread_history_1.sqlite."""
-    db_path = home / ".codex" / "thread_history_1.sqlite"
+    from adapters.base import resolve_dir_safe
+
+    db_path = resolve_dir_safe(home / ".codex") / "thread_history_1.sqlite"
     if not db_path.is_file() or not raw_sid:
         return []
     conn = None
@@ -403,7 +405,9 @@ def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str
 
 
 def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
-    root = home / ".codex" / "sessions"
+    from adapters.base import resolve_dir_safe
+
+    root = resolve_dir_safe(home / ".codex") / "sessions"
     target_file: Path | None = None
     if root.is_dir():
         try:
@@ -564,7 +568,9 @@ def _is_safe_session_segment(raw_sid: str) -> bool:
 def _read_antigravity_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
     if not _is_safe_session_segment(raw_sid):
         return [], False
-    brain_root = (home / ".gemini" / "antigravity" / "brain").resolve()
+    from adapters.base import resolve_dir_safe
+
+    brain_root = resolve_dir_safe(home / ".gemini" / "antigravity" / "brain").resolve()
     brain_dir = (brain_root / raw_sid / ".system_generated" / "logs").resolve()
     try:
         brain_dir.relative_to(brain_root)

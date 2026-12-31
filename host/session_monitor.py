@@ -340,33 +340,7 @@ def _norm_match_path(raw: str | None) -> str:
     return s
 
 
-def _resolve_dir_safe(p: Path) -> Path:
-    """Safely resolve a path and any symlink/NTFS-junction ancestor (guards against Windows WinError 448)."""
-    try:
-        tail_parts: list[str] = []
-        cur = p
-        for _ in range(12):
-            try:
-                target = os.readlink(str(cur))
-            except OSError:
-                target = ""
-            if target:
-                if target.startswith("\\\\?\\UNC\\"):
-                    target = "//" + target[8:]
-                elif target.startswith("\\\\?\\"):
-                    target = target[4:]
-                tp = Path(target)
-                if not tp.is_absolute():
-                    tp = cur.parent / tp
-                return tp.joinpath(*reversed(tail_parts)) if tail_parts else tp
-            parent = cur.parent
-            if parent == cur:
-                break
-            tail_parts.append(cur.name)
-            cur = parent
-    except Exception:
-        pass
-    return p
+from adapters.base import resolve_dir_safe as _resolve_dir_safe
 
 
 def _project_from_cwd(cwd: str | None, fallback: str = "") -> str:

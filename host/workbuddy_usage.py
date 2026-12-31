@@ -42,8 +42,10 @@ class WorkBuddyUsageError(RuntimeError):
 
 
 def _config_dir() -> Path:
+    from adapters.base import resolve_dir_safe
+
     override = (os.environ.get("WORKBUDDY_CONFIG_DIR") or "").strip()
-    return Path(override) if override else Path.home() / ".workbuddy"
+    return resolve_dir_safe(Path(override) if override else Path.home() / ".workbuddy")
 
 
 def _snapshot_path() -> Path:
@@ -365,8 +367,10 @@ def read_workbuddy_ai_credits(force: bool = False) -> dict[str, Any]:
             and (time.monotonic() - _AI_CACHE_AT) < CACHE_TTL_SEC
         ):
             return dict(_AI_CACHE)
+        from adapters.base import resolve_dir_safe
+
         cfg_override = (os.environ.get("WORKBUDDY_AI_CONFIG_DIR") or "").strip()
-        cfg_dir = Path(cfg_override) if cfg_override else (Path.home() / ".workbuddy-ai")
+        cfg_dir = resolve_dir_safe(Path(cfg_override) if cfg_override else (Path.home() / ".workbuddy-ai"))
         snap_path = Path.home() / ".voport" / "last_workbuddy_ai_credits.json"
         try:
             result = _parse_summary(_fetch_summary(config_dir=cfg_dir))

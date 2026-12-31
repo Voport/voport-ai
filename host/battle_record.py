@@ -128,7 +128,9 @@ def mask_email(email: str) -> str:
 
 def detect_codex_masked_email() -> str:
     """Safely extract masked email from ~/.codex/auth.json JWT payload without exposing tokens."""
-    codex_home = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
+    from adapters.base import resolve_dir_safe
+
+    codex_home = resolve_dir_safe(Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex")))
     auth_file = codex_home / "auth.json"
     if not auth_file.is_file():
         return ""

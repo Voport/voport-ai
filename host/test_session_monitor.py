@@ -1886,7 +1886,7 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
                 "role": "user",
                 "text": (
                     "请查看图片 "
-                    r"参考附件路径： - C:\Users\admin\.voport\uploads\20261230_214010_69f6da69_voport_e2e_4289.png"
+                    r"参考附件路径： - C:\Users\demo\.voport\uploads\20261230_101500_abcd1234_sample_shot.png"
                 ),
             },
         ]
@@ -1896,8 +1896,8 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             turns[0]["images"],
             [
                 {
-                    "src": r"C:\Users\admin\.voport\uploads\20261230_214010_69f6da69_voport_e2e_4289.png",
-                    "alt": "20261230_214010_69f6da69_voport_e2e_4289.png",
+                    "src": r"C:\Users\demo\.voport\uploads\20261230_101500_abcd1234_sample_shot.png",
+                    "alt": "20261230_101500_abcd1234_sample_shot.png",
                 }
             ],
         )
@@ -1908,12 +1908,12 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
 
         raw = (
             "<user_query>参考附件路径：\n"
-            r"- C:\Users\admin\.voport\uploads\20261230_230800_b5496d74_voport_e2e_9911.png"
+            r"- C:\Users\demo\.voport\uploads\20261230_102000_ef567890_sample_retest.png"
             "</user_query>"
         )
         preserved = sm._extract_user_query(raw, preserve_formatting=True)
         self.assertIn("\n", preserved)
-        self.assertIn("20261230_230800_b5496d74_voport_e2e_9911.png", preserved)
+        self.assertIn("20261230_102000_ef567890_sample_retest.png", preserved)
         turns = [{"role": "user", "text": preserved}]
         rr._hydrate_user_attachment_images(turns)
         self.assertEqual(turns[0]["text"], "")
@@ -1921,8 +1921,8 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             turns[0]["images"],
             [
                 {
-                    "src": r"C:\Users\admin\.voport\uploads\20261230_230800_b5496d74_voport_e2e_9911.png",
-                    "alt": "20261230_230800_b5496d74_voport_e2e_9911.png",
+                    "src": r"C:\Users\demo\.voport\uploads\20261230_102000_ef567890_sample_retest.png",
+                    "alt": "20261230_102000_ef567890_sample_retest.png",
                 }
             ],
         )
