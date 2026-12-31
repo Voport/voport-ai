@@ -2828,19 +2828,8 @@ def _parse_generic_jsonl(
         if otype == "result":
             sr = str(obj.get("stop_reason") or obj.get("finish_reason") or "").lower()
             res_sub = str(obj.get("subtype") or "").lower()
-            term_reason = str(obj.get("terminal_reason") or "").lower()
             api_err = obj.get("api_error_status")
-            is_aborted = (
-                term_reason.startswith("aborted")
-                or "interrupt" in term_reason
-                or (
-                    res_sub == "error_during_execution"
-                    and api_err in (None, "", 0, False)
-                    and not obj.get("result")
-                    and not obj.get("error")
-                )
-            )
-            if is_aborted:
+            if adapter.is_aborted_result(obj):
                 lifecycle = "interrupted"
                 activity = "idle"
                 latest_step = "任务已中断"
@@ -2895,7 +2884,7 @@ def _parse_generic_jsonl(
             )
             if not is_tool_result:
                 txt = _user_prompt_from_content(content)
-                if txt and txt.strip().lower().startswith("[request interrupted by user"):
+                if txt and adapter.is_interrupt_user_text(txt):
                     lifecycle = "interrupted"
                     activity = "idle"
                     latest_step = "任务已中断"

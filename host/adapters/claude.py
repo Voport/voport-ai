@@ -178,6 +178,22 @@ class _ClaudeAdapterBase(AgentAdapter):
             return None
         return raw
 
+    def is_interrupt_user_text(self, text: str) -> bool:
+        return is_claude_interrupt_text(text)
+
+    def is_aborted_result(self, obj: dict[str, Any]) -> bool:
+        term_reason = str(obj.get("terminal_reason") or "").lower()
+        if term_reason.startswith("aborted") or "interrupt" in term_reason:
+            return True
+        res_sub = str(obj.get("subtype") or "").lower()
+        api_err = obj.get("api_error_status")
+        return (
+            res_sub == "error_during_execution"
+            and api_err in (None, "", 0, False)
+            and not obj.get("result")
+            and not obj.get("error")
+        )
+
     def parse_pending_ask_question(
         self,
         transcript_path: Path,

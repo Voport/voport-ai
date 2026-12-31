@@ -500,6 +500,7 @@ test("Web/iOS mode supports photo-QR pairing via jsQR and paste-pairing-link aut
   assert.match(appJs, /function tryFillAddDeviceFromPairingLink\(/, "Paste pairing link auto-parser must exist");
   assert.match(appJs, /hashParams\.get\("hosts"\)/, "Universal HTTP pairing URL parser must support #hosts= multi-NIC failover");
   assert.match(appJs, /vendor\/jsQR\.js/, "Offline jsQR decoder must be loaded lazily");
+  assert.match(appJs, /for \(let pass = 0; pass < 8 && s\.includes\("\\u0000MDTOK"\); pass\+\+\)/, "formatInlineMd must restore nested MDTOK placeholders iteratively (e.g. [`commit`](url))");
   assert.ok(
     fs.existsSync(path.join(__dirname, "app", "src", "main", "assets", "www", "vendor", "jsQR.js")),
     "Offline vendor/jsQR.js must exist in www assets",

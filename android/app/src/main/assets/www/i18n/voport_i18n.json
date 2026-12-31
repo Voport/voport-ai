@@ -2866,6 +2866,38 @@
       "ko": "모델을 찾지 못했습니다. {agent} 창을 연 뒤 새로고침을 누르세요.",
       "es": "No se encontraron modelos. Abre {agent} y toca Actualizar."
     },
+    "model.load_failed": {
+      "en": "Failed to load model list",
+      "zh-CN": "读取模型列表失败",
+      "zh-TW": "讀取模型列表失敗",
+      "ja": "モデル一覧の取得に失敗しました",
+      "ko": "모델 목록을 불러오지 못했습니다",
+      "es": "No se pudo cargar la lista de modelos"
+    },
+    "model.switching": {
+      "en": "Switching model to {model}…",
+      "zh-CN": "正在切换模型为 {model}…",
+      "zh-TW": "正在切換模型為 {model}…",
+      "ja": "モデルを {model} に切り替え中…",
+      "ko": "모델을 {model}(으)로 전환 중…",
+      "es": "Cambiando modelo a {model}…"
+    },
+    "model.switched": {
+      "en": "Model switched to {model}",
+      "zh-CN": "已切换模型：{model}",
+      "zh-TW": "已切換模型：{model}",
+      "ja": "モデルを切り替えました：{model}",
+      "ko": "모델 전환됨: {model}",
+      "es": "Modelo cambiado a {model}"
+    },
+    "model.switch_failed": {
+      "en": "Failed to switch model",
+      "zh-CN": "切换模型失败",
+      "zh-TW": "切換模型失敗",
+      "ja": "モデルの切り替えに失敗しました",
+      "ko": "모델 전환 실패",
+      "es": "No se pudo cambiar el modelo"
+    },
     "stop.sub": {
       "en": "This will immediately interrupt the current turn",
       "zh-CN": "将立即中断本轮思考与执行操作",

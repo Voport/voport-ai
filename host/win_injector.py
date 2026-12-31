@@ -1045,9 +1045,33 @@ class WindowsChatInjector:
         _allowed_dl = ("codex://", "workbuddy://", "workbuddy-ai://", "codebuddy://")
         if clean_deeplink and clean_deeplink.lower().startswith(_allowed_dl) and hasattr(os, "startfile"):
             try:
+                is_wb_dl = clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://"))
+                pre_pids: set[int] = set()
+                if is_wb_dl:
+                    try:
+                        pre_pids = {w.pid for w in backend.enum_windows() if w.pid}
+                    except Exception:
+                        pre_pids = set()
                 os.startfile(clean_deeplink)  # type: ignore[attr-defined]
-                self._sleep(1.35 if clean_deeplink.lower().startswith(("workbuddy://", "workbuddy-ai://", "codebuddy://")) else 0.50)
+                self._sleep(1.35 if is_wb_dl else 0.50)
                 deeplink_switched = True
+                # If a newly spawned protocol helper window appeared briefly during single-instance handoff,
+                # wait up to ~3.5s for it to settle before re-resolving the target hwnd.
+                if is_wb_dl and pre_pids:
+                    for _ in range(7):
+                        try:
+                            cur_wins = backend.enum_windows()
+                        except Exception:
+                            break
+                        helper_pending = any(
+                            w.pid not in pre_pids
+                            and (w.process_name or "").lower() == (win.process_name or "").lower()
+                            and w.hwnd != win.hwnd
+                            for w in cur_wins
+                        )
+                        if not helper_pending:
+                            break
+                        self._sleep(0.5)
                 # Re-resolve the live target hwnd after deep-link dispatch in case the app swapped/recreated its window.
                 try:
                     rematched = match_target_window(backend.enum_windows(), target)

@@ -1301,6 +1301,45 @@ class TestDesktopConsoleAndCrossPlatformSmoke(unittest.TestCase):
         self.assertIn("Windows", res["error"])
         mock_cache.assert_not_called()
 
+    def test_head_request_serves_web_app_static_assets(self):
+        import http.client
+        import threading
+
+        with tempfile.TemporaryDirectory() as td:
+            state = ms.MobileCompanionState(no_asr=True, auth_token="tok-head-test")
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+            state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
+            state._revoked_clients = set()
+            state._connected_clients = {}
+            state._upload_dir = Path(td) / "uploads"
+
+            handler_cls = ms.make_handler(state, 0)
+            srv = ms.VoPortHTTPServer(("127.0.0.1", 0), handler_cls)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("HEAD", "/m/vendor/jsQR.js")
+                resp = conn.getresponse()
+                body = resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertIn("javascript", resp.getheader("Content-Type") or "")
+                self.assertGreater(int(resp.getheader("Content-Length") or "0"), 0)
+                self.assertEqual(body, b"")
+                conn.close()
+
+                conn2 = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn2.request("HEAD", "/m/../../etc/passwd")
+                resp2 = conn2.getresponse()
+                resp2.read()
+                self.assertEqual(resp2.status, 404)
+                conn2.close()
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

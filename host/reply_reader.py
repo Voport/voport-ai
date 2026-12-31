@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 from pathlib import Path
@@ -345,11 +346,27 @@ def _trim_turns(turns: list[dict[str, Any]], max_turns: int = 3, max_chars: int 
     return out, full_reply, truncated, has_more
 
 
-def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
-    """Fallback reader for Codex threads whose .jsonl rollout was pruned, using thread_history_1.sqlite."""
+def _resolve_codex_home_dir(home: Path) -> Path:
     from adapters.base import resolve_dir_safe
 
-    db_path = resolve_dir_safe(home / ".codex") / "thread_history_1.sqlite"
+    env_home = (os.environ.get("CODEX_HOME") or "").strip()
+    if env_home and home == Path.home():
+        return resolve_dir_safe(Path(env_home).expanduser())
+    return resolve_dir_safe(home / ".codex")
+
+
+def _resolve_antigravity_brain_dir(home: Path) -> Path:
+    from adapters.base import resolve_dir_safe
+
+    env_brain = (os.environ.get("ANTIGRAVITY_BRAIN_DIR") or "").strip()
+    if env_brain and home == Path.home():
+        return resolve_dir_safe(Path(env_brain).expanduser()).resolve()
+    return resolve_dir_safe(home / ".gemini" / "antigravity" / "brain").resolve()
+
+
+def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str]]:
+    """Fallback reader for Codex threads whose .jsonl rollout was pruned, using thread_history_1.sqlite."""
+    db_path = _resolve_codex_home_dir(home) / "thread_history_1.sqlite"
     if not db_path.is_file() or not raw_sid:
         return []
     conn = None
@@ -405,9 +422,7 @@ def _read_codex_history_db_turns(raw_sid: str, home: Path) -> list[dict[str, str
 
 
 def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
-    from adapters.base import resolve_dir_safe
-
-    root = resolve_dir_safe(home / ".codex") / "sessions"
+    root = _resolve_codex_home_dir(home) / "sessions"
     target_file: Path | None = None
     if root.is_dir():
         try:
@@ -568,9 +583,7 @@ def _is_safe_session_segment(raw_sid: str) -> bool:
 def _read_antigravity_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> tuple[list[dict[str, str]], bool]:
     if not _is_safe_session_segment(raw_sid):
         return [], False
-    from adapters.base import resolve_dir_safe
-
-    brain_root = resolve_dir_safe(home / ".gemini" / "antigravity" / "brain").resolve()
+    brain_root = _resolve_antigravity_brain_dir(home)
     brain_dir = (brain_root / raw_sid / ".system_generated" / "logs").resolve()
     try:
         brain_dir.relative_to(brain_root)
@@ -691,18 +704,8 @@ def _read_generic_jsonl_full_turns(agent_id: str, raw_sid: str, home: Path, want
             otype_low = str(obj.get("type") or "").lower()
             if otype_low == "result":
                 res_sub = str(obj.get("subtype") or "").lower()
-                term_reason = str(obj.get("terminal_reason") or "").lower()
                 api_err = obj.get("api_error_status")
-                if (
-                    term_reason.startswith("aborted")
-                    or "interrupt" in term_reason
-                    or (
-                        res_sub == "error_during_execution"
-                        and api_err in (None, "", 0, False)
-                        and not obj.get("result")
-                        and not obj.get("error")
-                    )
-                ):
+                if adapter.is_aborted_result(obj):
                     continue
                 if bool(obj.get("is_error")) or ("error" in res_sub) or (api_err not in (None, "", 0, False)):
                     err_txt = str(obj.get("result") or obj.get("error") or (f"API error {api_err}" if api_err not in (None, "", 0, False) else "Execution failed")).strip()

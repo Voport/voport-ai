@@ -405,6 +405,29 @@ class TestAgentAdapters(unittest.TestCase):
         )
         self.assertIsNone(codex.clean_user_text(hb_raw))
         self.assertEqual(codex.clean_user_text("检查最新进度\n\n" + hb_raw), "检查最新进度")
+        # Unclosed <heartbeat> example inside a fenced code block must NOT truncate following prose
+        fenced_hb = "看看这个示例：\n```xml\n<heartbeat>\n<id>1</id>\n```\n后面的正常文字"
+        cleaned_fenced = codex.clean_user_text(fenced_hb)
+        self.assertIn("<heartbeat>", cleaned_fenced or "")
+        self.assertIn("后面的正常文字", cleaned_fenced or "")
+        # Claude-only interrupt / aborted_result hooks stay scoped to Claude adapters
+        claude_d = get_adapter("claude-desktop")
+        self.assertTrue(claude_d.is_interrupt_user_text("[Request interrupted by user]"))
+        self.assertFalse(codex.is_interrupt_user_text("[Request interrupted by user]"))
+        self.assertTrue(claude_d.is_aborted_result({"subtype": "error_during_execution", "terminal_reason": "aborted_streaming"}))
+        self.assertFalse(codex.is_aborted_result({"subtype": "error_during_execution", "terminal_reason": "aborted_streaming"}))
+        # Chained resolve_dir_safe resolves multiple symlink hops cleanly
+        import tempfile
+        from pathlib import Path
+        from adapters.base import resolve_dir_safe
+        with tempfile.TemporaryDirectory() as td:
+            real = Path(td) / "real"
+            real.mkdir()
+            link2 = Path(td) / "link2"
+            link1 = Path(td) / "link1"
+            link2.symlink_to(real)
+            link1.symlink_to(link2)
+            self.assertEqual(resolve_dir_safe(link1).resolve(), real.resolve())
         # Antigravity mode/workflow wrappers stripped cleanly
         ag = get_adapter("antigravity")
         ag_raw = (

@@ -2367,8 +2367,12 @@
     // 7. Strikethrough, Bold, Italic
     s = applyMdEmphasis(s);
 
-    // 8. Restore protected tokens
-    s = s.replace(/\u0000MDTOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || "");
+    // 8. Restore protected tokens iteratively (handles nested tokens such as [`commit`](https://...))
+    for (let pass = 0; pass < 8 && s.includes("\u0000MDTOK"); pass++) {
+      const next = s.replace(/\u0000MDTOK(\d+)\u0000/g, (_m, i) => tokens[Number(i)] ?? "");
+      if (next === s) break;
+      s = next;
+    }
     return s;
   }
 
@@ -4161,10 +4165,10 @@
         }
         renderModelPickerList(res.models || [], res.current_model || "", "");
       } else {
-        renderModelPickerList([], "", (res && (res.error || res.message)) || "读取模型列表失败");
+        renderModelPickerList([], "", (res && (res.error || res.message)) || t("model.load_failed"));
       }
     } catch (err) {
-      if (state.modelPickerOpen) renderModelPickerList([], "", "读取模型列表失败：" + err.message);
+      if (state.modelPickerOpen) renderModelPickerList([], "", t("model.load_failed") + ": " + err.message);
     }
   }
 
@@ -4178,7 +4182,7 @@
     if (!modelName || !state.activeBaseUrl) return;
     haptic("heavy");
     closeModelPicker();
-    showSnack(`正在切换模型为 ${modelName}…`, 2200);
+    showSnack(t("model.switching", { model: modelName }), 2200);
     try {
       const res = await apiJson("/api/composer/model", {
         method: "POST",
@@ -4194,13 +4198,13 @@
           state.composerState.current_model = finalModel;
         }
         renderComposerState();
-        showSnack(`已切换模型：${finalModel}`);
+        showSnack(t("model.switched", { model: finalModel }));
         setTimeout(() => fetchComposerState(true), 600);
       } else {
-        showSnack((res && (res.error || res.message)) || "切换模型失败", 4000);
+        showSnack((res && (res.error || res.message)) || t("model.switch_failed"), 4000);
       }
     } catch (err) {
-      showSnack("切换模型失败：" + err.message, 4000);
+      showSnack(t("model.switch_failed") + ": " + err.message, 4000);
     }
   }
 

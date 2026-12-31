@@ -340,14 +340,17 @@ def _strip_codex_image_tags(text: str) -> str:
 
 
 def _strip_codex_harness_injections(text: str) -> str:
-    """Remove Codex harness-injected mode/skill/context/attachment blocks."""
+    """Remove Codex harness-injected mode/skill/context/attachment blocks outside fenced code blocks."""
     if not text:
         return text
-    out = _CODEX_HARNESS_BLOCK_RE.sub("\n", text)
-    out = _CODEX_HARNESS_TAIL_RE.sub("", out)
-    out = _strip_codex_files_mentioned_header(out.lstrip())
-    out = _strip_codex_image_tags(out)
-    out = _CODEX_SKILL_LINK_RE.sub(r"\1", out)
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        seg = _CODEX_HARNESS_BLOCK_RE.sub("\n", parts[i])
+        seg = _CODEX_HARNESS_TAIL_RE.sub("", seg)
+        seg = _strip_codex_files_mentioned_header(seg.lstrip())
+        seg = _strip_codex_image_tags(seg)
+        parts[i] = _CODEX_SKILL_LINK_RE.sub(r"\1", seg)
+    out = "".join(parts)
     return re.sub(r"\n{3,}", "\n\n", out).strip()
 
 

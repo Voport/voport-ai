@@ -13,33 +13,45 @@ from pathlib import Path
 from typing import Any
 
 
-def resolve_dir_safe(p: Path) -> Path:
-    """Safely resolve a path and any symlink/NTFS-junction ancestor (guards against Windows WinError 448)."""
+def resolve_dir_safe(p: Path, max_hops: int = 4) -> Path:
+    """Safely resolve a path and chained symlink/NTFS-junction ancestors (guards against Windows WinError 448)."""
+    cur_path = p
+    visited: set[str] = set()
     try:
-        tail_parts: list[str] = []
-        cur = p
-        for _ in range(12):
-            try:
-                target = os.readlink(str(cur))
-            except OSError:
-                target = ""
-            if target:
-                if target.startswith("\\\\?\\UNC\\"):
-                    target = "//" + target[8:]
-                elif target.startswith("\\\\?\\"):
-                    target = target[4:]
-                tp = Path(target)
-                if not tp.is_absolute():
-                    tp = cur.parent / tp
-                return tp.joinpath(*reversed(tail_parts)) if tail_parts else tp
-            parent = cur.parent
-            if parent == cur:
+        for _ in range(max(1, max_hops)):
+            key = os.path.normcase(str(cur_path))
+            if key in visited:
                 break
-            tail_parts.append(cur.name)
-            cur = parent
+            visited.add(key)
+            tail_parts: list[str] = []
+            cur = cur_path
+            resolved_hop: Path | None = None
+            for _ in range(12):
+                try:
+                    target = os.readlink(str(cur))
+                except OSError:
+                    target = ""
+                if target:
+                    if target.startswith("\\\\?\\UNC\\"):
+                        target = "//" + target[8:]
+                    elif target.startswith("\\\\?\\"):
+                        target = target[4:]
+                    tp = Path(target)
+                    if not tp.is_absolute():
+                        tp = cur.parent / tp
+                    resolved_hop = tp.joinpath(*reversed(tail_parts)) if tail_parts else tp
+                    break
+                parent = cur.parent
+                if parent == cur:
+                    break
+                tail_parts.append(cur.name)
+                cur = parent
+            if resolved_hop is None or os.path.normcase(str(resolved_hop)) == key:
+                break
+            cur_path = resolved_hop
     except Exception:
         pass
-    return p
+    return cur_path
 
 _GENERIC_COMPOSER_PLACEHOLDERS: tuple[str, ...] = (
     "ask anything",
@@ -159,6 +171,14 @@ class AgentAdapter:
     ) -> bool:
         """Return True when a role=user transcript record is an Agent-generated
         synthetic/meta/compaction event that must be hidden from user history."""
+        return False
+
+    def is_interrupt_user_text(self, text: str) -> bool:
+        """Whether a user-role transcript line is an agent-emitted user-interrupt marker."""
+        return False
+
+    def is_aborted_result(self, obj: dict[str, Any]) -> bool:
+        """Whether a terminal `result` record represents a user-aborted turn rather than a failure."""
         return False
 
     def clean_assistant_text(self, text: str) -> str:

@@ -5427,6 +5427,42 @@ def make_handler(state: MobileCompanionState, http_port: int):
                 self.end_headers()
                 self.close_connection = True
                 return
+            if parsed.path.startswith("/m/"):
+                web_root = _resolve_web_app_dir()
+                if web_root is not None:
+                    rel = unquote(parsed.path[len("/m/"):]).lstrip("/") or "index.html"
+                    if ".." not in Path(rel).parts and not rel.startswith(("/", "\\")):
+                        try:
+                            target = (web_root / rel).resolve()
+                            target.relative_to(web_root)
+                            if target.is_file():
+                                ext = target.suffix.lower()
+                                mime_map = {
+                                    ".html": "text/html; charset=utf-8",
+                                    ".js": "application/javascript; charset=utf-8",
+                                    ".css": "text/css; charset=utf-8",
+                                    ".json": "application/json; charset=utf-8",
+                                    ".svg": "image/svg+xml",
+                                    ".png": "image/png",
+                                    ".jpg": "image/jpeg",
+                                    ".jpeg": "image/jpeg",
+                                    ".webp": "image/webp",
+                                    ".ttf": "font/ttf",
+                                    ".woff2": "font/woff2",
+                                    ".woff": "font/woff",
+                                    ".ico": "image/x-icon",
+                                }
+                                self.send_response(200)
+                                self.send_header("Content-Type", mime_map.get(ext, "application/octet-stream"))
+                                self.send_header("Content-Length", str(target.stat().st_size))
+                                self.send_header("X-Content-Type-Options", "nosniff")
+                                self.send_header("Referrer-Policy", "no-referrer")
+                                self.send_header("Connection", "close")
+                                self.end_headers()
+                                self.close_connection = True
+                                return
+                        except Exception:
+                            pass
             self.send_response(404)
             self.send_header("Connection", "close")
             self.end_headers()
