@@ -5713,6 +5713,118 @@
       "ja": "パスをコピー：{name}",
       "ko": "경로 복사됨: {name}",
       "es": "Ruta copiada: {name}"
+    },
+    "common.connect_pc_first": {
+      "zh-CN": "请先在设置中连接电脑",
+      "zh-TW": "請先在設定中連線電腦",
+      "en": "Please connect a computer in Settings first",
+      "ja": "先に設定でパソコンを接続してください",
+      "ko": "먼저 설정에서 컴퓨터를 연결해 주세요",
+      "es": "Conecta primero un ordenador en Ajustes"
+    },
+    "chat.uploading_images": {
+      "zh-CN": "图片正在上传中，请稍候完成后再发送",
+      "zh-TW": "圖片正在上傳中，請稍候完成後再發送",
+      "en": "Images are still uploading. Please wait before sending.",
+      "ja": "画像をアップロード中です。完了してから送信してください。",
+      "ko": "이미지를 업로드하는 중입니다. 완료 후 전송해 주세요.",
+      "es": "Las imágenes aún se están subiendo. Espera antes de enviar."
+    },
+    "chat.triggered_send": {
+      "zh-CN": "已在电脑端触发发送",
+      "zh-TW": "已在電腦端觸發發送",
+      "en": "Triggered send on computer",
+      "ja": "パソコン側で送信を実行しました",
+      "ko": "컴퓨터에서 전송을 실행했습니다",
+      "es": "Envío activado en el ordenador"
+    },
+    "new_sess.ready_toast": {
+      "zh-CN": "已就绪：发送后将在「{project}」下新开会话",
+      "zh-TW": "已就緒：發送後將在「{project}」下新開對話",
+      "en": "Ready: sending will start a new session in \"{project}\"",
+      "ja": "準備完了：送信すると「{project}」で新しいセッションを作成します",
+      "ko": "준비됨: 전송 시 \"{project}\"에 새 세션을 만듭니다",
+      "es": "Listo: al enviar se abrirá una nueva sesión en \"{project}\""
+    },
+    "model.title_current": {
+      "zh-CN": "当前模型：{model}（点击切换）",
+      "zh-TW": "目前模型：{model}（點擊切換）",
+      "en": "Current model: {model} (tap to switch)",
+      "ja": "現在のモデル：{model}（タップして切替）",
+      "ko": "현재 모델: {model} (탭하여 변경)",
+      "es": "Modelo actual: {model} (toca para cambiar)"
+    },
+    "model.title_switch": {
+      "zh-CN": "点击切换模型",
+      "zh-TW": "點擊切換模型",
+      "en": "Tap to switch model",
+      "ja": "タップしてモデルを切替",
+      "ko": "탭하여 모델 변경",
+      "es": "Toca para cambiar de modelo"
+    },
+    "chat.service_not_running": {
+      "zh-CN": "{agent} 后台服务未运行，请先在电脑端启动",
+      "zh-TW": "{agent} 後台服務未執行，請先在電腦端啟動",
+      "en": "{agent} background service is not running. Start it on your computer first.",
+      "ja": "{agent} のバックグラウンドサービスが起動していません。パソコン側で起動してください。",
+      "ko": "{agent} 백그라운드 서비스가 실행 중이 아닙니다. 컴퓨터에서 먼저 시작해 주세요.",
+      "es": "El servicio en segundo plano de {agent} no está en ejecución. Inícialo primero en el ordenador."
+    },
+    "voice.lightweight_hint": {
+      "zh-CN": "当前电脑处于轻量模式，请在电脑端 VoPort 窗口点击「一键下载离线语音模型」",
+      "zh-TW": "目前電腦處於輕量模式，請在電腦端 VoPort 視窗點擊「一鍵下載離線語音模型」",
+      "en": "This computer is in lightweight mode. Click \"Download Offline Voice Model\" in VoPort on desktop.",
+      "ja": "このパソコンは軽量モードです。デスクトップの VoPort で「オフライン音声モデルをダウンロード」を押してください。",
+      "ko": "이 컴퓨터는 라이트 모드입니다. 데스크톱 VoPort에서 오프라인 음성 모델을 다운로드해 주세요.",
+      "es": "Este ordenador está en modo ligero. Descarga el modelo de voz sin conexión en VoPort de escritorio."
+    },
+    "voice.use_native_mic": {
+      "zh-CN": "请在手机 App 中使用原生麦克风",
+      "zh-TW": "請在手機 App 中使用原生麥克風",
+      "en": "Please use the native microphone in the mobile app",
+      "ja": "モバイルアプリのネイティブマイクを使用してください",
+      "ko": "모바일 앱에서 기본 마이크를 사용해 주세요",
+      "es": "Usa el micrófono nativo en la aplicación móvil"
+    },
+    "voice.allow_mic_retry": {
+      "zh-CN": "请允许麦克风权限后再试",
+      "zh-TW": "請允許麥克風權限後再試",
+      "en": "Please allow microphone permission and try again",
+      "ja": "マイクの権限を許可してからもう一度お試しください",
+      "ko": "마이크 권한을 허용한 뒤 다시 시도해 주세요",
+      "es": "Permite el acceso al micrófono e inténtalo de nuevo"
+    },
+    "ip.done_desktop": {
+      "zh-CN": "已在桌面端完成操作",
+      "zh-TW": "已在桌面端完成操作",
+      "en": "Action completed on desktop",
+      "ja": "デスクトップ側で操作を完了しました",
+      "ko": "데스크톱에서 작업을 완료했습니다",
+      "es": "Acción completada en el escritorio"
+    },
+    "ip.pick_one_first": {
+      "zh-CN": "请先选择至少一个选项",
+      "zh-TW": "請先選擇至少一個選項",
+      "en": "Please select at least one option first",
+      "ja": "先に少なくとも1つの項目を選択してください",
+      "ko": "먼저 하나 이상의 옵션을 선택해 주세요",
+      "es": "Selecciona primero al menos una opción"
+    },
+    "ip.check_one_first": {
+      "zh-CN": "请先勾选至少一个选项",
+      "zh-TW": "請先勾選至少一個選項",
+      "en": "Please check at least one option first",
+      "ja": "先に少なくとも1つの項目にチェックを入れてください",
+      "ko": "먼저 하나 이상의 옵션을 체크해 주세요",
+      "es": "Marca primero al menos una opción"
+    },
+    "ip.submitted_reply": {
+      "zh-CN": "已提交回复",
+      "zh-TW": "已提交回覆",
+      "en": "Reply submitted",
+      "ja": "返信を送信しました",
+      "ko": "응답을 제출했습니다",
+      "es": "Respuesta enviada"
     }
   }
 }

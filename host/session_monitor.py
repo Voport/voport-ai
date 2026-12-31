@@ -2041,41 +2041,200 @@ def _collect_opencode(roots: list[Path], now_epoch: float) -> list[dict[str, Any
             con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=0.4)
             con.row_factory = sqlite3.Row
             tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-            tbl = "session" if "session" in tables else ("sessions" if "sessions" in tables else "")
+            tbl = (
+                "session_v2"
+                if "session_v2" in tables
+                else ("session" if "session" in tables else ("sessions" if "sessions" in tables else ""))
+            )
             if tbl:
                 cols = {r[1] for r in con.execute(f"PRAGMA table_info({tbl})").fetchall()}
                 upd_col = "time_updated" if "time_updated" in cols else ("updated_at" if "updated_at" in cols else "")
                 crt_col = "time_created" if "time_created" in cols else ("created_at" if "created_at" in cols else upd_col)
                 dir_col = "directory" if "directory" in cols else ("cwd" if "cwd" in cols else "")
+                has_v2_msgs = tbl == "session_v2" and "session_message" in tables and "session_part" in tables
                 if upd_col:
-                    q_cols = [c for c in ("id", "title", dir_col, crt_col, upd_col) if c and c in cols]
+                    extra_cols = [
+                        c
+                        for c in (
+                            "parent_id",
+                            "time_archived",
+                            "time_busy",
+                            "time_idle",
+                            "idle_outcome",
+                            "model",
+                            "tokens_input",
+                            "tokens_output",
+                            "tokens_reasoning",
+                            "tokens_cache_read",
+                            "cost",
+                        )
+                        if c in cols
+                    ]
+                    q_cols = [c for c in ("id", "title", dir_col, crt_col, upd_col, *extra_cols) if c and c in cols]
+                    where_parts: list[str] = []
+                    if "time_archived" in cols:
+                        where_parts.append("time_archived IS NULL")
+                    if "parent_id" in cols:
+                        where_parts.append("parent_id IS NULL")
+                    where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
                     rows = con.execute(
-                        f"SELECT {', '.join(q_cols)} FROM {tbl} ORDER BY {upd_col} DESC LIMIT ?",
+                        f"SELECT {', '.join(q_cols)} FROM {tbl} {where_sql} ORDER BY {upd_col} DESC LIMIT ?",
                         (MAX_FILES_PER_AGENT,),
                     ).fetchall()
                     for r in rows:
+                        rkeys = r.keys()
                         upd = _parse_iso_epoch(r[upd_col]) or 0.0
                         if (now_epoch - upd) > MAX_AGE_SECONDS:
                             continue
                         sid = str(r["id"])
                         seen_ids.add(sid)
                         crt = _parse_iso_epoch(r[crt_col]) if crt_col else upd
-                        title_raw = str(r["title"] or "") if "title" in r.keys() else ""
-                        cwd_val = str(r[dir_col] or "") if dir_col and dir_col in r.keys() else ""
-                        is_live = (now_epoch - upd) <= 45.0
+                        title_raw = str(r["title"] or "") if "title" in rkeys else ""
+                        cwd_val = str(r[dir_col] or "") if dir_col and dir_col in rkeys else ""
+
+                        # Authoritative v2 busy/idle/outcome state when available
+                        lifecycle = ""
+                        activity = ""
+                        idle_outcome = ""
+                        if "time_busy" in rkeys and "time_idle" in rkeys:
+                            t_busy = _parse_iso_epoch(r["time_busy"]) if r["time_busy"] is not None else 0.0
+                            t_idle = _parse_iso_epoch(r["time_idle"]) if r["time_idle"] is not None else 0.0
+                            idle_outcome = str(r["idle_outcome"] or "").strip().lower() if "idle_outcome" in rkeys else ""
+                            if t_busy and (not t_idle or t_busy > t_idle):
+                                lifecycle = "running"
+                                activity = "thinking"
+                            elif idle_outcome in ("failed", "error"):
+                                lifecycle = "failed"
+                                activity = "idle"
+                            else:
+                                lifecycle = "succeeded"
+                                activity = "idle"
+                        if not lifecycle:
+                            is_live = (now_epoch - upd) <= 45.0
+                            lifecycle = "running" if is_live else "succeeded"
+                            activity = "thinking" if is_live else "idle"
+
+                        model_name = ""
+                        if "model" in rkeys and r["model"]:
+                            raw_model = str(r["model"]).strip()
+                            try:
+                                m_obj = json.loads(raw_model)
+                                if isinstance(m_obj, dict):
+                                    pid = str(m_obj.get("providerID") or "").strip()
+                                    mid = str(m_obj.get("id") or m_obj.get("modelID") or "").strip()
+                                    model_name = f"{pid}/{mid}" if pid and mid else (mid or pid)
+                            except Exception:
+                                model_name = raw_model
+
+                        tk_in = int(r["tokens_input"] or 0) if "tokens_input" in rkeys else 0
+                        tk_out = int(r["tokens_output"] or 0) if "tokens_output" in rkeys else 0
+                        tk_reas = int(r["tokens_reasoning"] or 0) if "tokens_reasoning" in rkeys else 0
+                        tk_cached = int(r["tokens_cache_read"] or 0) if "tokens_cache_read" in rkeys else 0
+                        tokens_total = tk_in + tk_out + tk_reas
+                        token_usage = (
+                            {
+                                "input": tk_in,
+                                "output": tk_out + tk_reas,
+                                "cached": tk_cached,
+                                "total": tokens_total,
+                            }
+                            if tokens_total > 0
+                            else None
+                        )
+
+                        last_prompt = ""
+                        last_reply = ""
+                        last_error = ""
+                        if has_v2_msgs:
+                            try:
+                                u_row = con.execute(
+                                    "SELECT data FROM session_message WHERE session_id = ? AND type = 'user' "
+                                    "ORDER BY seq DESC, time_created DESC LIMIT 1",
+                                    (sid,),
+                                ).fetchone()
+                                if u_row and u_row[0]:
+                                    ud = json.loads(str(u_row[0]))
+                                    if isinstance(ud, dict):
+                                        last_prompt = str(ud.get("text") or "").strip()
+                                a_row = con.execute(
+                                    "SELECT id, data FROM session_message WHERE session_id = ? AND type = 'assistant' "
+                                    "ORDER BY seq DESC, time_created DESC LIMIT 1",
+                                    (sid,),
+                                ).fetchone()
+                                if a_row:
+                                    if a_row[1]:
+                                        try:
+                                            ad = json.loads(str(a_row[1]))
+                                            if isinstance(ad, dict):
+                                                if not model_name and isinstance(ad.get("model"), dict):
+                                                    pid = str(ad["model"].get("providerID") or "").strip()
+                                                    mid = str(ad["model"].get("id") or ad["model"].get("modelID") or "").strip()
+                                                    model_name = f"{pid}/{mid}" if pid and mid else (mid or pid)
+                                                err_obj = ad.get("error")
+                                                if isinstance(err_obj, dict):
+                                                    last_error = str(err_obj.get("message") or err_obj.get("type") or "").strip()
+                                        except Exception:
+                                            pass
+                                    if a_row[0]:
+                                        p_rows = con.execute(
+                                            "SELECT data FROM session_part WHERE message_id = ? AND type = 'text' "
+                                            "ORDER BY ordinal ASC",
+                                            (str(a_row[0]),),
+                                        ).fetchall()
+                                        chunks = []
+                                        for pr in p_rows:
+                                            if not pr[0]:
+                                                continue
+                                            pd = json.loads(str(pr[0]))
+                                            if isinstance(pd, dict):
+                                                pt = str(pd.get("text") or "").strip()
+                                                if pt:
+                                                    chunks.append(pt)
+                                        last_reply = "\n".join(chunks).strip()
+                                if not model_name:
+                                    ms_row = con.execute(
+                                        "SELECT data FROM session_message WHERE session_id = ? AND type = 'model-switched' "
+                                        "ORDER BY seq DESC, time_created DESC LIMIT 1",
+                                        (sid,),
+                                    ).fetchone()
+                                    if ms_row and ms_row[0]:
+                                        msd = json.loads(str(ms_row[0]))
+                                        if isinstance(msd, dict) and isinstance(msd.get("model"), dict):
+                                            pid = str(msd["model"].get("providerID") or "").strip()
+                                            mid = str(msd["model"].get("id") or msd["model"].get("modelID") or "").strip()
+                                            model_name = f"{pid}/{mid}" if pid and mid else (mid or pid)
+                            except Exception:
+                                pass
+
+                        is_live = lifecycle == "running"
+                        if is_live:
+                            latest_step = "OpenCode 会话活跃中…"
+                        elif last_reply:
+                            latest_step = last_reply
+                        elif lifecycle == "failed":
+                            latest_step = last_error or "OpenCode 执行出错"
+                        elif idle_outcome == "interrupted":
+                            latest_step = "Step interrupted"
+                        else:
+                            latest_step = "OpenCode 会话已保存"
                         results.append(
                             _make_record(
                                 session_id=sid,
                                 agent_id="opencode",
                                 project=_project_from_cwd(cwd_val, "OpenCode"),
-                                prompt=title_raw,
+                                prompt=last_prompt or title_raw,
                                 title_override=title_raw,
-                                latest_step="OpenCode 会话活跃中…" if is_live else "OpenCode 会话已保存",
-                                lifecycle="running" if is_live else "succeeded",
-                                activity="thinking" if is_live else "idle",
+                                latest_step=latest_step,
+                                reply_preview=last_reply,
+                                reply_raw=last_reply,
+                                lifecycle=lifecycle,
+                                activity=activity,
                                 started_at=crt or upd,
                                 updated_at=upd,
                                 now_epoch=now_epoch,
+                                model=model_name,
+                                cwd=cwd_val,
+                                token_usage=token_usage,
                             )
                         )
         except Exception:
@@ -2130,6 +2289,57 @@ def _collect_opencode(roots: list[Path], now_epoch: float) -> list[dict[str, Any
             )
         )
     return results
+
+
+def collect_opencode_projects(roots: list[Path]) -> list[dict[str, Any]]:
+    """Read known OpenCode projects (including empty projects with 0 sessions yet)."""
+    projects: list[dict[str, Any]] = []
+    seen_cwds: set[str] = set()
+    home_norm = os.path.normcase(os.path.normpath(str(Path.home())))
+    for root in roots:
+        db = root / "opencode.db"
+        if not db.is_file():
+            continue
+        con: sqlite3.Connection | None = None
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=0.4)
+            con.row_factory = sqlite3.Row
+            tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "project" not in tables:
+                continue
+            cols = {r[1] for r in con.execute("PRAGMA table_info(project)").fetchall()}
+            if "worktree" not in cols:
+                continue
+            where_sql = "WHERE time_archived IS NULL" if "time_archived" in cols else ""
+            ord_col = "time_active" if "time_active" in cols else ("time_updated" if "time_updated" in cols else "rowid")
+            name_expr = "name" if "name" in cols else "NULL AS name"
+            rows = con.execute(
+                f"SELECT worktree, {name_expr}, {ord_col} AS ts FROM project {where_sql} ORDER BY {ord_col} DESC LIMIT 50"
+            ).fetchall()
+            for r in rows:
+                wt = str(r["worktree"] or "").strip()
+                if not wt:
+                    continue
+                norm = os.path.normcase(os.path.normpath(wt))
+                if norm == home_norm or norm in seen_cwds:
+                    continue
+                seen_cwds.add(norm)
+                proj_name = str(r["name"] or "").strip() or _project_from_cwd(wt, "OpenCode")
+                ts_val = _parse_iso_epoch(r["ts"]) or 0.0
+                projects.append({
+                    "name": proj_name,
+                    "cwd": wt,
+                    "updated_at_epoch": ts_val,
+                })
+        except Exception:
+            pass
+        finally:
+            if con is not None:
+                try:
+                    con.close()
+                except Exception:
+                    pass
+    return projects
 
 
 # ==================== 7. CLAUDE & GENERIC JSONL (Claude / Claude Desktop / OpenClaw / Grok / Kimi / MCode / DSH / Copilot / WorkBuddy / CodeBuddy / ZCode) ====================
@@ -3105,6 +3315,7 @@ def collect_local_sessions(
             roots[aid] = [val] if isinstance(val, Path) else list(val)
 
     sessions: list[dict[str, Any]] = []
+    agent_projects: dict[str, list[dict[str, Any]]] = {}
 
     for aid, spec in AGENT_SPECS.items():
         agent_roots = roots.get(aid, [])
@@ -3214,6 +3425,9 @@ def collect_local_sessions(
 
         elif parser == "opencode":
             sessions.extend(_collect_opencode(agent_roots, now))
+            oc_projs = collect_opencode_projects(agent_roots)
+            if oc_projs:
+                agent_projects["opencode"] = oc_projs
 
         elif aid == "dsh":
             sessions.extend(_collect_dsh_sessions(agent_roots, now))
@@ -3283,6 +3497,7 @@ def collect_local_sessions(
             "by_agent": by_agent,
         },
         "sessions": sessions,
+        "agent_projects": agent_projects,
     }
 
 

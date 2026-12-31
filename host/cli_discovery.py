@@ -26,6 +26,7 @@ _WIN_REGISTRY_KEYWORDS: dict[str, tuple[str, ...]] = {
     "dsh": ("deepseek harness", "deepseek"),
     "grokbuild": ("grok bot", "grok"),
     "muse": ("muse",),
+    "opencode": ("opencode", "open code"),
 }
 
 _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
@@ -38,6 +39,7 @@ _WIN_APP_EXE_NAMES: dict[str, tuple[str, ...]] = {
     "dsh": ("deepseek harness.exe", "deepseek-harness.exe", "deepseek.exe", "dsh.exe"),
     "grokbuild": ("grok bot.exe", "grok.exe"),
     "muse": ("muse.exe",),
+    "opencode": ("opencode.exe",),
 }
 
 

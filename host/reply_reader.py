@@ -1099,10 +1099,14 @@ def _read_opencode_full_turns(raw_sid: str, home: Path) -> list[dict[str, Any]]:
     """Read conversation turns from OpenCode's read-only SQLite opencode.db."""
     if not raw_sid:
         return []
-    candidates = [
+    candidates: list[Path] = []
+    xdg_data = (os.environ.get("XDG_DATA_HOME") or "").strip()
+    if xdg_data and home == Path.home():
+        candidates.append(Path(xdg_data).expanduser() / "opencode" / "opencode.db")
+    candidates.extend([
         home / ".local" / "share" / "opencode" / "opencode.db",
         home / ".opencode" / "opencode.db",
-    ]
+    ])
     db_path = next((p for p in candidates if p.is_file()), None)
     if db_path is None:
         return []
@@ -1112,27 +1116,48 @@ def _read_opencode_full_turns(raw_sid: str, home: Path) -> list[dict[str, Any]]:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=0.6)
         conn.row_factory = sqlite3.Row
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-        msg_tbl = "message" if "message" in tables else ("messages" if "messages" in tables else "")
+        msg_tbl = (
+            "session_message"
+            if "session_message" in tables
+            else ("message" if "message" in tables else ("messages" if "messages" in tables else ""))
+        )
         if not msg_tbl:
             return []
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({msg_tbl})").fetchall()}
         if "session_id" not in cols:
             return []
         ts_col = "time_created" if "time_created" in cols else ("created_at" if "created_at" in cols else "")
-        order_sql = f"ORDER BY {ts_col} ASC, rowid ASC" if ts_col else "ORDER BY rowid ASC"
+        if "seq" in cols and ts_col:
+            order_sql = f"ORDER BY seq ASC, {ts_col} ASC, rowid ASC"
+        elif ts_col:
+            order_sql = f"ORDER BY {ts_col} ASC, rowid ASC"
+        else:
+            order_sql = "ORDER BY rowid ASC"
         rows = conn.execute(f"SELECT * FROM {msg_tbl} WHERE session_id = ? {order_sql}", (raw_sid,)).fetchall()
-        part_tbl = "part" if "part" in tables else ("parts" if "parts" in tables else "")
+        part_tbl = (
+            "session_part"
+            if "session_part" in tables
+            else ("part" if "part" in tables else ("parts" if "parts" in tables else ""))
+        )
         parts_by_msg: dict[str, list[str]] = {}
         if part_tbl and "id" in cols:
             pcols = {r[1] for r in conn.execute(f"PRAGMA table_info({part_tbl})").fetchall()}
             if "message_id" in pcols:
                 p_ts = "time_created" if "time_created" in pcols else ("created_at" if "created_at" in pcols else "")
-                p_ord = f"ORDER BY {p_ts} ASC, rowid ASC" if p_ts else "ORDER BY rowid ASC"
+                if "ordinal" in pcols:
+                    p_ord = "ORDER BY ordinal ASC, rowid ASC"
+                elif p_ts:
+                    p_ord = f"ORDER BY {p_ts} ASC, rowid ASC"
+                else:
+                    p_ord = "ORDER BY rowid ASC"
                 p_where = "WHERE session_id = ?" if "session_id" in pcols else ""
                 p_params = (raw_sid,) if p_where else ()
                 for pr in conn.execute(f"SELECT * FROM {part_tbl} {p_where} {p_ord}", p_params).fetchall():
                     mid = str(pr["message_id"] or "")
                     if not mid:
+                        continue
+                    if "type" in pcols and str(pr["type"] or "").lower() not in ("", "text", "output_text", "input_text"):
+                        # Skip reasoning / internal tool parts so replies stay clean
                         continue
                     ptxt = ""
                     if "text" in pcols and pr["text"]:
@@ -1149,12 +1174,32 @@ def _read_opencode_full_turns(raw_sid: str, home: Path) -> list[dict[str, Any]]:
                     if ptxt:
                         parts_by_msg.setdefault(mid, []).append(ptxt)
         for r in rows:
-            role_raw = str(r["role"] or "") if "role" in cols else ""
+            role_raw = ""
+            if "type" in cols and r["type"]:
+                mtype = str(r["type"]).strip().lower()
+                if mtype in (
+                    "idle",
+                    "system",
+                    "meta",
+                    "status",
+                    "model-switched",
+                    "location-switched",
+                    "agent-switched",
+                    "compaction",
+                    "revert",
+                ):
+                    continue
+                role_raw = mtype
+            elif "role" in cols and r["role"]:
+                role_raw = str(r["role"]).strip().lower()
             txt = ""
             if "content" in cols and r["content"]:
                 txt = str(r["content"]).strip()
             elif "text" in cols and r["text"]:
                 txt = str(r["text"]).strip()
+            end_ts = None
+            err_fallback = ""
+            file_paths: list[str] = []
             if "data" in cols and r["data"]:
                 try:
                     md = json.loads(str(r["data"]))
@@ -1163,25 +1208,71 @@ def _read_opencode_full_turns(raw_sid: str, home: Path) -> list[dict[str, Any]]:
                             role_raw = str(md.get("role") or "")
                         if not txt:
                             txt = str(md.get("text") or md.get("content") or "").strip()
+                        t_obj = md.get("time")
+                        if isinstance(t_obj, dict) and t_obj.get("completed") is not None:
+                            end_ts = _parse_iso_epoch(t_obj.get("completed"))
+                        if role_raw.lower() == "synthetic":
+                            # OpenCode v2 /goal emits a `synthetic` harness message containing
+                            # <untrusted_objective>...</untrusted_objective>. Surface it as a
+                            # clean user `/goal` turn and hide internal boilerplate.
+                            m_goal = re.search(
+                                r"<untrusted_objective>\s*(.*?)\s*</untrusted_objective>",
+                                txt,
+                                flags=re.DOTALL | re.IGNORECASE,
+                            )
+                            if m_goal and m_goal.group(1).strip():
+                                role_raw = "user"
+                                txt = f"/goal {m_goal.group(1).strip()}"
+                            else:
+                                continue
+                        if role_raw.lower() == "user" and isinstance(md.get("files"), list):
+                            from urllib.parse import urlparse
+                            from urllib.request import url2pathname
+
+                            for fobj in md["files"]:
+                                if not isinstance(fobj, dict):
+                                    continue
+                                src = fobj.get("source")
+                                uri = str((src.get("uri") if isinstance(src, dict) else "") or fobj.get("uri") or "").strip()
+                                if uri.startswith("file://"):
+                                    parsed_u = urlparse(uri)
+                                    fpath = url2pathname(parsed_u.path)
+                                    if fpath and fpath not in file_paths:
+                                        file_paths.append(fpath)
+                        if role_raw.lower() != "user" and str(md.get("finish") or "").lower() == "error":
+                            err_obj = md.get("error")
+                            if isinstance(err_obj, dict):
+                                err_fallback = str(err_obj.get("message") or err_obj.get("type") or "").strip()
                 except Exception:
                     pass
+            if role_raw.lower() == "synthetic":
+                continue
             if not txt and "id" in cols:
                 mid = str(r["id"] or "")
                 if mid in parts_by_msg:
                     txt = "\n\n".join(parts_by_msg[mid]).strip()
+            if file_paths and "参考附件路径：" not in txt:
+                att_block = "参考附件路径：\n" + "\n".join(f"- {fp}" for fp in file_paths)
+                txt = f"{txt}\n\n{att_block}".strip() if txt else att_block
+            if not txt and err_fallback:
+                txt = err_fallback
             if not txt:
                 continue
             role = "user" if role_raw.lower() == "user" else "assistant"
             ts = _parse_iso_epoch(r[ts_col]) if ts_col and r[ts_col] is not None else None
             if turns and turns[-1]["role"] == role:
                 turns[-1]["text"] += "\n\n" + txt
-                if ts is not None:
+                if end_ts is not None:
+                    turns[-1]["ts"] = end_ts
+                elif ts is not None:
                     turns[-1]["ts"] = ts
             else:
                 entry: dict[str, Any] = {"role": role, "text": txt}
                 if ts is not None:
-                    entry["ts"] = ts
                     entry["start_ts"] = ts
+                    entry["ts"] = end_ts if end_ts is not None else ts
+                elif end_ts is not None:
+                    entry["ts"] = end_ts
                 turns.append(entry)
     except Exception:
         return []

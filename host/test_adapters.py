@@ -576,6 +576,238 @@ class TestAgentAdapters(unittest.TestCase):
             )
             self.assertIsNone(codex.parse_pending_question_file(rollout))
 
+    def test_opencode_adapter_capabilities_and_model_parsing(self):
+        from adapters import get_adapter
+        from adapters.opencode import parse_model_ref
+
+        adapter = get_adapter("opencode")
+        self.assertEqual(adapter.agent_id, "opencode")
+        caps = adapter.capabilities_dict()
+        self.assertEqual(caps["skill_trigger"], "/")
+        self.assertTrue(caps["supports_project_new_session"])
+        self.assertFalse(caps["sidebar_switchable"])
+        self.assertTrue(caps["allow_cli_fallback_when_desktop_stopped"])
+        self.assertIn("compact", caps["native_modes"])
+        self.assertEqual(parse_model_ref({"providerID": "opencode", "id": "big-pickle"}), ("opencode", "big-pickle"))
+        self.assertEqual(parse_model_ref("anthropic/claude-sonnet-4#high"), ("anthropic", "claude-sonnet-4"))
+        self.assertEqual(parse_model_ref("deepseek-v4.1-flash-free"), ("opencode", "deepseek-v4.1-flash-free"))
+        self.assertEqual(adapter.session_deeplink_url("ses_abc"), "opencode://session/ses_abc")
+
+    def test_opencode_extract_file_attachments_and_permission_reply(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from adapters.opencode import OpenCodeAdapter, extract_file_attachments
+
+        with tempfile.TemporaryDirectory() as td:
+            img = Path(td) / "shot.png"
+            img.write_bytes(b"\x89PNG\r\n\x1a\n")
+            text = f"帮我看看这张图\n\n参考附件路径：\n- {img}\n- /nonexistent/file.txt"
+            cleaned, files = extract_file_attachments(text)
+            self.assertIn("帮我看看这张图", cleaned)
+            self.assertIn("/nonexistent/file.txt", cleaned)
+            self.assertEqual(len(files), 1)
+            self.assertTrue(files[0]["uri"].startswith("file://"))
+            self.assertEqual(files[0]["name"], "shot.png")
+
+            adapter = OpenCodeAdapter()
+            with patch.object(adapter, "api_request", return_value={"ok": True}) as mock_req:
+                res = adapter.reply_permission("opencode:ses_1", "req_9", "allow")
+                self.assertTrue(res["ok"])
+                mock_req.assert_called_once()
+                args, kwargs = mock_req.call_args
+                self.assertEqual(args, ("POST", "/api/session/ses_1/permission/req_9/reply"))
+                self.assertEqual(kwargs["body"], {"decision": "once"})
+
+    def test_opencode_create_session_uses_location_directory(self):
+        from unittest.mock import patch
+        from adapters.opencode import OpenCodeAdapter
+
+        adapter = OpenCodeAdapter()
+        with patch.object(
+            adapter,
+            "api_request",
+            return_value={"ok": True, "data": {"data": {"id": "ses_proj_1", "projectID": "p1"}}},
+        ) as mock_req:
+            res = adapter.create_session(directory="/tmp/AI-Passport", title="New Chat")
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["session_id"], "ses_proj_1")
+            args, kwargs = mock_req.call_args
+            self.assertEqual(args, ("POST", "/api/session"))
+            self.assertNotIn("directory", kwargs["body"])
+            self.assertEqual(kwargs["body"]["location"], {"directory": "/tmp/AI-Passport"})
+            self.assertEqual(kwargs["body"]["title"], "New Chat")
+
+    def test_opencode_native_modes_commands_and_skills_routing(self):
+        from unittest.mock import patch
+        from adapters.opencode import OpenCodeAdapter
+
+        adapter = OpenCodeAdapter()
+        with patch.object(adapter, "api_request", return_value={"ok": True, "data": {}}) as mock_req:
+            adapter.send_prompt("opencode:ses_1", "", skills=["/compact"])
+            self.assertEqual(mock_req.call_args.args, ("POST", "/api/session/ses_1/compact"))
+
+        with patch.object(adapter, "api_request", return_value={"ok": True, "data": {}}) as mock_req:
+            adapter.send_prompt("opencode:ses_1", "设计方案", skills=["/plan"])
+            self.assertEqual(mock_req.call_count, 2)
+            self.assertEqual(mock_req.call_args_list[0].args, ("POST", "/api/session/ses_1/agent"))
+            self.assertEqual(mock_req.call_args_list[0].kwargs["body"], {"agent": "plan"})
+            self.assertEqual(mock_req.call_args_list[1].args, ("POST", "/api/session/ses_1/prompt"))
+            self.assertEqual(mock_req.call_args_list[1].kwargs["body"]["text"], "设计方案")
+
+        with patch.object(adapter, "api_request", return_value={"ok": True, "data": {}}) as mock_req:
+            adapter.send_prompt("opencode:ses_1", "fix tests", skills=["/goal"])
+            self.assertEqual(mock_req.call_args.args, ("POST", "/api/session/ses_1/command"))
+            self.assertEqual(mock_req.call_args.kwargs["body"]["name"], "goal")
+            self.assertEqual(mock_req.call_args.kwargs["body"]["text"], "fix tests")
+
+        with patch.object(adapter, "api_request", return_value={"ok": True, "data": {}}) as mock_req:
+            adapter.send_prompt("opencode:ses_1", "explain config", skills=["/opencode"])
+            self.assertEqual(mock_req.call_args.args, ("POST", "/api/session/ses_1/prompt"))
+            self.assertEqual(mock_req.call_args.kwargs["body"]["skills"], [{"id": "opencode"}])
+
+    def test_opencode_pending_permission_resources_and_form(self):
+        from unittest.mock import patch
+        from adapters.opencode import OpenCodeAdapter
+
+        adapter = OpenCodeAdapter()
+
+        def fake_perm(method, path, **kwargs):
+            if path == "/api/session/ses_1/permission":
+                return {
+                    "ok": True,
+                    "data": {
+                        "data": [{
+                            "id": "perm_1",
+                            "sessionID": "ses_1",
+                            "action": "shell",
+                            "resources": ["rm -rf tmp"],
+                            "message": "Run command?",
+                        }]
+                    },
+                }
+            return {"ok": True, "data": {"data": []}}
+
+        with patch.object(adapter, "api_request", side_effect=fake_perm):
+            found = adapter.find_pending_prompt("opencode:ses_1")
+            self.assertIsNotNone(found)
+            self.assertEqual(found["request_id"], "perm_1")
+            self.assertIn("rm -rf tmp", found["title"])
+            self.assertIn("shell", found["title"])
+
+        def fake_form(method, path, **kwargs):
+            if path == "/api/session/ses_1/form":
+                return {
+                    "ok": True,
+                    "data": {
+                        "data": [{
+                            "id": "form_7",
+                            "sessionID": "ses_1",
+                            "title": "Web Search",
+                            "fields": [
+                                {"key": "secret_hidden", "type": "string", "hidden": True},
+                                {"key": "ext_link", "type": "external", "url": "https://example.com"},
+                                {
+                                    "key": "provider",
+                                    "title": "Choose provider",
+                                    "type": "string",
+                                    "options": [
+                                        {"label": "Allow search via Exa", "value": "exa"},
+                                        {"label": "Choose another provider", "value": "other"},
+                                        {"label": "Disable web search", "value": "none"},
+                                    ],
+                                },
+                                {"key": "persist", "title": "Remember choice", "type": "boolean"},
+                            ],
+                        }]
+                    },
+                }
+            return {"ok": True, "data": {"data": []}}
+
+        with patch.object(adapter, "api_request", side_effect=fake_form):
+            found_f = adapter.find_pending_prompt("opencode:ses_1")
+            self.assertIsNotNone(found_f)
+            self.assertEqual(found_f["source"], "opencode_form")
+            self.assertEqual(found_f["form_id"], "form_7")
+            self.assertEqual(found_f["kind"], "choice")
+            self.assertEqual(len(found_f["questions"]), 2)
+            self.assertEqual(found_f["questions"][0]["id"], "provider")
+            self.assertEqual(found_f["questions"][0]["index"], 0)
+            self.assertEqual([o["index"] for o in found_f["options"]], [0, 1, 2])
+            self.assertEqual(found_f["questions"][1]["id"], "persist")
+            self.assertEqual(found_f["questions"][1]["field_type"], "boolean")
+            self.assertEqual([o["index"] for o in found_f["questions"][1]["options"]], [0, 1])
+
+        with patch.object(adapter, "api_request", return_value={"ok": True}) as mock_req:
+            rr = adapter.reply_form("opencode:ses_1", "form_7", {"env": "stg"})
+            self.assertTrue(rr["ok"])
+            self.assertEqual(mock_req.call_args.args, ("POST", "/api/session/ses_1/form/form_7/reply"))
+            self.assertEqual(mock_req.call_args.kwargs["body"], {"answer": {"env": "stg"}})
+
+    def test_opencode_sse_event_state_machine_and_caches(self):
+        from adapters.opencode import OpenCodeAdapter
+
+        adapter = OpenCodeAdapter()
+        seen: list[tuple[str, str]] = []
+        adapter._on_event_cb = lambda et, sid: seen.append((et, sid))
+        adapter._sse_connected = True
+        adapter._sse_hydrated = True
+
+        # Active lifecycle
+        adapter._apply_sse_event({"type": "session.execution.started", "data": {"sessionID": "ses_a"}})
+        self.assertEqual(adapter.get_active_session_ids(), {"ses_a"})
+        adapter._apply_sse_event({"type": "session.model.selected", "data": {"sessionID": "ses_a", "model": {"providerID": "opencode", "id": "hy4-flash-free"}}})
+        self.assertEqual(adapter.get_cached_session_model("opencode:ses_a"), "opencode/hy4-flash-free")
+
+        # Permission asked -> replied via SSE (0ms cache read)
+        adapter._apply_sse_event({
+            "type": "permission.asked",
+            "data": {"id": "per_1", "sessionID": "ses_a", "action": "read", "resources": ["a.env"]},
+        })
+        p = adapter.find_pending_prompt("opencode:ses_a")
+        self.assertIsNotNone(p)
+        self.assertEqual(p["request_id"], "per_1")
+        adapter._apply_sse_event({
+            "type": "permission.replied",
+            "data": {"requestID": "per_1", "sessionID": "ses_a", "reply": "once"},
+        })
+
+        # Form created -> cancelled via SSE
+        adapter._apply_sse_event({
+            "type": "form.created",
+            "data": {
+                "form": {
+                    "id": "frm_1",
+                    "sessionID": "ses_a",
+                    "title": "Pick",
+                    "fields": [{"key": "choice", "title": "Pick one", "type": "string", "options": [{"value": "x", "label": "X"}]}],
+                }
+            },
+        })
+        f = adapter.find_pending_prompt("opencode:ses_a")
+        self.assertIsNotNone(f)
+        self.assertEqual(f["form_id"], "frm_1")
+        self.assertEqual(f["options"][0]["index"], 0)
+        adapter._apply_sse_event({"type": "form.cancelled", "data": {"id": "frm_1", "sessionID": "ses_a"}})
+
+        # Catalog invalidation events
+        adapter._models_cache = (999999.0, [{"id": "old"}])
+        adapter._skills_cache = (999999.0, [{"id": "old"}])
+        adapter._mcps_cache = (999999.0, [{"id": "old"}])
+        adapter._apply_sse_event({"type": "model.updated", "data": {}})
+        adapter._apply_sse_event({"type": "skill.updated", "data": {}})
+        adapter._apply_sse_event({"type": "mcp.status.changed", "data": {}})
+        self.assertIsNone(adapter._models_cache)
+        self.assertIsNone(adapter._skills_cache)
+        self.assertIsNone(adapter._mcps_cache)
+
+        # Idle + delete cleanup
+        adapter._apply_sse_event({"type": "session.idle", "data": {"sessionID": "ses_a"}})
+        self.assertEqual(adapter.get_active_session_ids(), set())
+        adapter._apply_sse_event({"type": "session.deleted", "data": {"sessionID": "ses_a"}})
+        self.assertEqual(adapter.get_cached_session_model("ses_a"), "")
+        self.assertGreaterEqual(len(seen), 10)
+
 
 if __name__ == "__main__":
     unittest.main()

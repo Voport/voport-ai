@@ -5,6 +5,7 @@ from adapters.antigravity import AntigravityAdapter
 from adapters.base import AgentAdapter, AgentCapabilities
 from adapters.claude import ClaudeCodeAdapter, ClaudeDesktopAdapter
 from adapters.codex import CodexAdapter
+from adapters.opencode import OpenCodeAdapter
 from adapters.workbuddy import CodeBuddyAdapter, WorkBuddyAIAdapter, WorkBuddyAdapter
 
 _GENERIC_ADAPTER = AgentAdapter()
@@ -17,6 +18,7 @@ _REGISTRY: dict[str, AgentAdapter] = {
     "codebuddy": CodeBuddyAdapter(),
     "claude": ClaudeCodeAdapter(),
     "claude-desktop": ClaudeDesktopAdapter(),
+    "opencode": OpenCodeAdapter(),
 }
 
 
@@ -37,6 +39,7 @@ __all__ = [
     "ClaudeDesktopAdapter",
     "CodeBuddyAdapter",
     "CodexAdapter",
+    "OpenCodeAdapter",
     "WorkBuddyAdapter",
     "WorkBuddyAIAdapter",
     "get_adapter",

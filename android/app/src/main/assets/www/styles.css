@@ -1026,11 +1026,11 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   overflow: hidden;
 }
 #composeNewProjBadge {
-  max-width: 100%;
+  max-width: 58%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex-shrink: 1;
+  flex-shrink: 0;
 }
 .compose-target-right [hidden] {
   display: none !important;
@@ -1541,11 +1541,19 @@ body.vp-boot-active .conn-pill[data-state="connecting"] .conn-loader { display: 
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 124px;
+  max-width: 152px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
+}
+.reader-model-pill #readerModelLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-model-pill > span:last-child {
+  flex-shrink: 0;
 }
 .reader-model-pill[hidden] { display: none; }
 #replyReaderDrawer.is-immersive-chat {

@@ -1849,6 +1849,208 @@ class TestWorkbuddyAutomationGrouping(unittest.TestCase):
             self.assertEqual(full["turns"][1]["role"], "assistant")
             self.assertEqual(full["turns"][1]["text"], "已完成路由拆分并通过单测。")
 
+    def test_opencode_v2_sessions_and_full_reply_reader(self):
+        import sqlite3
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            oc_dir = home / ".local" / "share" / "opencode"
+            oc_dir.mkdir(parents=True)
+            db = oc_dir / "opencode.db"
+            con = sqlite3.connect(str(db))
+            con.execute(
+                "CREATE TABLE session_v2 ("
+                "id TEXT, parent_id TEXT, title TEXT, directory TEXT, model TEXT, "
+                "tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, "
+                "time_created INTEGER, time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, "
+                "idle_outcome TEXT, time_archived INTEGER)"
+            )
+            con.execute(
+                "CREATE TABLE session_message ("
+                "id TEXT, session_id TEXT, type TEXT, seq INTEGER, "
+                "time_created INTEGER, time_updated INTEGER, data TEXT)"
+            )
+            con.execute(
+                "CREATE TABLE session_part ("
+                "message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, "
+                "time_created INTEGER, time_updated INTEGER, data TEXT)"
+            )
+            now_ms = int(time.time() * 1000)
+            model_json = json.dumps({"id": "deepseek-v4.1-flash-free", "providerID": "opencode"})
+            # Succeeded top-level session
+            con.execute(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ses-ok", None, "Greeting", "/tmp/proj", model_json, 100, 20, 10, now_ms - 5000, now_ms - 1000, now_ms - 4000, now_ms - 1000, "succeeded", None),
+            )
+            # Currently busy session
+            con.execute(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ses-busy", None, "Refactoring", "/tmp/proj", model_json, 50, 5, 0, now_ms - 5000, now_ms - 500, now_ms - 500, now_ms - 4000, None, None),
+            )
+            # Archived session (should be excluded)
+            con.execute(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ses-arch", None, "Old", "/tmp/proj", model_json, 0, 0, 0, now_ms - 9000, now_ms - 8000, None, None, "succeeded", now_ms - 7000),
+            )
+            # Child sub-agent session (should be excluded)
+            con.execute(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ses-child", "ses-ok", "Sub", "/tmp/proj", model_json, 0, 0, 0, now_ms - 3000, now_ms - 2000, None, None, "succeeded", None),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m1", "ses-ok", "user", 1, now_ms - 4000, now_ms - 4000, json.dumps({"text": "nihao"})),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m2", "ses-ok", "assistant", 2, now_ms - 3500, now_ms - 1000, json.dumps({"time": {"completed": now_ms - 1000}})),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m3", "ses-ok", "idle", 3, now_ms - 1000, now_ms - 1000, json.dumps({"outcome": "succeeded"})),
+            )
+            # Reasoning part should be excluded from reply text
+            con.execute(
+                "INSERT INTO session_part VALUES (?,?,?,?,?,?,?)",
+                ("m2", "ses-ok", 0, "reasoning", now_ms - 3400, now_ms - 3000, json.dumps({"type": "reasoning", "text": "internal thought"})),
+            )
+            con.execute(
+                "INSERT INTO session_part VALUES (?,?,?,?,?,?,?)",
+                ("m2", "ses-ok", 1, "text", now_ms - 2900, now_ms - 1000, json.dumps({"type": "text", "text": "你好！有什么可以帮你的吗？"})),
+            )
+            con.commit()
+            con.close()
+
+            recs = sm._collect_opencode([oc_dir], time.time())
+            by_id = {r["raw_session_id"]: r for r in recs}
+            self.assertEqual(set(by_id.keys()), {"ses-ok", "ses-busy"})
+            self.assertEqual(by_id["ses-ok"]["lifecycle"], "succeeded")
+            self.assertEqual(by_id["ses-ok"]["model"], "opencode/deepseek-v4.1-flash-free")
+            self.assertEqual(by_id["ses-ok"]["token_usage"]["total"], 130)
+            self.assertEqual(by_id["ses-ok"]["reply_preview"], "你好！有什么可以帮你的吗？")
+            self.assertEqual(by_id["ses-busy"]["lifecycle"], "running")
+
+            full = rr.get_session_full_reply("opencode:ses-ok", max_turns=3, home=home)
+            self.assertTrue(full["ok"])
+            self.assertEqual(len(full["turns"]), 2)
+            self.assertEqual(full["turns"][0]["text"], "nihao")
+            self.assertEqual(full["turns"][1]["text"], "你好！有什么可以帮你的吗？")
+            self.assertNotIn("internal thought", full["turns"][1]["text"])
+
+    def test_opencode_empty_projects_in_collect_local_sessions(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as td:
+            oc_dir = Path(td) / "opencode"
+            oc_dir.mkdir()
+            db = oc_dir / "opencode.db"
+            con = sqlite3.connect(str(db))
+            con.execute(
+                "CREATE TABLE project (id TEXT, worktree TEXT, name TEXT, time_active INTEGER, time_archived INTEGER)"
+            )
+            con.execute("INSERT INTO project VALUES ('p1', '/tmp/my-empty-proj', NULL, 200, NULL)")
+            con.execute("INSERT INTO project VALUES ('p2', '/tmp/archived-proj', 'Arch', 300, 100)")
+            con.execute("INSERT INTO project VALUES ('p3', ?, 'Home', 400, NULL)", (str(Path.home()),))
+            con.commit()
+            con.close()
+
+            projs = sm.collect_opencode_projects([oc_dir])
+            self.assertEqual(len(projs), 1)
+            self.assertEqual(projs[0]["name"], "my-empty-proj")
+            self.assertEqual(projs[0]["cwd"], "/tmp/my-empty-proj")
+
+            res = sm.collect_local_sessions(agent_dirs={"opencode": oc_dir}, limit=10)
+            self.assertIn("opencode", res["agent_projects"])
+            self.assertEqual(res["agent_projects"]["opencode"][0]["name"], "my-empty-proj")
+
+    def test_opencode_v2_model_fallback_interrupted_and_file_attachments(self):
+        import sqlite3
+        import reply_reader as rr
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            oc_dir = home / ".local" / "share" / "opencode"
+            oc_dir.mkdir(parents=True)
+            img = home / "demo.png"
+            img.write_bytes(b"\x89PNG\r\n\x1a\n")
+            db = oc_dir / "opencode.db"
+            con = sqlite3.connect(str(db))
+            con.execute(
+                "CREATE TABLE session_v2 ("
+                "id TEXT, parent_id TEXT, title TEXT, directory TEXT, model TEXT, "
+                "tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, "
+                "time_created INTEGER, time_updated INTEGER, time_busy INTEGER, time_idle INTEGER, "
+                "idle_outcome TEXT, time_archived INTEGER)"
+            )
+            con.execute(
+                "CREATE TABLE session_message ("
+                "id TEXT, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT)"
+            )
+            con.execute(
+                "CREATE TABLE session_part ("
+                "message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, time_created INTEGER, time_updated INTEGER, data TEXT)"
+            )
+            now_ms = int(time.time() * 1000)
+            con.execute(
+                "INSERT INTO session_v2 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("ses-int", None, "Stopped", "/tmp/proj", None, 10, 2, 0, now_ms - 5000, now_ms - 1000, now_ms - 4000, now_ms - 1000, "interrupted", None),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m0", "ses-int", "model-switched", 1, now_ms - 4500, now_ms - 4500, json.dumps({"model": {"providerID": "opencode", "id": "big-pickle"}})),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m1", "ses-int", "user", 2, now_ms - 4000, now_ms - 4000, json.dumps({
+                    "text": "look at this",
+                    "files": [{"source": {"type": "uri", "uri": img.as_uri()}, "name": "demo.png"}],
+                })),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m2", "ses-int", "assistant", 3, now_ms - 3500, now_ms - 1000, json.dumps({
+                    "model": {"providerID": "opencode", "id": "big-pickle"},
+                    "finish": "error",
+                    "error": {"type": "aborted", "message": "Step interrupted"},
+                })),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m3", "ses-int", "idle", 4, now_ms - 1000, now_ms - 1000, json.dumps({"outcome": "interrupted"})),
+            )
+            con.commit()
+            con.close()
+
+            recs = sm._collect_opencode([oc_dir], time.time())
+            self.assertEqual(len(recs), 1)
+            self.assertEqual(recs[0]["model"], "opencode/big-pickle")
+            self.assertEqual(recs[0]["latest_step"], "Step interrupted")
+
+            full = rr.get_session_full_reply("opencode:ses-int", max_turns=3, home=home)
+            self.assertTrue(full["ok"])
+            self.assertEqual(len(full["turns"]), 2)
+            self.assertEqual(full["turns"][0]["text"], "look at this")
+            self.assertTrue(any(im["src"].endswith("demo.png") for im in (full["turns"][0].get("images") or [])))
+            self.assertEqual(full["turns"][1]["text"], "Step interrupted")
+
+            # Verify synthetic /goal wrapper is surfaced as a clean user turn (not raw AI boilerplate).
+            con = sqlite3.connect(str(db))
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m4", "ses-int", "synthetic", 5, now_ms - 500, now_ms - 500, json.dumps({
+                    "metadata": {"source": "goal"},
+                    "text": "A goal is now active.\n<untrusted_objective>\nShip tests\n</untrusted_objective>\nStart now.",
+                })),
+            )
+            con.execute(
+                "INSERT INTO session_message VALUES (?,?,?,?,?,?,?)",
+                ("m5", "ses-int", "synthetic", 6, now_ms - 400, now_ms - 400, json.dumps({"text": "Internal reminder"})),
+            )
+            con.commit()
+            con.close()
+            full2 = rr.get_session_full_reply("opencode:ses-int", max_turns=5, home=home)
+            self.assertEqual(len(full2["turns"]), 3)
+            self.assertEqual(full2["turns"][2]["role"], "user")
+            self.assertEqual(full2["turns"][2]["text"], "/goal Ship tests")
+
     def test_hydrate_user_attachment_images_strips_image_paths_keeps_non_images(self):
         import reply_reader as rr
 

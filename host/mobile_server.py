@@ -316,7 +316,7 @@ DEFAULT_AGENT_CATALOG: list[dict[str, Any]] = [
         "name": "OpenCode",
         "vendor": "OpenCode",
         "icon": "opencode",
-        "bundle_id": _env_first("VOPORT_TERMINAL_BUNDLE_ID", "PASSPORT_TERMINAL_BUNDLE_ID", default="com.apple.Terminal"),
+        "bundle_id": _env_first("VOPORT_OPENCODE_BUNDLE_ID", "PASSPORT_OPENCODE_BUNDLE_ID", default="ai.opencode.desktop"),
         "cli": "opencode",
         "app_paths": ["/Applications/OpenCode.app"],
         "has_quota": False,
@@ -3131,7 +3131,7 @@ class MobileCompanionState:
             try:
                 local_res = adapter.find_pending_prompt(session_id=sid or None)
                 if local_res and local_res.get("found"):
-                    return {
+                    out_prompt = {
                         "ok": True,
                         "found": True,
                         "source": local_res.get("source") or "transcript",
@@ -3146,8 +3146,17 @@ class MobileCompanionState:
                         "actions": local_res.get("actions") or [],
                         "message": "Found pending prompt in local transcript",
                     }
+                    if local_res.get("request_id"):
+                        out_prompt["request_id"] = str(local_res["request_id"])
+                    if local_res.get("form_id"):
+                        out_prompt["form_id"] = str(local_res["form_id"])
+                    return out_prompt
             except Exception as exc:
                 print(f"[mobile] local prompt inspect failed ({aid}): {exc}", flush=True)
+
+        # OpenCode v2 exposes authoritative permissions/forms via local HTTP API; avoid flaky AX probes.
+        if aid == "opencode" and hasattr(adapter, "discover_service_url") and adapter.discover_service_url():
+            return {"ok": True, "found": False, "agent": aid}
 
         # 2. Fallback to live desktop AX inspection (e.g. command approval Allow/Deny dialogs).
         if self.injector is None or not hasattr(self.injector, "inspect_prompt"):
@@ -3221,7 +3230,15 @@ class MobileCompanionState:
                 if not isinstance(item, dict):
                     continue
                 raw_i = item.get("option_indices") or item.get("indices") or []
-                idxs = [int(x) for x in raw_i] if isinstance(raw_i, list) else []
+                idxs: list[int] = []
+                if isinstance(raw_i, list):
+                    for x in raw_i:
+                        if x is None or isinstance(x, bool):
+                            continue
+                        try:
+                            idxs.append(int(x))
+                        except (TypeError, ValueError):
+                            continue
                 raw_l = item.get("option_labels") or item.get("labels") or []
                 lbls = [str(x).strip() for x in raw_l if str(x).strip()] if isinstance(raw_l, list) else []
                 cust = str(item.get("custom_text") or item.get("custom") or "").strip()
@@ -3232,6 +3249,16 @@ class MobileCompanionState:
                         "custom": cust,
                     }
                 )
+        safe_opt_indices: list[int] = []
+        if isinstance(option_indices, list):
+            for x in option_indices:
+                if x is None or isinstance(x, bool):
+                    continue
+                try:
+                    safe_opt_indices.append(int(x))
+                except (TypeError, ValueError):
+                    continue
+        option_indices = safe_opt_indices
         cache = getattr(self, "_prompt_cache", None)
         if isinstance(cache, dict):
             cache.pop(aid, None)
@@ -3241,6 +3268,73 @@ class MobileCompanionState:
             if not clean_custom:
                 raise ValueError("自定义回复不能为空")
             return self.inject_text(aid, clean_custom, auto_send=True, session_id=session_id or None)
+
+        if aid == "opencode":
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "find_pending_prompt"):
+                pending = oc_adapter.find_pending_prompt(session_id=session_id or None)
+                if pending and pending.get("found"):
+                    if pending.get("request_id") and act in ("once", "always", "reject", "allow", "deny", "approve"):
+                        r_res = oc_adapter.reply_permission(
+                            session_id=str(pending.get("session_id") or session_id or ""),
+                            request_id=str(pending.get("request_id") or ""),
+                            decision=act,
+                        )
+                        return {
+                            "ok": bool(r_res.get("ok")),
+                            "agent": aid,
+                            "message": "已提交审批决定" if r_res.get("ok") else str(r_res.get("error") or "审批回传失败"),
+                            "strategy": "opencode_api",
+                        }
+                    if pending.get("form_id") and hasattr(oc_adapter, "reply_form"):
+                        questions = pending.get("questions") or []
+                        answer_map: dict[str, Any] = {}
+                        for qi, qobj in enumerate(questions):
+                            fid_key = str(qobj.get("id") or "").strip()
+                            if not fid_key:
+                                continue
+                            ans_entry = norm_answers[qi] if qi < len(norm_answers) else (
+                                {"indices": option_indices or [], "labels": ([option_label] if option_label else []), "custom": ""}
+                                if qi == 0
+                                else {"indices": [], "labels": [], "custom": ""}
+                            )
+                            q_opts = qobj.get("options") or []
+                            opt_by_idx = {
+                                int(o["index"]): o
+                                for o in q_opts
+                                if isinstance(o, dict) and o.get("index") is not None and not isinstance(o.get("index"), bool)
+                            }
+                            vals: list[str] = []
+                            for idx_i in ans_entry.get("indices") or []:
+                                opt_i = opt_by_idx.get(int(idx_i))
+                                if opt_i is None and 0 <= idx_i < len(q_opts):
+                                    opt_i = q_opts[idx_i]
+                                if isinstance(opt_i, dict):
+                                    vals.append(str(opt_i.get("value") if opt_i.get("value") is not None else (opt_i.get("label") or "")))
+                            if not vals and ans_entry.get("labels"):
+                                lbl_map = {str(o.get("label") or ""): str(o.get("value") if o.get("value") is not None else (o.get("label") or "")) for o in q_opts if isinstance(o, dict)}
+                                vals = [lbl_map.get(str(x), str(x)) for x in ans_entry["labels"] if str(x)]
+                            ftype_q = str(qobj.get("field_type") or "").strip().lower()
+                            if ans_entry.get("custom"):
+                                answer_map[fid_key] = ans_entry["custom"]
+                            elif qobj.get("is_multi_select"):
+                                answer_map[fid_key] = vals
+                            elif ftype_q == "boolean" and vals:
+                                answer_map[fid_key] = str(vals[0]).strip().lower() in ("true", "1", "yes")
+                            elif vals:
+                                answer_map[fid_key] = vals[0]
+                        if answer_map:
+                            f_res = oc_adapter.reply_form(
+                                session_id=str(pending.get("session_id") or session_id or ""),
+                                form_id=str(pending.get("form_id") or ""),
+                                answer=answer_map,
+                            )
+                            return {
+                                "ok": bool(f_res.get("ok")),
+                                "agent": aid,
+                                "message": "已提交回复" if f_res.get("ok") else str(f_res.get("error") or "表单回传失败"),
+                                "strategy": "opencode_form",
+                            }
 
         if self.injector is not None and hasattr(self.injector, "respond_prompt"):
             try:
@@ -3747,6 +3841,21 @@ class MobileCompanionState:
 
         threading.Thread(target=_loop, name="voport-queue-dispatcher", daemon=True).start()
 
+        # Start OpenCode v2 SSE stream so session/model/permission/form updates invalidate caches immediately.
+        try:
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "start_event_stream"):
+                def _on_oc_event(etype: str, _sid: str) -> None:
+                    self._sessions_fetched_at = 0.0
+                    self._invalidate_composer_cache("opencode")
+                    pcache = getattr(self, "_prompt_cache", None)
+                    if isinstance(pcache, dict):
+                        pcache.pop("opencode", None)
+
+                oc_adapter.start_event_stream(on_event=_on_oc_event)
+        except Exception:
+            pass
+
     def get_local_queues_summary(self) -> dict[str, Any]:
         """Flat list of all pending queued items across all Agents for the desktop Server UI."""
         agg = self.get_all_composer_queues().get("queues_by_agent") or {}
@@ -3814,16 +3923,58 @@ class MobileCompanionState:
             return dict(prev[1])
 
         ax_res: dict[str, Any] = {}
-        with lock:
-            now = time.monotonic()
-            prev = cache.get(ckey)
-            if not force and prev and (now - prev[0]) < 2.0:
-                return dict(prev[1])
-            if self.injector is not None and hasattr(self.injector, "inspect_composer"):
+        oc_api_running = False
+        if aid == "opencode":
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "discover_service_url") and oc_adapter.discover_service_url():
+                oc_api_running = True
+                cur_m = ""
+                oc_busy = False
                 try:
-                    ax_res = self.injector.inspect_composer(agent_info["bundle_id"]) or {}
-                except Exception as exc:
-                    ax_res = {"ok": False, "message": str(exc)}
+                    if sid and hasattr(oc_adapter, "get_cached_session_model"):
+                        cur_m = oc_adapter.get_cached_session_model(sid)
+                    if not cur_m and sid and hasattr(oc_adapter, "get_session_info") and not (
+                        hasattr(oc_adapter, "is_sse_healthy") and oc_adapter.is_sse_healthy()
+                    ):
+                        info = oc_adapter.get_session_info(sid)
+                        m_obj = info.get("model") if isinstance(info, dict) else None
+                        if isinstance(m_obj, dict):
+                            mpid = str(m_obj.get("providerID") or "").strip()
+                            mmid = str(m_obj.get("id") or m_obj.get("modelID") or "").strip()
+                            cur_m = f"{mpid}/{mmid}" if mpid and mmid else (mmid or mpid)
+                    if not cur_m and sid:
+                        rec_m = self._find_session_record(sid)
+                        if rec_m and rec_m.get("model"):
+                            cur_m = str(rec_m.get("model") or "").strip()
+                    if not cur_m and hasattr(oc_adapter, "get_default_model"):
+                        cur_m, _ = oc_adapter.get_default_model()
+                    if hasattr(oc_adapter, "get_active_session_ids"):
+                        active_ids = oc_adapter.get_active_session_ids()
+                        if sid:
+                            raw_oc_sid = sid.split(":", 1)[1] if ":" in sid else sid
+                            oc_busy = raw_oc_sid in active_ids
+                        else:
+                            oc_busy = bool(active_ids)
+                except Exception:
+                    pass
+                ax_res = {
+                    "ok": True,
+                    "currentModel": cur_m,
+                    "hasModelPicker": True,
+                    "isBusy": oc_busy,
+                    "canSteerNow": True,
+                }
+        if not oc_api_running:
+            with lock:
+                now = time.monotonic()
+                prev = cache.get(ckey)
+                if not force and prev and (now - prev[0]) < 2.0:
+                    return dict(prev[1])
+                if self.injector is not None and hasattr(self.injector, "inspect_composer"):
+                    try:
+                        ax_res = self.injector.inspect_composer(agent_info["bundle_id"]) or {}
+                    except Exception as exc:
+                        ax_res = {"ok": False, "message": str(exc)}
 
         store = self._get_pending_queue_store()
         now_epoch = time.time()
@@ -4107,9 +4258,42 @@ class MobileCompanionState:
                 return out
         return []
 
-    def list_composer_models(self, agent_key: str, refresh: bool = False) -> dict[str, Any]:
+    def list_composer_models(
+        self,
+        agent_key: str,
+        refresh: bool = False,
+        session_id: str | None = None,
+    ) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         aid = agent_info["id"]
+        if aid == "opencode":
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "list_models"):
+                cur_m = ""
+                sess_dir = None
+                if session_id:
+                    rec_m = self._find_session_record(session_id)
+                    if rec_m:
+                        cur_m = str(rec_m.get("model") or "").strip()
+                        sess_dir = str(rec_m.get("cwd") or "").strip() or None
+                try:
+                    st = self.get_composer_state(aid, session_id=session_id, force=refresh)
+                    if st.get("current_model"):
+                        cur_m = str(st.get("current_model") or "").strip()
+                except Exception:
+                    pass
+                oc_res = oc_adapter.list_models(current_model=cur_m, directory=sess_dir, refresh=refresh)
+                out = {
+                    "ok": bool(oc_res.get("ok", False)),
+                    "agent": aid,
+                    "agent_name": agent_info["name"],
+                    "current_model": str(oc_res.get("current_model") or "").strip(),
+                    "models": list(oc_res.get("models") or []),
+                    "message": str(oc_res.get("message") or ""),
+                }
+                if not out["ok"]:
+                    out["error"] = str(oc_res.get("error") or "未能读取 OpenCode 模型列表")
+                return out
         if self.injector is None or not hasattr(self.injector, "list_models"):
             return {
                 "ok": False,
@@ -4174,12 +4358,27 @@ class MobileCompanionState:
             self._invalidate_composer_cache(aid)
         return out
 
-    def switch_composer_model(self, agent_key: str, model_name: str) -> dict[str, Any]:
+    def switch_composer_model(self, agent_key: str, model_name: str, session_id: str | None = None) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         aid = agent_info["id"]
         target = (model_name or "").strip()
         if not target:
             raise ValueError("模型名称不能为空")
+        if aid == "opencode":
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "switch_model"):
+                oc_res = oc_adapter.switch_model(target, session_id=session_id)
+                self._invalidate_composer_cache(aid)
+                if oc_res.get("ok"):
+                    self._sessions_fetched_at = 0.0
+                return {
+                    "ok": bool(oc_res.get("ok", False)),
+                    "agent": aid,
+                    "current_model": str(oc_res.get("currentModel") or "").strip(),
+                    "switched_to": str(oc_res.get("switchedTo") or target).strip(),
+                    "message": str(oc_res.get("message") or ""),
+                    "error": "" if oc_res.get("ok") else str(oc_res.get("error") or "切换 OpenCode 模型失败"),
+                }
         if self.injector is None or not hasattr(self.injector, "switch_model"):
             return {"ok": False, "agent": aid, "error": "当前主机不支持切换模型"}
         res = self.injector.switch_model(agent_info["bundle_id"], target)
@@ -4206,6 +4405,20 @@ class MobileCompanionState:
     ) -> dict[str, Any]:
         agent_info = self._resolve_agent(agent_key)
         aid = agent_info["id"]
+        if aid == "opencode" and session_id:
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "discover_service_url") and oc_adapter.discover_service_url() and hasattr(oc_adapter, "interrupt_session"):
+                oc_res = oc_adapter.interrupt_session(session_id)
+                self._invalidate_composer_cache(aid)
+                if oc_res.get("ok"):
+                    self._clear_queued_messages(aid, session_id)
+                    self._sessions_fetched_at = 0.0
+                return {
+                    "ok": bool(oc_res.get("ok")),
+                    "agent": aid,
+                    "message": str(oc_res.get("message") or ("Interrupted" if oc_res.get("ok") else "停止失败")),
+                    "error": "" if oc_res.get("ok") else str(oc_res.get("message") or "停止失败"),
+                }
         if self.injector is None or not hasattr(self.injector, "stop_generation"):
             return {"ok": False, "agent": aid, "error": "当前主机不支持远程停止任务"}
         try:
@@ -4781,6 +4994,130 @@ class MobileCompanionState:
                 "drafts": drafts_copy,
                 "history": history_copy,
             }
+
+        if agent_key == "opencode" and auto_send and (clean_sid or new_session):
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "discover_service_url") and oc_adapter.discover_service_url():
+                if new_session:
+                    # Fallback cwd lookup by project name if client omitted project_cwd.
+                    target_dir = clean_cwd
+                    if not target_dir and clean_proj and clean_proj != "未归类对话":
+                        snap_oc = self._sessions_cache if isinstance(self._sessions_cache, dict) else {}
+                        for p_item in ((snap_oc.get("agent_projects") or {}).get("opencode") or []):
+                            if isinstance(p_item, dict) and str(p_item.get("name") or "").strip() == clean_proj:
+                                target_dir = str(p_item.get("cwd") or "").strip()
+                                break
+                        if not target_dir:
+                            for s_item in (snap_oc.get("sessions") or []):
+                                if (
+                                    isinstance(s_item, dict)
+                                    and s_item.get("agent") == "opencode"
+                                    and str(s_item.get("project") or "").strip() == clean_proj
+                                    and str(s_item.get("cwd") or "").strip()
+                                ):
+                                    target_dir = str(s_item["cwd"]).strip()
+                                    break
+                    c_res = oc_adapter.create_session(directory=target_dir or None)
+                    if not (c_res.get("ok") and c_res.get("session_id")):
+                        err_msg = str(c_res.get("error") or "OpenCode 新建会话失败")
+                        return {
+                            "ok": False,
+                            "agent": agent_key,
+                            "error_code": "opencode_api_error",
+                            "error": err_msg,
+                            "focus_strategy": "opencode_api",
+                        }
+                    new_raw_sid = str(c_res["session_id"])
+                    p_res = oc_adapter.send_prompt(
+                        new_raw_sid,
+                        text,
+                        delivery="steer",
+                        skills=skill_tokens or None,
+                    )
+                    if not p_res.get("ok"):
+                        err_msg = str(p_res.get("error") or "OpenCode 发送消息失败")
+                        return {
+                            "ok": False,
+                            "agent": agent_key,
+                            "routed_session_id": f"opencode:{new_raw_sid}",
+                            "error_code": "opencode_api_error",
+                            "error": err_msg,
+                            "focus_strategy": "opencode_api",
+                        }
+                    routed_sid = f"opencode:{new_raw_sid}"
+                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
+                    self._record_session_send_ts(routed_sid)
+                    self._invalidate_composer_cache(agent_key)
+                    self._sessions_fetched_at = 0.0
+                    return {
+                        "ok": True,
+                        "text": text,
+                        "agent": agent_key,
+                        "auto_send": auto_send,
+                        "new_session": True,
+                        "queued": False,
+                        "interrupted": False,
+                        "app_name": f"{agent_info['name']} · {clean_proj}" if clean_proj else agent_info["name"],
+                        "routed_session_id": routed_sid,
+                        "routed_label": clean_proj or f"OpenCode · {new_raw_sid[:8]}",
+                        "focus_strategy": "opencode_api",
+                        "paste_verified": True,
+                        "duration_ms": duration_ms,
+                        "asr_ms": asr_ms,
+                        "segments": segments,
+                        "drafts": drafts_copy,
+                        "history": history_copy,
+                    }
+                elif clean_sid:
+                    raw_sid_oc = clean_sid.split(":", 1)[1] if ":" in clean_sid else clean_sid
+                    if interrupt_first:
+                        try:
+                            oc_adapter.interrupt_session(raw_sid_oc)
+                        except Exception:
+                            pass
+                    p_res = oc_adapter.send_prompt(
+                        raw_sid_oc,
+                        text,
+                        delivery="steer",
+                        skills=skill_tokens or None,
+                    )
+                    if not p_res.get("ok"):
+                        err_msg = str(p_res.get("error") or "OpenCode 发送消息失败")
+                        return {
+                            "ok": False,
+                            "agent": agent_key,
+                            "routed_session_id": clean_sid,
+                            "error_code": "opencode_api_error",
+                            "error": err_msg,
+                            "focus_strategy": "opencode_api",
+                        }
+                    sess_rec_oc = self._find_session_record(clean_sid)
+                    routed_label_oc = (target_session_title or (sess_rec_oc or {}).get("title") or "").strip() or f"OpenCode · {raw_sid_oc[:8]}"
+                    drafts_copy, history_copy = self._record_sent_history(agent_key, display_text, auto_send, source, dedup_recent=bypass_queue)
+                    self._record_session_send_ts(clean_sid)
+                    if interrupt_first or submit_shortcut:
+                        self._clear_queued_messages(agent_key, clean_sid)
+                    self._invalidate_composer_cache(agent_key)
+                    self._sessions_fetched_at = 0.0
+                    return {
+                        "ok": True,
+                        "text": text,
+                        "agent": agent_key,
+                        "auto_send": auto_send,
+                        "new_session": False,
+                        "queued": False,
+                        "interrupted": bool(interrupt_first),
+                        "app_name": routed_label_oc,
+                        "routed_session_id": clean_sid,
+                        "routed_label": routed_label_oc,
+                        "focus_strategy": "opencode_api",
+                        "paste_verified": True,
+                        "duration_ms": duration_ms,
+                        "asr_ms": asr_ms,
+                        "segments": segments,
+                        "drafts": drafts_copy,
+                        "history": history_copy,
+                    }
 
         if clean_sid:
             raw_sid = clean_sid.split(":", 1)[1] if ":" in clean_sid else clean_sid
@@ -5934,9 +6271,10 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     self._send_json({"ok": False, "error": str(exc)}, status=500)
             elif parsed.path == "/api/composer/models":
                 agent_q = qs.get("agent", ["codex"])[0]
+                sid_q = qs.get("session_id", [""])[0].strip() or None
                 refresh_q = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
                 try:
-                    self._send_json(state.list_composer_models(agent_q, refresh=refresh_q))
+                    self._send_json(state.list_composer_models(agent_q, refresh=refresh_q, session_id=sid_q))
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, status=500)
             elif parsed.path == "/api/battle-record":
@@ -6438,6 +6776,7 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     res = state.switch_composer_model(
                         agent_key=agent_key,
                         model_name=str(data.get("model") or ""),
+                        session_id=str(data.get("session_id") or "").strip() or None,
                     )
                     self._send_json(res)
                 elif parsed.path == "/api/composer/stop":
@@ -6481,7 +6820,15 @@ def make_handler(state: MobileCompanionState, http_port: int):
                     self._send_json(res)
                 elif parsed.path == "/api/sessions/respond":
                     raw_idx = data.get("option_indices")
-                    idx_list = [int(x) for x in raw_idx] if isinstance(raw_idx, list) else []
+                    idx_list: list[int] = []
+                    if isinstance(raw_idx, list):
+                        for x in raw_idx:
+                            if x is None or isinstance(x, bool):
+                                continue
+                            try:
+                                idx_list.append(int(x))
+                            except (TypeError, ValueError):
+                                continue
                     raw_answers = data.get("answers")
                     res = state.respond_interactive_prompt(
                         agent_key=agent_key,

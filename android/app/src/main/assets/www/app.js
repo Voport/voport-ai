@@ -787,6 +787,19 @@
         if (ep > prev.latest) prev.latest = ep;
       }
     });
+    const extraProjs = (state.sessionsData && state.sessionsData.agent_projects && Array.isArray(state.sessionsData.agent_projects[state.agent]))
+      ? state.sessionsData.agent_projects[state.agent]
+      : [];
+    extraProjs.forEach((p) => {
+      const proj = String((p && p.name) || "").trim();
+      if (!proj || proj === "未归类对话" || projMap.has(proj)) return;
+      projMap.set(proj, {
+        proj,
+        cwd: String((p && p.cwd) || "").trim(),
+        count: 0,
+        latest: Number((p && p.updated_at_epoch) || 0),
+      });
+    });
     const projects = Array.from(projMap.values()).sort((a, b) => (b.latest - a.latest) || a.proj.localeCompare(b.proj));
 
     const rows = [
@@ -1070,14 +1083,14 @@
   }
 
   const AGENT_MODES_CATALOG = [
-    { id: "goal", icon: "🎯", nameKey: "mode.goal.name", cmd: "/goal", descKey: "mode.goal.desc", agents: ["antigravity", "codex", "claude-desktop", "claude"] },
-    { id: "plan", icon: "📋", nameKey: "mode.plan.name", cmd: "/plan", descKey: "mode.plan.desc", agents: ["antigravity", "codex"] },
+    { id: "goal", icon: "🎯", nameKey: "mode.goal.name", cmd: "/goal", descKey: "mode.goal.desc", agents: ["antigravity", "codex", "claude-desktop", "claude", "opencode"] },
+    { id: "plan", icon: "📋", nameKey: "mode.plan.name", cmd: "/plan", descKey: "mode.plan.desc", agents: ["antigravity", "codex", "opencode"] },
     { id: "boost", icon: "🚀", nameKey: "mode.boost.name", cmd: "/boost", descKey: "mode.boost.desc", agents: ["antigravity"] },
     { id: "grill-me", icon: "🔥", nameKey: "mode.grill.name", cmd: "/grill-me", descKey: "mode.grill.desc", agents: ["antigravity"] },
     { id: "teamwork", icon: "🤝", nameKey: "mode.teamwork.name", cmd: "/teamwork", descKey: "mode.teamwork.desc", agents: ["antigravity"] },
     { id: "browser", icon: "🌐", nameKey: "mode.browser.name", cmd: "/browser", descKey: "mode.browser.desc", agents: ["antigravity"] },
     { id: "schedule", icon: "⏰", nameKey: "mode.schedule.name", cmd: "/schedule", descKey: "mode.schedule.desc", agents: ["antigravity"] },
-    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "workbuddy-ai", "claude-desktop", "claude"] },
+    { id: "compact", icon: "🗜️", nameKey: "mode.compact.name", cmd: "/compact", descKey: "mode.compact.desc", agents: ["antigravity", "codex", "workbuddy", "workbuddy-ai", "claude-desktop", "claude", "opencode"] },
     { id: "learn", icon: "🧠", nameKey: "mode.learn.name", cmd: "/learn", descKey: "mode.learn.desc", agents: ["antigravity"] },
   ];
 
@@ -1770,13 +1783,26 @@
     });
   }
 
-  function resolveReplyMediaSrc(rawSrc) {
+  function formatCompactModelLabel(rawModel, agentId) {
+    const s = String(rawModel || "").trim();
+    if (!s) return "";
+    const aid = String(agentId || state.agent || "").trim().toLowerCase();
+    if (aid && s.toLowerCase().startsWith(aid + "/")) {
+      return s.slice(aid.length + 1);
+    }
+    return s;
+  }
+
+  function resolveReplyMediaSrc(rawSrc, opts = {}) {
     let s = String(rawSrc || "").trim().replace(/^['"]|['"]$/g, "");
     if (!s) return "";
     // Unescape &amp; from HTML-escaped markdown/img src
     s = s.replace(/&amp;/g, "&");
     const low = s.toLowerCase();
     if (low.startsWith("https://") || low.startsWith("http://") || low.startsWith("data:image/")) {
+      return s;
+    }
+    if (opts && opts.allowLocalPreview && (low.startsWith("blob:") || low.startsWith("content://"))) {
       return s;
     }
     if (low.startsWith("file://")) {
@@ -2770,7 +2796,7 @@
       const imgs = Array.isArray(turn.images) ? turn.images : [];
       const extraImgsHtml = imgs.length
         ? `<div class="reply-img-grid">${imgs.map((it) => {
-            const resolved = resolveReplyMediaSrc(it && it.src);
+            const resolved = resolveReplyMediaSrc(it && it.src, { allowLocalPreview: !!turn.optimistic });
             if (!resolved || bodyHtml.includes(escapeHtml(resolved))) return "";
             const safeSrc = escapeHtml(resolved);
             const safeAlt = escapeHtml((it && it.alt) || "");
@@ -3452,8 +3478,10 @@
     }
     if (modelBtn && modelLbl && state.readerImmersive) {
       const curModel = (state.composerState && state.composerState.current_model) || "";
+      const readerAgent = (state.readerSessionMeta && state.readerSessionMeta.agent) || state.agent;
       modelBtn.hidden = false;
-      modelLbl.textContent = curModel || t("common.switch_model");
+      modelLbl.textContent = formatCompactModelLabel(curModel, readerAgent) || t("common.switch_model");
+      modelBtn.title = curModel ? t("model.title_current", { model: curModel }) : t("model.title_switch");
     }
   }
 
@@ -3823,12 +3851,13 @@
                 ${q.is_multi_select ? `<span class="ip-q-kind">${escapeHtml(t("ip.badge_multi"))}</span>` : ""}
               </div>
               <div class="ip-q-opts">
-                ${qOpts.map((opt) => {
-                  const isSel = pickedSet.has(opt.index) || !!opt.selected;
+                ${qOpts.map((opt, oi) => {
+                  const optIdx = (opt && opt.index !== undefined && opt.index !== null && Number.isFinite(Number(opt.index))) ? Number(opt.index) : oi;
+                  const isSel = pickedSet.has(optIdx) || !!opt.selected;
                   const parts = formatPromptOptionParts(opt.label);
                   return `
-                    <button type="button" class="ip-opt-btn ${isSel ? "selected" : ""}" data-ip-q="${qi}" data-ip-opt="${opt.index}" data-ip-label="${escapeHtml(opt.label)}">
-                      <span class="ip-opt-idx mono">${isSel ? "✓" : (opt.index + 1)}</span>
+                    <button type="button" class="ip-opt-btn ${isSel ? "selected" : ""}" data-ip-q="${qi}" data-ip-opt="${optIdx}" data-ip-label="${escapeHtml(opt.label)}">
+                      <span class="ip-opt-idx mono">${isSel ? "✓" : (optIdx + 1)}</span>
                       <span class="ip-opt-text">${escapeHtml(parts.text)}${parts.recommended ? ` <span class="ip-rec-pill">★</span>` : ""}</span>
                     </button>
                   `;
@@ -3840,12 +3869,13 @@
       } else if (questions.length === 1) {
         const q0 = questions[0];
         const qOpts = Array.isArray(q0.options) ? q0.options : [];
-        optsEl.innerHTML = qOpts.map((opt) => {
-          const isSel = state.promptSelectedIndices.has(opt.index) || !!opt.selected;
+        optsEl.innerHTML = qOpts.map((opt, oi) => {
+          const optIdx = (opt && opt.index !== undefined && opt.index !== null && Number.isFinite(Number(opt.index))) ? Number(opt.index) : oi;
+          const isSel = state.promptSelectedIndices.has(optIdx) || !!opt.selected;
           const parts = formatPromptOptionParts(opt.label);
           return `
-            <button type="button" class="ip-opt-btn ${isSel ? "selected" : ""}" data-ip-q="0" data-ip-opt="${opt.index}" data-ip-label="${escapeHtml(opt.label)}">
-              <span class="ip-opt-idx mono">${isSel ? "✓" : (opt.index + 1)}</span>
+            <button type="button" class="ip-opt-btn ${isSel ? "selected" : ""}" data-ip-q="0" data-ip-opt="${optIdx}" data-ip-label="${escapeHtml(opt.label)}">
+              <span class="ip-opt-idx mono">${isSel ? "✓" : (optIdx + 1)}</span>
               <span class="ip-opt-text">${escapeHtml(parts.text)}${parts.recommended ? ` <span class="ip-rec-pill">★</span>` : ""}</span>
             </button>
           `;
@@ -3884,9 +3914,10 @@
     state.promptResponding = true;
     haptic("heavy");
     const activeSid = (state.activePrompt && state.activePrompt.session_id) || "";
+    const activeAgent = (state.activePrompt && state.activePrompt.agent) || state.agent;
     try {
       const payload = {
-        agent: state.agent,
+        agent: activeAgent,
         action: action || "select",
         option_indices: indices || [],
         option_label: label || "",
@@ -3901,7 +3932,7 @@
       });
       if (res && res.ok) {
         haptic("success");
-        showSnack(res.message || "已在桌面端完成操作");
+        showSnack(res.message || t("ip.done_desktop"));
         state.activePrompt = null;
         state.promptSelectedIndices.clear();
         state.promptAnswers = {};
@@ -4023,8 +4054,8 @@
       const hasPicker = Boolean(cs && (cs.has_model_picker || curModel));
       modelBtn.hidden = !hasPicker;
       if (hasPicker) {
-        modelLbl.textContent = curModel || t("common.switch_model");
-        modelBtn.title = curModel ? `当前模型：${curModel}（点击切换）` : "点击切换模型";
+        modelLbl.textContent = formatCompactModelLabel(curModel, state.agent) || t("common.switch_model");
+        modelBtn.title = curModel ? t("model.title_current", { model: curModel }) : t("model.title_switch");
       }
     }
 
@@ -4137,7 +4168,7 @@
   }
 
   async function openModelPicker(refresh = false) {
-    if (!state.activeBaseUrl) { showSnack("请先在设置中连接电脑"); return; }
+    if (!state.activeBaseUrl) { showSnack(t("common.connect_pc_first")); return; }
     state.modelPickerOpen = true;
     const drawer = $("modelPickerDrawer");
     if (drawer) drawer.hidden = false;
@@ -4152,8 +4183,11 @@
       renderModelPickerList([], "", t("model.loading", { agent: ag.name }));
     }
     try {
+      const target = getActiveSendTarget();
+      const targetSid = target && target.session && target.session.id ? String(target.session.id) : "";
+      const sidParam = targetSid ? `&session_id=${encodeURIComponent(targetSid)}` : "";
       const res = await apiJson(
-        `/api/composer/models?agent=${encodeURIComponent(state.agent)}&refresh=${refresh ? "1" : "0"}`,
+        `/api/composer/models?agent=${encodeURIComponent(state.agent)}&refresh=${refresh ? "1" : "0"}${sidParam}`,
         { timeoutMs: 14000 }
       );
       if (!state.modelPickerOpen) return;
@@ -4184,9 +4218,14 @@
     closeModelPicker();
     showSnack(t("model.switching", { model: modelName }), 2200);
     try {
+      const target = getActiveSendTarget();
+      const payload = { agent: state.agent, model: modelName };
+      if (target && target.session && target.session.id) {
+        payload.session_id = String(target.session.id);
+      }
       const res = await apiJson("/api/composer/model", {
         method: "POST",
-        body: { agent: state.agent, model: modelName },
+        body: payload,
         timeoutMs: 15000,
       });
       if (res && res.ok) {
@@ -8186,15 +8225,33 @@
         if (!groupMap.has(proj)) groupMap.set(proj, []);
         groupMap.get(proj).push(s);
       });
+      const extraProjs = (state.sessionsData && state.sessionsData.agent_projects && Array.isArray(state.sessionsData.agent_projects[ag.id]))
+        ? state.sessionsData.agent_projects[ag.id]
+        : [];
+      const emptyProjMeta = new Map();
+      extraProjs.forEach((p) => {
+        const pname = String((p && p.name) || "").trim();
+        if (!pname || pname === "未归类对话" || groupMap.has(pname)) return;
+        groupMap.set(pname, []);
+        emptyProjMeta.set(pname, {
+          cwd: String((p && p.cwd) || "").trim(),
+          ts: Number((p && p.updated_at_epoch) || 0),
+        });
+      });
       const groups = Array.from(groupMap.entries()).map(([proj, list]) => {
+        const emptyMeta = emptyProjMeta.get(proj);
         const waitCnt = list.filter((s) => s.lifecycle === "waiting_approval" || s.lifecycle === "waiting_answer").length;
         const runCnt = list.filter((s) => s.lifecycle === "running").length;
         const unreadCnt = list.filter((s) => isSessionUnread(s)).length;
-        const latestEpoch = list.reduce((mx, s) => Math.max(mx, Number(s.updated_at_epoch || 0)), 0);
+        const latestEpoch = list.length
+          ? list.reduce((mx, s) => Math.max(mx, Number(s.updated_at_epoch || 0)), 0)
+          : (emptyMeta ? emptyMeta.ts : 0);
         const hasSel = !!(sel && list.some((s) => s.id === sel.id));
         const isUngrouped = proj === "未归类对话";
-        const cwd = (list.find((s) => s.cwd) || {}).cwd || "";
-        return { proj, list, waitCnt, runCnt, unreadCnt, latestEpoch, hasSel, isUngrouped, cwd, key: `${ag.id}::${proj}` };
+        const cwd = list.length
+          ? ((list.find((s) => s.cwd) || {}).cwd || "")
+          : (emptyMeta ? emptyMeta.cwd : "");
+        return { proj, list, waitCnt, runCnt, unreadCnt, latestEpoch, hasSel, isUngrouped, cwd, isEmptyProject: !!emptyMeta, key: `${ag.id}::${proj}` };
       });
       groups.sort((a, b) => {
         if ((b.waitCnt > 0) !== (a.waitCnt > 0)) return b.waitCnt > 0 ? 1 : -1;
@@ -8228,6 +8285,21 @@
       }
 
       listEl.innerHTML = groups.map((g) => {
+        if (g.isEmptyProject) {
+          return `
+          <div class="proj-group-block">
+            <button type="button" class="proj-group-head" data-start-empty-proj="${escapeHtml(g.proj)}" data-start-empty-cwd="${escapeHtml(g.cwd)}" aria-label="${escapeHtml(g.proj)}">
+              <span class="proj-group-left">
+                <span class="proj-group-dot" data-tone="idle"></span>
+                <span class="proj-group-name">${escapeHtml(g.proj)}</span>
+              </span>
+              <span class="proj-group-right">
+                <span class="proj-group-count">${escapeHtml(t("sessions.count", { n: 0 }))}</span>
+                <span class="proj-group-chev" aria-hidden="true">＋</span>
+              </span>
+            </button>
+          </div>`;
+        }
         const isOpen = (groups.length === 1 && !state.userCollapsedProjectGroups.has(g.key))
           || state.expandedProjectGroups.has(g.key)
           || g.hasSel;
@@ -8263,6 +8335,16 @@
             ${rowsHtml}
           </div>`;
       }).join("");
+      listEl.querySelectorAll("[data-start-empty-proj]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          haptic("click");
+          const proj = btn.dataset.startEmptyProj || "未归类对话";
+          const cwd = btn.dataset.startEmptyCwd || "";
+          setNewSessionDraft(state.agent, { project: proj, cwd });
+          const ta = $("manualText");
+          if (ta) { ta.focus(); scrollFocusedInputIntoView(); }
+        });
+      });
       listEl.querySelectorAll("[data-toggle-proj]").forEach((btn) => {
         btn.addEventListener("click", () => {
           haptic("click");
@@ -10401,13 +10483,13 @@
 
   function startRecording() {
     if (state.recording || state.busy) return;
-    if (!state.activeBaseUrl) { showSnack("请先在设置中连接电脑"); return; }
+    if (!state.activeBaseUrl) { showSnack(t("common.connect_pc_first")); return; }
     if (state.health && !state.health.asr_ready && (state.health.lightweight_mode || state.health.model_ready === false)) {
-      showSnack("当前电脑处于轻量模式，请在电脑端 VoPort 窗口点击「一键下载离线语音模型」");
+      showSnack(t("voice.lightweight_hint"));
       return;
     }
-    if (!native || typeof native.startAudioCapture !== "function") { showSnack("请在手机 App 中使用原生麦克风"); return; }
-    if (!native.startAudioCapture()) { showSnack("请允许麦克风权限后再试"); return; }
+    if (!native || typeof native.startAudioCapture !== "function") { showSnack(t("voice.use_native_mic")); return; }
+    if (!native.startAudioCapture()) { showSnack(t("voice.allow_mic_retry")); return; }
     haptic("heavy");
     state.recording = true;
     state.recCancelling = false;
@@ -10528,7 +10610,7 @@
         } else {
           if (res.new_session) {
             setNewSessionDraft(state.agent, null);
-            showSnack(`已新建会话并发送至 ${res.app_name || state.agent}`, 3000);
+            showSnack(t("chat.sent_new_session", { target: res.app_name || state.agent }), 3000);
           } else if (res.queued) {
             showSnack("任务执行中，语音消息已加入该会话排队", 3200);
           } else {
@@ -10556,7 +10638,7 @@
       return;
     }
     if (state.selectedAttachments.some((a) => a && a.uploading)) {
-      showSnack("图片正在上传中，请稍候完成后再发送");
+      showSnack(t("chat.uploading_images"));
       return;
     }
     const input = $("manualText");
@@ -10671,6 +10753,7 @@
           const agName = getAgentMeta(state.agent).name;
           const errCodeMap = {
             app_not_running: "chat.app_not_running",
+            service_not_running: "chat.service_not_running",
             session_switch_unverified: "chat.session_switch_unverified",
             focus_failed: "chat.focus_failed",
             project_new_session_not_found: "chat.project_new_session_not_found",
@@ -10686,9 +10769,9 @@
       if (res.drafts) state.drafts = res.drafts;
       if (res.history) state.history = res.history;
       renderDrafts();
-      if (res.ok) { haptic("success"); showSnack("已在电脑端触发发送"); fetchComposerState(true); }
-      else showSnack(res.error || "发送失败");
-    } catch (err) { showSnack("发送失败：" + err.message); }
+      if (res.ok) { haptic("success"); showSnack(t("chat.triggered_send")); fetchComposerState(true); }
+      else showSnack(res.error || t("chat.send_failed"));
+    } catch (err) { showSnack(t("chat.send_failed") + ": " + err.message); }
     finally { state.busy = false; updateMicUi(); }
   }
 
@@ -12144,7 +12227,7 @@
         setNewSessionDraft(state.agent, { project: proj, cwd });
         const ta = $("manualText");
         if (ta) { ta.focus(); scrollFocusedInputIntoView(); }
-        showSnack(`已就绪：发送后将在「${proj}」下新开会话`);
+        showSnack(t("new_sess.ready_toast", { project: proj }));
       });
     }
     if ($("closeComposeBtn")) {
@@ -12871,6 +12954,7 @@
         if (!btn || !state.activePrompt) return;
         const qi = Number(btn.dataset.ipQ || 0);
         const idx = Number(btn.dataset.ipOpt);
+        if (!Number.isFinite(idx)) return;
         const label = btn.dataset.ipLabel || "";
         const questions = getPromptQuestions(state.activePrompt);
         if (questions.length > 1) {
@@ -12899,7 +12983,7 @@
         const btn = e.target && e.target.closest ? e.target.closest("[data-ip-act]") : null;
         if (!btn) return;
         const act = btn.dataset.ipAct;
-        if (act === "approve" || act === "deny") {
+        if (act === "approve" || act === "deny" || act === "once" || act === "always" || act === "reject") {
           respondInteractivePrompt(act, [], "");
         } else if (act === "submit_all") {
           const questions = getPromptQuestions(state.activePrompt);
@@ -12907,9 +12991,12 @@
           let totalPicked = 0;
           questions.forEach((q, qi) => {
             const set = state.promptAnswers[qi];
-            const idxs = set ? Array.from(set).sort((a, b) => a - b) : [];
+            const idxs = set ? Array.from(set).filter((n) => Number.isFinite(n)).sort((a, b) => a - b) : [];
             const lbls = (q.options || [])
-              .filter((o) => idxs.includes(o.index))
+              .filter((o, oi) => {
+                const oiVal = (o && o.index !== undefined && o.index !== null && Number.isFinite(Number(o.index))) ? Number(o.index) : oi;
+                return idxs.includes(oiVal);
+              })
               .map((o) => o.label);
             if (idxs.length) totalPicked += 1;
             answersPayload.push({
@@ -12918,19 +13005,24 @@
               option_labels: lbls,
             });
           });
-          if (!totalPicked) { showSnack("请先选择至少一个选项"); return; }
+          if (!totalPicked) { showSnack(t("ip.pick_one_first")); return; }
           respondInteractivePrompt("select", [], "", answersPayload);
         } else if (act === "submit_multi") {
-          const picked = Array.from(state.promptSelectedIndices);
-          if (!picked.length) { showSnack("请先勾选至少一个选项"); return; }
+          const picked = Array.from(state.promptSelectedIndices).filter((n) => Number.isFinite(n));
+          if (!picked.length) { showSnack(t("ip.check_one_first")); return; }
           const optsList = (state.activePrompt && state.activePrompt.options) || [];
           const pickedLabels = optsList
-            .filter((o) => picked.includes(o.index))
+            .filter((o, oi) => {
+              const oiVal = (o && o.index !== undefined && o.index !== null && Number.isFinite(Number(o.index))) ? Number(o.index) : oi;
+              return picked.includes(oiVal);
+            })
             .map((o) => o.label);
           respondInteractivePrompt("select", picked, pickedLabels.join("、"), [{ option_indices: picked, option_labels: pickedLabels }]);
         } else if (act === "custom_focus") {
           haptic("click");
-          const ta = $("manualText");
+          const ta = (state.readerImmersive && $("replyReaderDrawer") && !$("replyReaderDrawer").hidden && $("immersiveDraftInput"))
+            ? $("immersiveDraftInput")
+            : $("manualText");
           if (ta) { ta.focus(); scrollFocusedInputIntoView(); }
         }
       });

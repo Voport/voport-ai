@@ -1340,6 +1340,129 @@ class TestDesktopConsoleAndCrossPlatformSmoke(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_opencode_new_session_returns_flag_and_no_blind_fallback(self):
+        from adapters.opencode import OpenCodeAdapter
+
+        with tempfile.TemporaryDirectory() as td:
+            state = ms.MobileCompanionState(no_asr=True, auth_token="tok-oc-test")
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+            state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
+            state._revoked_clients = set()
+            state._connected_clients = {}
+            state._upload_dir = Path(td) / "uploads"
+            state._sessions_cache = {
+                "sessions": [],
+                "agent_projects": {
+                    "opencode": [{"name": "AI-Passport", "cwd": "/tmp/AI-Passport", "updated_at_epoch": 1.0}]
+                },
+            }
+            fake_inj = mock.MagicMock()
+            state.injector = fake_inj
+
+            with (
+                mock.patch.object(OpenCodeAdapter, "discover_service_url", return_value="http://127.0.0.1:49999"),
+                mock.patch.object(OpenCodeAdapter, "create_session", return_value={"ok": True, "session_id": "ses_new_1"}) as mock_create,
+                mock.patch.object(OpenCodeAdapter, "send_prompt", return_value={"ok": True}) as mock_send,
+            ):
+                res = state.inject_text(
+                    "opencode",
+                    "hello project",
+                    auto_send=True,
+                    new_session=True,
+                    project_name="AI-Passport",
+                    project_cwd=None,
+                )
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["new_session"])
+            self.assertEqual(res["routed_session_id"], "opencode:ses_new_1")
+            self.assertEqual(res["routed_label"], "AI-Passport")
+            mock_create.assert_called_once_with(directory="/tmp/AI-Passport")
+            mock_send.assert_called_once()
+            fake_inj.inject_text.assert_not_called()
+
+            # API error must NOT fall through to desktop AX injector.
+            with (
+                mock.patch.object(OpenCodeAdapter, "discover_service_url", return_value="http://127.0.0.1:49999"),
+                mock.patch.object(OpenCodeAdapter, "create_session", return_value={"ok": False, "error": "boom"}),
+            ):
+                err_res = state.inject_text(
+                    "opencode",
+                    "should fail cleanly",
+                    auto_send=True,
+                    new_session=True,
+                    project_name="AI-Passport",
+                    project_cwd="/tmp/AI-Passport",
+                )
+            self.assertFalse(err_res["ok"])
+            self.assertEqual(err_res["error_code"], "opencode_api_error")
+            fake_inj.inject_text.assert_not_called()
+
+    def test_opencode_form_reply_handles_null_indices_and_0_based_matching(self):
+        from adapters.opencode import OpenCodeAdapter
+
+        with tempfile.TemporaryDirectory() as td:
+            state = ms.MobileCompanionState(no_asr=True, auth_token="tok-form-test")
+            state.quota_store = ms.quota_store.QuotaStore(db_path=Path(td) / "voport.db")
+            state._revoked_clients_path = Path(td) / "revoked_clients.json"
+            state._known_clients_path = Path(td) / "known_clients.json"
+            state._revoked_clients = set()
+            state._connected_clients = {}
+            state._upload_dir = Path(td) / "uploads"
+
+            fake_pending = {
+                "found": True,
+                "source": "opencode_form",
+                "session_id": "ses_f1",
+                "form_id": "form_99",
+                "kind": "choice",
+                "title": "Web Search",
+                "questions": [
+                    {
+                        "index": 0,
+                        "id": "provider",
+                        "field_type": "string",
+                        "is_multi_select": False,
+                        "options": [
+                            {"index": 0, "label": "Allow Exa", "value": "exa"},
+                            {"index": 1, "label": "Other", "value": "other"},
+                            {"index": 2, "label": "Disable", "value": "none"},
+                        ],
+                    },
+                    {
+                        "index": 1,
+                        "id": "remember",
+                        "field_type": "boolean",
+                        "is_multi_select": False,
+                        "options": [
+                            {"index": 0, "label": "Yes", "value": "true"},
+                            {"index": 1, "label": "No", "value": "false"},
+                        ],
+                    },
+                ],
+            }
+            with (
+                mock.patch.object(OpenCodeAdapter, "find_pending_prompt", return_value=fake_pending),
+                mock.patch.object(OpenCodeAdapter, "reply_form", return_value={"ok": True}) as mock_reply,
+            ):
+                # Must not raise TypeError when legacy client sends null option_indices
+                res = state.respond_interactive_prompt(
+                    "opencode",
+                    action="select",
+                    option_indices=[None],
+                    answers=[
+                        {"option_indices": [None, 2], "option_labels": ["Disable"]},
+                        {"option_indices": [1], "option_labels": ["No"]},
+                    ],
+                    session_id="opencode:ses_f1",
+                )
+            self.assertTrue(res["ok"])
+            mock_reply.assert_called_once_with(
+                session_id="ses_f1",
+                form_id="form_99",
+                answer={"provider": "none", "remember": False},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

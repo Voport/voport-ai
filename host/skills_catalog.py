@@ -42,6 +42,13 @@ CLAUDE_BUILTIN_SLASH: list[dict[str, str]] = [
 ]
 
 
+# Built-in OpenCode slash commands
+OPENCODE_BUILTIN_SLASH: list[dict[str, str]] = [
+    {"id": "compact", "name": "compact", "trigger": "/", "description": "压缩上下文以释放窗口空间", "source": "builtin"},
+    {"id": "plan", "name": "plan", "trigger": "/", "description": "先制定执行计划再动手修改", "source": "builtin"},
+]
+
+
 def _claude_app_data_dirs(home: Path) -> list[Path]:
     bases: list[Path] = []
     if sys.platform == "darwin":
@@ -214,6 +221,34 @@ def list_skills_for_agent(agent: str, home: Path | None = None) -> dict[str, Any
                 merged.append({**item, "token": tok})
         return {"ok": True, "agent": ag, "trigger": trigger, "skills": merged}
 
+    if ag == "opencode":
+        trigger = "/"
+        roots = [
+            (h / ".config" / "opencode" / "skills", "/", "opencode"),
+            (h / ".opencode" / "skills", "/", "opencode"),
+        ]
+        user_skills = _scan_skill_dirs(roots)
+        seen = {s["token"].lower() for s in user_skills}
+        merged = list(user_skills)
+        # Merge skills reported by the live OpenCode v2 local server if running.
+        try:
+            from adapters import get_adapter
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "list_skills"):
+                for item in oc_adapter.list_skills(home=h):
+                    tok = str(item.get("token") or "").strip()
+                    if tok and tok.lower() not in seen:
+                        seen.add(tok.lower())
+                        merged.append(item)
+        except Exception:
+            pass
+        for item in OPENCODE_BUILTIN_SLASH:
+            tok = f"{item['trigger']}{item['name']}"
+            if tok.lower() not in seen:
+                seen.add(tok.lower())
+                merged.append({**item, "token": tok})
+        return {"ok": True, "agent": ag, "trigger": trigger, "skills": merged}
+
     if ag == "hermes":
         trigger = "/"
         roots = [
@@ -301,6 +336,18 @@ def list_mcp_servers_for_agent(agent: str, home: Path | None = None) -> list[dic
             cfg_paths.append(app_dir / "claude_desktop_config.json")
         for p in cfg_paths:
             for item in _read_json_mcp_names(p, "claude"):
+                _add(item)
+    elif ag == "opencode":
+        try:
+            from adapters import get_adapter
+            oc_adapter = get_adapter("opencode")
+            if hasattr(oc_adapter, "list_mcps"):
+                for item in oc_adapter.list_mcps(home=h):
+                    _add(item)
+        except Exception:
+            pass
+        for p in (h / ".config" / "opencode" / "mcp.json", h / ".config" / "opencode" / "opencode.json"):
+            for item in _read_json_mcp_names(p, "opencode"):
                 _add(item)
     else:
         for p in (h / ".gemini" / "antigravity" / "mcp_config.json", h / ".claude.json"):
