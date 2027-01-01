@@ -808,6 +808,49 @@ class TestAgentAdapters(unittest.TestCase):
         self.assertEqual(adapter.get_cached_session_model("ses_a"), "")
         self.assertGreaterEqual(len(seen), 10)
 
+    def test_codex_user_goal_preserved_and_continuation_stripped(self):
+        from adapters import get_adapter
+        from adapters.codex import extract_codex_goal_objective
+
+        codex = get_adapter("codex")
+        raw_user_goal = (
+            '<codex_internal_context source="user_goal">\n'
+            'User set the goal: "&#x20;按照上面的计划做好 P0，P1，P2"\n'
+            'User set goal status: "active".\n'
+            "</codex_internal_context>"
+        )
+        self.assertEqual(codex.clean_user_text(raw_user_goal), "/goal 按照上面的计划做好 P0，P1，P2")
+
+        # Continuation reminders stay hidden
+        raw_cont = (
+            '<codex_internal_context source="goal">\n'
+            "Continue working toward the active thread goal.\n"
+            "</codex_internal_context>"
+        )
+        self.assertIsNone(codex.clean_user_text(raw_cont))
+
+        # Omitted user_goal returns None so goal_objective recovers it cleanly
+        raw_omitted = (
+            '<codex_internal_context source="user_goal">\n'
+            "User set the goal: [objective omitted; exceeds the evidence limit].\n"
+            'User set goal status: "active".\n'
+            "</codex_internal_context>"
+        )
+        self.assertIsNone(codex.clean_user_text(raw_omitted))
+        self.assertEqual(
+            extract_codex_goal_objective("&#x20;按照开发计划开始开发\n\n# Response annotations:\nfoo"),
+            "/goal 按照开发计划开始开发",
+        )
+
+        # Paused/completed/cleared status messages are hidden
+        raw_paused = (
+            '<codex_internal_context source="user_goal">\n'
+            'User set the goal: "old goal"\n'
+            'User set goal status: "paused".\n'
+            "</codex_internal_context>"
+        )
+        self.assertIsNone(codex.clean_user_text(raw_paused))
+
 
 if __name__ == "__main__":
     unittest.main()

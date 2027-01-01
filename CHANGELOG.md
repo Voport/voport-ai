@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- **Codex Goal Mode User Message Preservation**: Preserve active `<codex_internal_context source="user_goal">` entries as clean `/goal <objective>` user turns (with HTML entity decoding and fenced code block protection) instead of stripping them and merging the subsequent assistant reply into the previous turn; recover full text from `goal_objective` tool outputs when omitted while keeping internal `source="goal"` continuation reminders hidden and skipping inactive goal states (`paused` / `completed` / `cleared` / `cancelled`).
 
 ## [1.5.7] - 2026-12-31
 ### Added

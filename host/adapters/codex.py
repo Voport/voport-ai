@@ -1,6 +1,7 @@
 """Codex Desktop & CLI communication adapter."""
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -339,6 +340,62 @@ def _strip_codex_image_tags(text: str) -> str:
     return "".join(parts)
 
 
+_CODEX_USER_GOAL_BLOCK_RE = re.compile(
+    r"<codex_internal_context\s+source=[\"']user_goal[\"'][^>]*>([\s\S]*?)</codex_internal_context>",
+    re.IGNORECASE,
+)
+_CODEX_USER_GOAL_OBJ_RE = re.compile(
+    r'User set the goal:\s*"([\s\S]*?)"\s*(?:\r?\n|$)',
+    re.IGNORECASE,
+)
+_CODEX_USER_GOAL_STATUS_RE = re.compile(
+    r'User set goal status:\s*"([^"]+)"',
+    re.IGNORECASE,
+)
+_CODEX_RESP_ANNOT_TAIL_RE = re.compile(
+    r"\n{1,2}#\s*Response annotations:\s*[\s\S]*$",
+    re.IGNORECASE,
+)
+
+
+def extract_codex_user_goal_text(text: str) -> str:
+    """Convert Codex `<codex_internal_context source=\"user_goal\">` blocks into `/goal <objective>`."""
+    if not text or "user_goal" not in text.lower():
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        body = match.group(1) or ""
+        m_status = _CODEX_USER_GOAL_STATUS_RE.search(body)
+        status = (m_status.group(1) if m_status else "active").strip().lower()
+        if status in ("paused", "completed", "cleared", "cancelled", "canceled"):
+            return ""
+        m_obj = _CODEX_USER_GOAL_OBJ_RE.search(body)
+        if not m_obj:
+            return ""
+        obj = html.unescape(m_obj.group(1) or "").strip()
+        if not obj or obj.startswith("[objective omitted"):
+            return ""
+        return f"\n/goal {obj}\n"
+
+    parts = re.split(r"(```[\s\S]*?```)", text)
+    for i in range(0, len(parts), 2):
+        if "user_goal" in parts[i].lower():
+            parts[i] = _CODEX_USER_GOAL_BLOCK_RE.sub(_repl, parts[i])
+    return "".join(parts)
+
+
+def extract_codex_goal_objective(output: str) -> str:
+    """Recover a Codex goal objective from `function_call_output` (`name=goal_objective`)."""
+    raw = html.unescape(str(output or "")).strip()
+    if not raw or raw.startswith("[objective omitted"):
+        return ""
+    raw = _CODEX_RESP_ANNOT_TAIL_RE.sub("", raw).strip()
+    raw = _strip_codex_harness_injections(raw).strip()
+    if not raw:
+        return ""
+    return f"/goal {raw}"
+
+
 def _strip_codex_harness_injections(text: str) -> str:
     """Remove Codex harness-injected mode/skill/context/attachment blocks outside fenced code blocks."""
     if not text:
@@ -389,7 +446,8 @@ class CodexAdapter(AgentAdapter):
             return None
         if raw.startswith("<environment_context>") or raw.startswith("# AGENTS.md"):
             return None
-        cleaned = _strip_codex_harness_injections(_strip_commonmark_hardbreaks(_format_question_reply_xml(raw))).strip()
+        with_goal = extract_codex_user_goal_text(raw)
+        cleaned = _strip_codex_harness_injections(_strip_commonmark_hardbreaks(_format_question_reply_xml(with_goal))).strip()
         return cleaned or None
 
     def session_deeplink_url(self, raw_session_id: str) -> str:

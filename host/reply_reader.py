@@ -506,6 +506,29 @@ def _read_codex_full_turns(raw_sid: str, home: Path, want_messages: int = 0) -> 
                             entry["ts"] = ts
                             entry["start_ts"] = ts
                         parsed.append(entry)
+            elif (
+                otype == "response_item"
+                and payload.get("type") == "function_call_output"
+                and str(payload.get("name") or "").strip().lower() == "goal_objective"
+            ):
+                from adapters.codex import extract_codex_goal_objective
+                goal_txt = extract_codex_goal_objective(str(payload.get("output") or ""))
+                if goal_txt:
+                    # Only emit when the preceding user turn isn't already this /goal message.
+                    already_shown = bool(
+                        parsed
+                        and parsed[-1]["role"] == "user"
+                        and str(parsed[-1].get("text") or "").strip() == goal_txt
+                    )
+                    if not already_shown:
+                        pending_assistant_imgs.clear()
+                        last_task_complete_msg = ""
+                        last_task_complete_ts = None
+                        entry = {"role": "user", "text": goal_txt}
+                        if ts is not None:
+                            entry["ts"] = ts
+                            entry["start_ts"] = ts
+                        parsed.append(entry)
             elif otype == "event_msg" and payload.get("type") == "item_completed":
                 item = payload.get("item")
                 if isinstance(item, dict):
