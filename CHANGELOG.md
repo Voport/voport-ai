@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Improved
+- **Smooth Carousel Lightbox & Zoom Gestures**: Upgraded the full-screen image lightbox to a GPU-accelerated horizontal carousel track (`translate3d`, immediate neighbor preloading, 1:1 drag follow, flick velocity switching, and edge rubber-band damping) so multi-image swiping glides smoothly without abrupt image swaps. Absorbed pinch zoom (1×–6×), multi-level double-tap zoom (1× → 2.2× → 3.96× → 1×), clamped pan while zoomed, desktop wheel/double-click zoom, and the synthetic `dblclick` suppression fix (preventing touch double-tap snap-back) from PR #11 (thanks @shaodong618!).
+
 ### Fixed
 - **Codex Goal Mode User Message Preservation**: Preserve active `<codex_internal_context source="user_goal">` entries as clean `/goal <objective>` user turns (with HTML entity decoding and fenced code block protection) instead of stripping them and merging the subsequent assistant reply into the previous turn; recover full text from `goal_objective` tool outputs when omitted while keeping internal `source="goal"` continuation reminders hidden and skipping inactive goal states (`paused` / `completed` / `cleared` / `cancelled`).
 
